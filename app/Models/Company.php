@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Models;
+
+use App\Observers\CompanyObserver;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+
+class Company extends Model
+{
+    use HasFactory;
+    use HasUlids;
+
+    protected $fillable = [
+        'id',
+        'world_country_id',
+        'name',
+        'license_key',
+        'locale',
+        'created_at',
+        'updated_at'
+    ];
+    public function outlets(): HasMany
+    {
+        return $this->hasMany(Outlet::class);
+    }
+
+    public function staffs(): HasMany
+    {
+        return $this->hasMany(Staff::class);
+    }
+
+    public function users(): HasManyThrough
+    {
+        return $this->hasManyThrough(User::class, Staff::class, 'user_id', 'id');
+    }
+
+    public function categories(): HasMany
+    {
+        return $this->hasMany(Category::class);
+    }
+
+    public function features(): BelongsToMany
+    {
+        return $this->belongsToMany(Feature::class)
+            ->using(
+                CompanyFeature::class
+            )
+            ->withPivot('is_active')
+            ->withTimestamps();
+    }
+
+    public function departmentPrinters(): HasMany
+    {
+        return $this->hasMany(DepartmentPrinter::class);
+    }
+
+    public function roleGroups()
+    {
+        return $this->hasMany(RoleGroup::class);
+    }
+
+    public function printingLogs()
+    {
+        return $this->hasMany(PrintingLog::class);
+    }
+
+    public function deletedSaleItems()
+    {
+        return $this->hasMany(DeletedSaleItem::class);
+    }
+}

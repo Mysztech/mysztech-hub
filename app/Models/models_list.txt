@@ -1,0 +1,68 @@
+Models in app/Models directory:
+
+| NO. | MODEL NAME              |   MOBILE APP SYNC  |    Has Sync API    |
+|-----|-------------------------|--------------------|--------------------|
+| 1   | CashManagement          |        ✅         |   ✅               |
+| 2   | Category                |        ✅         |   ✅               |
+| 3   | CategoryDiscount        |        ❌         |   ❌               |
+| 4   | CategoryTax             |        ❌         |   ❌               |
+| 5   | Company                 |        ❌         |   ❌               |
+| 6   | CompanyFeature          |        ❌         |   ❌               |
+| 7   | Customer                |        ✅         |   ✅               |
+| 8   | DepartmentPrinter       |        ✅         |   ✅               |
+| 9   | Discount                |        ✅         |   ✅               |
+| 10  | DiscountCategory        |        ❌         |   ❌               |
+| 11  | DiscountItem            |        ✅         |   ✅               |
+| 12  | DiscountOutlet          |        ❌         |   ❌               |
+| 13  | DiscountSaleItem        |        ❌         |   ❌               |
+| 14  | Feature                 |        ❌         |   ❌               |
+| 15  | FeatureCompany          |        ❌         |   ❌               |
+| 16  | Item                    |        ✅         |   ✅               |
+| 17  | ItemDiscount            |        ❌         |   ❌               |
+| 18  | ItemModifier            |        ✅         |   ✅               |
+| 19  | ItemOutlet              |        ❌         |   ❌               |
+| 20  | ItemRepresentation      |        ✅         |   ✅               |
+| 21  | ItemTax                 |        ✅         |   ✅               |
+| 22  | Modifier                |        ✅         |   ✅               |
+| 23  | ModifierOption          |        ✅         |   ✅               |
+| 24  | ModifierOutlet          |        ❌         |   ❌               |
+| 25  | OrderOption             |        ✅         |   ✅               |
+| 26  | OrderOptionTax          |        ❌         |   ❌               |
+| 27  | Outlet                  |        ✅         |   ✅               |
+| 28  | OutletPaymentType       |        ❌         |   ❌               |
+| 29  | OutletRoleGroup         |        ❌         |   ❌               |
+| 30  | OutletStaff             |        ❌         |   ❌               |
+| 31  | OutletTax               |        ❌         |   ❌               |
+| 32  | OutletVariant           |        ❌         |   ❌               |
+| 33  | Page                    |        ✅         |   ✅               |
+| 34  | PageItem                |        ✅         |   ✅               |
+| 35  | PaymentType             |        ✅         |   ✅               |
+| 36  | PosDevice               |        ✅         |   ✅               |
+| 37  | PredefinedOrder         |        ✅         |   ✅               |
+| 38  | PrinterSetting          |        ✅         |   ✅               |
+| 39  | Receipt                 |        ✅         |   ✅               |
+| 40  | ReceiptItem             |        ✅         |   ✅               |
+| 41  | ReceiptSetting          |        ✅         |   ✅               |
+| 42  | RoleGroup               |        ❌         |   ❌               |
+| 43  | Sale                    |        ✅         |   ✅               |
+| 44  | SaleItem                |        ✅         |   ✅               |
+| 45  | SaleItemTax             |        ❌         |   ❌               |
+| 46  | SaleModifier            |        ✅         |   ✅               |
+| 47  | SaleModifierOption      |        ✅         |   ✅               |
+| 48  | SaleVariant             |        ❌         |   ❌               |
+| 49  | SaleVariantOption       |        ✅         |   ✅               |
+| 50  | Shift                   |        ✅         |   ✅               |
+| 51  | Slideshow               |        ✅         |   ✅               |
+| 52  | Staff                   |        ✅         |   ✅               |
+| 53  | Table                   |        ✅         |   ✅               |
+| 54  | TableSection            |        ✅         |   ✅               |
+| 55  | Tax                     |        ✅         |   ✅               |
+| 56  | Timecard                |        ✅         |   ✅               |
+| 57  | User                    |        ✅         |   ✅               |
+| 58  | Variant                 |        ❌         |   ❌               |
+| 59  | VariantOption           |        ✅         |   ✅               |
+
+25 Not Synced
+34 Synced
+
+handle kalau pilih device yang sama sekaligus

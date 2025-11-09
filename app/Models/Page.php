@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class Page extends Model
+{
+    use HasFactory;
+    use HasUlids;
+
+    protected $fillable = [
+        'id',
+        'outlet_id',
+        'page_name',
+        'created_at',
+        'updated_at'
+    ];
+
+    protected $casts = [];
+
+    public function outlet(): BelongsTo
+    {
+        return $this->belongsTo(Outlet::class, 'outlet_id');
+    }
+}
