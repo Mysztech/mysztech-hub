@@ -11,3 +11,127 @@
 .custom-auth-form-wrapper {
     @apply rounded-lg bg-white shadow-md px-6 py-4 dark:bg-gray-900 dark:text-white;
 }
+
+
+.fi-section-header {
+    @apply bg-info-500;
+    @apply rounded-t-xl;
+    @apply dark:bg-gray-900;
+
+}
+
+nav {
+    overflow-y: scroll;
+    scrollbar-width: none;
+    /* Firefox */
+    -ms-overflow-style: none;
+}
+
+.fi-ta-header-toolbar {
+    @apply bg-info-500;
+    @apply rounded-t-xl;
+    @apply dark:bg-gray-900;
+}
+
+.fi-topbar {
+    @apply bg-info-500;
+    @apply dark:bg-gray-900;
+}
+
+.fi-section-header-heading {
+    @apply text-white;
+}
+
+.fi-sidebar-nav {
+    @apply bg-info-600;
+    @apply dark:bg-gray-800;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    z-index: -10;
+}
+
+/* .fi-topbar nav {
+    @apply bg-info-500 !important;
+}
+*/
+.fi-sidebar-header {
+    @apply bg-info-600;
+    @apply dark:bg-gray-800;
+}
+
+.fi-ta-search-field>div {
+    @apply bg-gray-100;
+    @apply dark:bg-gray-800;
+}
+
+.fi-sidebar-nav-groups {
+    @apply gap-y-2;
+}
+
+.fi-sidebar-item-icon {
+    @apply w-5 h-5;
+}
+
+.fi-section {
+    @apply shadow-md;
+}
+
+.fi-ta-ctn {
+    box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1) !important;
+}
+
+.fi-body {
+    @apply bg-gray-100;
+    @apply dark:bg-gray-800;
+}
+
+
+/* Sidebar */
+.fi-active>a {
+    
+
+    &>svg,
+    span {
+        @apply !text-primary-500;
+    }
+
+    &:hover {
+        @apply !bg-gray-300;
+    }
+}
+
+.fi-sidebar-item>a {
+
+    &>svg,
+    span {
+        @apply text-white;
+    }
+
+    &:hover {
+        @apply bg-gray-500;
+    }
+}
+
+.fi-sidebar-group-label {
+    @apply !text-white;
+    @apply dark:!text-white;
+}
+
+.fi-modal-header {
+    @apply bg-info-500;
+    @apply dark:bg-gray-800;
+    @apply rounded-t-xl;
+    @apply !py-4;
+
+}
+
+.fi-modal-heading {
+    @apply text-white;
+}
+
+.fi-modal-description {
+    @apply text-white;
+}
+
+.fi-modal-window {
+    @apply rounded-t-xl;
+}

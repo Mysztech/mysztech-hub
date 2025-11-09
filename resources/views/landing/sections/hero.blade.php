@@ -17,7 +17,7 @@
                         Go to Dashboard
                     </a>
                 @else
-                    <a href="#contact" class="px-8 py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold text-center transition transform hover:scale-105">
+                    <a href="#contact" class="px-8 py-4 bg-blue-600 hover:bg-blue-700 !text-white rounded-lg font-semibold text-center transition transform hover:scale-105">
                         Contact Us
                     </a>
                     <a href="{{ route('filament.customer.auth.login') }}" class="px-8 py-4 border-2 border-gray-300 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-900 rounded-lg font-semibold text-center transition">
