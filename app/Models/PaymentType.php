@@ -19,18 +19,17 @@ class PaymentType extends Model
         'payment_type_category',
         'auto_rounding',
         'created_at',
-        'updated_at'
+        'updated_at',
     ];
 
     // Cast
     protected $casts = [
         'auto_rounding' => 'boolean',
-        'outlets' => 'array',
     ];
 
     public function outlets(): BelongsToMany
     {
-        return $this->belongsToMany(Outlet::class)->using(OutletPaymentType::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(Outlet::class)->using(OutletPaymentType::class)->withTimestamps(); // ->withPivot(['id'])
     }
 
     public function receipts(): HasMany
