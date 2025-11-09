@@ -2,3 +2,12 @@
 
 @source '../../../../app/Filament/Customer/**/*';
 @source '../../../../resources/views/filament/customer/**/*';
+@source '../../../../vendor/diogogpinto/filament-auth-ui-enhancer/resources/**/*.blade.php';
+
+.custom-auth-form-panel {
+    @apply rounded-lg shadow-lg p-8;
+}
+
+.custom-auth-form-wrapper {
+    @apply rounded-lg bg-white shadow-md px-6 py-4 dark:bg-gray-900 dark:text-white;
+}

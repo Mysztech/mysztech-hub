@@ -10,6 +10,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.2",
+        "diogogpinto/filament-auth-ui-enhancer": "*",
         "filament/filament": "^4.0",
         "husam-tariq/filament-timepicker": "*",
         "khsing/world": "*",

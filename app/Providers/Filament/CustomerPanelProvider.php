@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Customer\Pages\Register;
+use App\Filament\Pages\Login;
 use DiogoGPinto\AuthUIEnhancer\AuthUIEnhancerPlugin;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -19,7 +20,6 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
-use Illuminate\Support\Facades\Vite;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class CustomerPanelProvider extends PanelProvider
@@ -29,9 +29,9 @@ class CustomerPanelProvider extends PanelProvider
         return $panel
             ->id('customer')
             ->path('')
-            ->login()
+            ->login(Login::class)
             ->passwordReset()
-            ->registration(Register::class)
+            // ->registration(Register::class)
             ->databaseNotifications()
             ->sidebarCollapsibleOnDesktop()
             ->favicon(asset('images/favicon.png'))
@@ -110,14 +110,14 @@ class CustomerPanelProvider extends PanelProvider
             ])
             ->plugins([
 
-                // AuthUIEnhancerPlugin::make()
-                //     ->showEmptyPanelOnMobile(false)
-                //     ->formPanelPosition('right')
-                //     ->formPanelWidth('50%')
-                //     ->mobileFormPanelPosition()
-                //     ->emptyPanelBackgroundImageUrl(Vite::asset("resources/images/bg-auth3.png"))
-                //     ->emptyPanelBackgroundImageOpacity('90%')
-                //     ->emptyPanelBackgroundColor(Color::Gray, '700'),
+                AuthUIEnhancerPlugin::make()
+                    ->showEmptyPanelOnMobile(false)
+                    ->formPanelPosition('right')
+                    ->formPanelWidth('50%')
+                    ->mobileFormPanelPosition()
+                    ->emptyPanelBackgroundImageUrl(asset('images/bg-auth3.png'))
+                    ->emptyPanelBackgroundImageOpacity('90%')
+                    ->emptyPanelBackgroundColor(Color::Gray, '700'),
 
             ])
             ->middleware([

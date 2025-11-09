@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Invoice #{{ $receipt->show_uuid ?? $receipt->id }}</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 12px;
+            margin: 0;
+            padding: 0;
+            color: #333;
+        }
+
+        .invoice-container {
+            max-width: 800px;
+            margin: auto;
+            padding: 15px;
+            background: #fff;
+            border: 1px solid #ddd;
+        }
+
+        .invoice-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid #004085;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+
+        .company-name {
+            font-size: 20px;
+            font-weight: bold;
+            color: #004085;
+        }
+
+        .company-details {
+            font-size: 12px;
+            color: #6c757d;
+        }
+
+        .invoice-title {
+            text-align: right;
+        }
+
+        .invoice-title h1 {
+            font-size: 22px;
+            margin: 0;
+            color: #004085;
+        }
+
+        .billing-section {
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+            margin-bottom: 15px;
+        }
+
+        .billing-info,
+        .order-summary {
+            flex: 1;
+        }
+
+        .billing-info h3,
+        .order-summary h3 {
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .billing-details,
+        .order-details {
+            font-size: 12px;
+            background: #f8f9fa;
+            padding: 8px;
+            border-radius: 4px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        table thead {
+            background: #f1f3f5;
+        }
+
+        table th,
+        table td {
+            padding: 8px;
+            border-bottom: 1px solid #ddd;
+            font-size: 12px;
+            text-align: left;
+        }
+
+        .totals-section {
+            margin-top: 15px;
+            width: 100%;
+        }
+
+        .totals-table {
+            width: 100%;
+        }
+
+        .totals-table td {
+            padding: 6px;
+            font-size: 12px;
+        }
+
+        .totals-table .grand-total-row {
+            background: #004085;
+            color: white;
+            font-weight: bold;
+        }
+
+        .notes {
+            margin-top: 10px;
+            font-size: 11px;
+            color: #555;
+        }
+
+        .footer {
+            margin-top: 15px;
+            text-align: center;
+            font-size: 11px;
+            color: #888;
+            border-top: 1px solid #ddd;
+            padding-top: 8px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="invoice-container">
+        <!-- Header -->
+        <div class="invoice-header">
+            <div>
+                <div class="company-name">{{ $receipt->outlet->name ?? 'POS System' }}</div>
+                <div class="company-details">
+                    Point of Sale System<br>
+                    Professional Invoice<br>
+                    {{ $receipt->pos_device_name ?? 'POS Terminal' }}
+                </div>
+            </div>
+            <div class="invoice-title">
+                <h1>INVOICE</h1>
+                <div>Date: {{ $receipt->formatted_date ?? now()->format('d M Y') }}</div>
+                <div>No: {{ $receipt->show_uuid ?? $receipt->id }}</div>
+            </div>
+        </div>
+
+        <!-- Billing Info -->
+        <div class="billing-section">
+            <div class="billing-info">
+                <h3>Bill To:</h3>
+                <div class="billing-details">
+                    {{ $receipt->customer_name ?? 'Walk-in Customer' }}<br>
+                    @if($receipt->table_name)
+                    Table: {{ $receipt->table_name }}<br>
+                    @endif
+                    Order Type: {{ $receipt->order_option ?? 'Dine In' }}
+                </div>
+            </div>
+            <div class="order-summary">
+                <h3>Order Summary:</h3>
+                <div class="order-details">
+                    Order: {{ $receipt->open_order_name ?? 'N/A' }}<br>
+                    Payment: {{ $receipt->payment_type ?? 'Cash' }}<br>
+                    Staff: {{ $receipt->staff->user->name ?? 'N/A' }}
+                </div>
+            </div>
+        </div>
+
+        <!-- Items -->
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 50%">Item & Description</th>
+                    <th style="width: 15%">Qty</th>
+                    <th style="width: 15%">Unit Price</th>
+                    <th style="width: 20%; text-align: right;">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($receipt->receiptItems as $item)
+                <tr>
+                    <td>
+                        <strong>{{ $item->item_name ?? $item->name }}</strong>
+                        @if($item->variants && isset($item->variants['name']))
+                        <br><small>Variant: {{ $item->variants['name'] }}</small>
+                        @endif
+                        @if($item->modifiers)
+                        @foreach($item->modifiers as $modifier)
+                        @if(isset($modifier['modifier_options']))
+                        @foreach($modifier['modifier_options'] as $option)
+                        <br><small>+ {{ $option['name'] }}</small>
+                        @endforeach
+                        @endif
+                        @endforeach
+                        @endif
+                        @if($item->comment)
+                        <br><small><em>Note: {{ $item->comment }}</em></small>
+                        @endif
+                    </td>
+                    <td>{{ $item->formatted_quantity ?? $item->quantity }}</td>
+                    <td>RM {{ number_format($item->unit_price ?? $item->price, 2) }}</td>
+                    <td style="text-align: right;">RM {{ number_format($item->price, 2) }}</td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+
+        <!-- Totals -->
+        <div class="totals-section">
+            <table class="totals-table">
+                <tr>
+                    <td>Gross Sale</td>
+                    <td style="text-align: right;">RM {{ number_format($receipt->gross_sale, 2) }}</td>
+                </tr>
+                @if($receipt->total_discount > 0)
+                <tr>
+                    <td>Discount</td>
+                    <td style="text-align: right;">-RM {{ number_format($receipt->total_discount, 2) }}</td>
+                </tr>
+                @endif
+                <tr>
+                    <td>Net Sale</td>
+                    <td style="text-align: right;">RM {{ number_format($receipt->net_sale, 2) }}</td>
+                </tr>
+                @if($receipt->total_taxes > 0)
+                <tr>
+                    <td>Tax</td>
+                    <td style="text-align: right;">RM {{ number_format($receipt->total_taxes, 2) }}</td>
+                </tr>
+                @endif
+                @if($receipt->total_included_taxes > 0)
+                <tr>
+                    <td>Included Tax</td>
+                    <td style="text-align: right;">RM {{ number_format($receipt->total_included_taxes, 2) }}</td>
+                </tr>
+                @endif
+                @if($receipt->total_cash_rounding != 0)
+                <tr>
+                    <td>Cash Rounding</td>
+                    <td style="text-align: right;">RM {{ number_format($receipt->total_cash_rounding, 2) }}</td>
+                </tr>
+                @endif
+                @if($receipt->adjusted_price > 0)
+                <tr>
+                    <td>Adjustments</td>
+                    <td style="text-align: right;">-RM {{ number_format($receipt->adjusted_price, 2) }}</td>
+                </tr>
+                @endif
+                <tr class="grand-total-row">
+                    <td>Grand Total</td>
+                    <td style="text-align: right;">RM {{ number_format($receipt->payable_amount, 2) }}</td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- Payment Info -->
+        @if($receipt->total_collected > 0)
+        <div class="billing-section" style="margin-top: 20px;">
+            <div class="billing-info">
+                <h3>Payment Information:</h3>
+                <div class="billing-details">
+                    Payment Method: {{ $receipt->payment_type ?? 'Cash' }}<br>
+                    Amount Paid: RM {{ number_format($receipt->total_collected, 2) }}<br>
+                    @if($receipt->cash > 0)
+                    Cash Received: RM {{ number_format($receipt->cash, 2) }}<br>
+                    Change: RM {{ number_format($receipt->cash - $receipt->payable_amount, 2) }}
+                    @endif
+                </div>
+            </div>
+            <div class="order-summary">
+                <h3>Order Details:</h3>
+                <div class="order-details">
+                    Total Items: {{ $receipt->receiptItems->count() }}<br>
+                    Total Quantity: {{ $receipt->receiptItems->sum('quantity') }}<br>
+                    Order Status: Completed
+                </div>
+            </div>
+        </div>
+        @endif
+
+        <!-- Notes -->
+        @if($receipt->remarks)
+        <div class="notes">
+            <strong>Notes:</strong> {{ $receipt->remarks }}
+        </div>
+        @endif
+
+        <!-- Footer -->
+        <div class="footer">
+            Thank you for your business!<br>
+            This is a computer-generated invoice and does not require a signature.
+        </div>
+    </div>
+</body>
+
+</html>

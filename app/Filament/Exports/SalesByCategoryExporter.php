@@ -1,0 +1,61 @@
+<?php
+
+namespace App\Filament\Exports;
+
+use App\Filament\Customer\Pages\SalesByCategory;
+use App\Models\Category;
+use Filament\Actions\Exports\ExportColumn;
+use Filament\Actions\Exports\Exporter;
+use Filament\Actions\Exports\Models\Export;
+use Illuminate\Database\Eloquent\Builder;
+
+class SalesByCategoryExporter extends Exporter
+{
+    protected static ?string $model = Category::class;
+
+    public static function modifyQuery(Builder $query): Builder
+    {
+        $filterData = session()->get(SalesByCategory::getSharedFiltersSessionKey());
+        return SalesByCategory::generateQuery($filterData);
+    }
+
+    public static function getColumns(): array
+    {
+        return [
+            ExportColumn::make('name')
+                ->label('Category'),
+
+            ExportColumn::make('gross_sale_amount')
+                ->label('Gross Sales')
+                ->default(0),
+
+            ExportColumn::make('refund_amount')
+                ->label('Refunds')->default(0),
+
+            ExportColumn::make('discount_amount')
+                ->label('Discounts')->default(0),
+
+            ExportColumn::make('tax_amount')
+                ->label('Taxes')->default(0),
+
+            ExportColumn::make('net_sale_amount')
+                ->label('Net Sales')->default(0),
+        ];
+    }
+
+    public static function getCompletedNotificationBody(Export $export): string
+    {
+        $body = 'Your category export has completed and ' . number_format($export->successful_rows) . ' ' . str('row')->plural($export->successful_rows) . ' exported.';
+
+        if ($failedRowsCount = $export->getFailedRowsCount()) {
+            $body .= ' ' . number_format($failedRowsCount) . ' ' . str('row')->plural($failedRowsCount) . ' failed to export.';
+        }
+
+        return $body;
+    }
+
+    public function getFileName(Export $export): string
+    {
+        return "category-sales-summary-{$export->getKey()}-{$export->created_at->format('d-m-Y-H-i')}";
+    }
+}

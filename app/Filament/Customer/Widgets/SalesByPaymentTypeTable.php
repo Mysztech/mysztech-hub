@@ -26,8 +26,8 @@ class SalesByPaymentTypeTable extends BaseWidget
     public static function generateQuery($filterData)
     {
         // Start with a base query
-        $query = PaymentType::query()->select('name', DB::raw('MIN(id) as id'))
-            ->groupBy('name')
+        $query = PaymentType::query()->select('name', 'id')
+            ->groupBy('name', 'id')
             ->orderBy('name');
 
         // Default date range to today if not set

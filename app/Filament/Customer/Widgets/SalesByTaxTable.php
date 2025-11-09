@@ -44,7 +44,7 @@ class SalesByTaxTable extends BaseWidget
             })
             ->select([
                 'tax_data.tax_name as name',
-                'tax_data.tax_id as id',
+                'tax_data.tax_id',
                 // Payment transactions count (distinct receipts)
                 DB::raw('COUNT(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.id END) as payment_transactions'),
                 // Payment amount sum  
@@ -108,8 +108,7 @@ class SalesByTaxTable extends BaseWidget
                 $ids = is_array($filterData['filterCustomer']) ? array_values($filterData['filterCustomer']) : [$filterData['filterCustomer']];
                 $query->whereIn('receipts.customer_id', $ids);
             })
-            ->groupBy('tax_data.tax_name', 'tax_data.tax_id')
-            ->orderBy('name');
+            ->groupBy('tax_data.tax_name', 'tax_data.tax_id');
     }
 
     private function queryData()
@@ -121,9 +120,13 @@ class SalesByTaxTable extends BaseWidget
 
     public function table(Table $table): Table
     {
+        $query = $this->queryData();
+        $query->getQuery()->orders = [];
+        
         return $table
             ->heading('')
-            ->query($this->queryData())
+            ->query($query)
+            ->defaultSort('name')
             ->poll('10s')
             ->emptyStateHeading('No taxable sales yet.')
             ->columns([
