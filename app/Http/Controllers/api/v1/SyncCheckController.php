@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Http\Controllers\api\v1;
+
+use Exception;
+use Illuminate\Http\JsonResponse;
+use App\Http\Controllers\Controller;
+use Carbon\Carbon;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Log;
+
+class SyncCheckController extends Controller
+{
+    /**
+     * Check which models have been updated since their respective last sync times
+     *
+     * @param Request $request
+     * @return JsonResponse
+     */
+    public function checkChanges(Request $request)
+    {
+        $trackedModels = Config::get('data-sync.tracked_models', []);
+        $modelsWithChanges = [];
+        $errors = [];
+
+        // Check each tracked model with its provided last sync timestamp
+        foreach ($trackedModels as $modelClass) {
+            $shortName = class_basename($modelClass);
+
+            // Check if lastSyncAt timestamp is provided for this model
+            if (!$request->has($shortName)) {
+                $errors[] = "Last sync timestamp not provided for model {$shortName}";
+                continue;
+            }
+
+            // Validate the timestamp format
+            $timestamp = $request->input($shortName);
+            try {
+                $lastSyncAt = CarbonImmutable::createFromFormat('Y-m-d\TH:i:s\Z', $timestamp, 'UTC');
+            } catch (Exception $e) {
+                $errors[] = "Invalid timestamp format for {$shortName}: {$timestamp}";
+                continue;
+            }
+
+            if (!class_exists($modelClass)) {
+                $errors[] = "Model class not found: {$shortName}";
+                continue;
+            }
+
+            try {
+                $lastSyncAtKL = $lastSyncAt->setTimezone(config('app.timezone'));
+                // Count records updated since last sync for this model
+                $changedCount = $modelClass::where('updated_at', '>', $lastSyncAtKL)->count();
+
+                if ($changedCount > 0 && !in_array($shortName, $modelsWithChanges)) {
+                    $modelsWithChanges[] = $shortName;
+                }
+
+                // If lastsyncat is less than year 2001, then add it to modelWithChanges array
+                if ($lastSyncAt->year <= 2001 && !in_array($shortName, $modelsWithChanges)) {
+                    $modelsWithChanges[] = $shortName;
+                }
+            } catch (Exception $e) {
+                Log::warning("Error checking model {$modelClass}: " . $e->getMessage());
+                $errors[] = "Error checking {$shortName}: " . $e->getMessage();
+            }
+        }
+
+        $changesDetected = !empty($modelsWithChanges);
+
+        $data = [
+            'changes_detected' => $changesDetected,
+            'models_to_sync' => $modelsWithChanges,
+            'last_check_at' => now('UTC')->toIso8601String(),
+        ];
+
+        return $this->return_api(
+            isSuccess: true,
+            statusCode: 200,
+            message: $changesDetected ? 'Changes detected in models' : 'No changes detected',
+            data: $data,
+            error: !empty($errors) ? $errors : null
+        );
+    }
+}

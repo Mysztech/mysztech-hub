@@ -1,0 +1,387 @@
+<?php
+
+namespace App\Filament\Customer\Resources\Inventories;
+
+use Filament\Schemas\Schema;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Actions\Action;
+use Filament\Schemas\Components\Section;
+use Filament\Forms\Components\Repeater;
+use Filament\Schemas\Components\Grid;
+use Filament\Notifications\Notification;
+use Throwable;
+use App\Filament\Customer\Resources\Inventories\Pages\ListInventories;
+use App\Enums\ItemSoldByEnum;
+use App\Enums\TransactionTypeEnum;
+use App\Filament\Customer\Resources\InventoryResource\Pages;
+use App\Models\Inventory;
+use App\Models\Item;
+use App\Models\Supplier;
+use Filament\Forms;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
+
+class InventoryResource extends Resource
+{
+    protected static ?string $model = Inventory::class;
+    protected static string | \UnitEnum | null $navigationGroup = 'Inventory';
+    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-cube';
+    protected static ?int $navigationSort = 1;
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema;
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->defaultSort('name')
+            ->modifyQueryUsing(fn($query) => $query->where('is_enabled', true))
+            ->columns([
+                TextColumn::make('no')
+                    ->rowIndex(),
+
+                TextColumn::make('name')
+                    ->label('Item')
+                    ->searchable()
+                    ->sortable(),
+
+                TextColumn::make('category.name')
+                    ->label('Category')
+                    ->sortable(),
+
+                TextColumn::make('current_quantity')
+                    ->label('Quantity')
+                    ->numeric()
+                    ->alignCenter()
+                    ->sortable(),
+
+                // TextColumn::make('average_cost')
+                //     ->prefix('RM ')
+                //     ->label('Avg. Cost')
+                //     ->numeric()
+                //     ->alignCenter()
+                //     ->sortable(),
+
+                TextColumn::make('selling_price')
+                    ->prefix('RM ')
+                    ->label('Selling Price')
+                    ->numeric()
+                    ->alignCenter()
+                    ->sortable(),
+            ])
+            ->filters([
+                SelectFilter::make('outlets')
+                    ->relationship('outlets', 'name')
+                    ->multiple()
+                    ->label('Outlets')
+                    ->preload()
+                    ->native(false),
+
+                SelectFilter::make('category_id')
+                    ->relationship('category', 'name')
+                    ->multiple()
+                    ->label('Category')
+                    ->preload()
+                    ->native(false),
+
+            ])
+            ->recordActions([
+                Action::make('stockDetails')
+                    ->label('Stock Details')
+                    ->icon('heroicon-o-eye')
+                    ->slideOver()
+                    ->modalHeading(fn(Inventory $record) => 'Stock Details - ' . $record->name)
+                    ->modalDescription('Stock levels across all outlets')
+                    ->modalWidth('xl')
+                    ->schema([
+                        Section::make('Outlet Stock Levels')
+                            ->columns(1)
+                            ->schema([
+                                Repeater::make('outlets_stock')
+                                    ->relationship('outlets')
+                                    ->schema([
+                                        Grid::make(2)
+                                            ->schema(
+                                                [
+                                                    TextInput::make('name')
+                                                        ->label('Outlet')
+                                                        ->hiddenLabel()
+                                                        ->columnSpan(1)
+                                                        ->formatStateUsing(fn($record) => $record->name)
+                                                        ->disabled(),
+                                                    TextInput::make('current_quantity')
+                                                        ->label('Quantity')
+                                                        ->hiddenLabel()
+                                                        ->columnSpan(1)
+                                                        ->formatStateUsing(fn($record) => $record->pivot->current_quantity)
+                                                        ->numeric()
+                                                        ->disabled()
+                                                ]
+                                            )
+
+                                    ])
+                                    ->disabled()
+                                    ->columns(1),
+                            ]),
+                    ])
+                    ->fillForm(function (Inventory $record) {
+                        return [
+                            'outlets_stock' => $record->outlets->map(function ($outlet) {
+                                return [
+                                    'name' => $outlet->name,
+                                    'current_quantity' => $outlet->pivot->current_quantity,
+                                ];
+                            })->toArray(),
+                        ];
+                    })->modalSubmitAction(false)
+                    ->modalCancelAction(false),
+
+                Action::make('stockAdjustment')
+                    ->label('Adjust Stock')
+                    ->icon('heroicon-o-arrow-path-rounded-square')
+                    ->modalHeading(fn(Inventory $record) => 'Stock Adjustment - ' . $record->item?->name . ($record->variant?->name ? ' (' . $record->variant->name . ')' : ''))
+                    ->modalWidth('7xl')
+                    ->fillForm(function (Inventory $record) {
+                        $item = Item::where('inventory_id', $record->id)
+                            ->orWhere('variant_option_json', 'like', '%' . $record->id . '%')->first();
+                        $variant =  $variant = array_filter($item->variant_option_json ?? [], fn($u) => $u['inventory_id'] == $record->id);
+                        return [
+                            'type' => TransactionTypeEnum::Adjustment()->value,
+                            'company_id' => $record->company_id,
+                            'inventory_id' => $record->id,
+                            'quantity' => $record->current_quantity,
+                            'stock_after' => $record->current_quantity,
+                            'counted_quantity' => 0.000,
+                            'unit_cost' => $variant[0]['cost'] ?? $item->cost,
+                            'total_cost' => 0.000,
+                            'measurement' => ItemSoldByEnum::from($item->sold_by)->label,
+                        ];
+                    })
+                    ->schema([
+                        Section::make('Stock Details')
+                            ->schema([
+                                Select::make('type')
+                                    ->label('Adjustment Type')
+                                    ->live()
+                                    ->native(false)
+                                    ->options(TransactionTypeEnum::toArray())
+                                    ->required(),
+
+                                TextInput::make('Item Name')
+                                    ->disabled()
+                                    ->formatStateUsing(fn(Inventory $record) => $record->name),
+
+                                Select::make('outlet_id')
+                                    ->options(fn(Inventory $record) => $record->outlets()->get()->pluck('name', 'id'))
+                                    ->label('Outlet')
+                                    ->searchable()
+                                    ->live()
+                                    ->native(false)
+                                    ->afterStateUpdated(function ($set, $state, $record) {
+                                        $outlet =  $record->outlets()->where('outlet_id', $state)->first();
+                                        $set('quantity', $outlet ? $outlet->pivot->current_quantity : 0.000);
+                                        $set('stock_after', $outlet ? $outlet->pivot->current_quantity : 0.000);
+                                        $set('counted_quantity', 0.000);
+                                    })
+                                    ->required(),
+
+                                Select::make('reason')
+                                    ->required()
+                                    ->options(function ($get) {
+                                        $adjustment = [
+                                            'Stock Count' => 'Stock Count',
+                                        ];
+
+                                        $add = [
+                                            'Receiving Item' => 'Receiving Item',
+                                        ];
+
+                                        $reduce = [
+                                            'Damage' => 'Damage',
+                                            'Lost' => 'Lost',
+                                            'Return' => 'Return',
+                                            'Expired' => 'Expired',
+                                            'Internal Use' => 'Internal Use',
+                                        ];
+
+                                        if ($get('type') == TransactionTypeEnum::Adjustment()->value) {
+                                            return $adjustment;
+                                        } elseif ($get('type') == TransactionTypeEnum::In()->value) {
+                                            return $add;
+                                        } elseif ($get('type') == TransactionTypeEnum::Out()->value) {
+                                            return $reduce;
+                                        } else {
+                                            return $adjustment;
+                                        }
+                                    })->searchable(),
+
+                                Textarea::make('notes')
+                                    ->columnSpanFull()
+                                    ->label('Notes')
+                                    ->rows(3)
+                                    ->autosize()
+
+                            ]),
+
+                        Section::make('Adjustment Details')
+                            ->columns(4)
+                            ->schema([
+
+                                Hidden::make('inventory_id'),
+                                Hidden::make('company_id'),
+
+                                Select::make('supplier_id')
+                                    ->columnSpan(2)
+                                    ->options(function ($get) {
+                                        if ($get('outlet_id')) {
+                                            return Supplier::whereHas('outlets', function ($query) use ($get) {
+                                                $query->where('outlet_id', $get('outlet_id'));
+                                            })->get()->pluck('name', 'id');
+                                        } else {
+                                            return [];
+                                        }
+                                    })
+                                    ->label('Supplier')
+                                    ->searchable()
+                                    ->nullable(),
+
+                                Select::make('measurement')
+                                    ->label('Measurement Type')
+                                    ->columnSpan(2)
+                                    ->options([
+                                        'Item' => 'Item',
+                                        'Measurement' => 'Measurement',
+                                    ])->disabled(),
+
+                                TextInput::make('quantity')
+                                    ->label('Current Quantity')
+                                    ->numeric()
+                                    ->readOnly(),
+
+                                TextInput::make('counted_quantity')
+                                    ->label(function ($get) {
+                                        $type = $get('type');
+                                        if ($type == TransactionTypeEnum::In()->value) {
+                                            return 'Quantity Added';
+                                        } elseif ($type == TransactionTypeEnum::Out()->value) {
+                                            return 'Quantity Removed';
+                                        } else {
+                                            return 'Counted Quantity';
+                                        }
+                                    })
+                                    ->live()
+                                    ->default(0.000)
+                                    ->numeric()
+                                    ->required()
+                                    ->maxValue(function ($get) {
+                                        $type = $get('type');
+                                        if ($type == TransactionTypeEnum::Out()->value) {
+                                            return $get('quantity');
+                                        }
+                                        return null;
+                                    })
+                                    ->afterStateUpdated(function (callable $set, callable $get, $state) {
+                                        $type = $get('type');
+                                        $current = $get('quantity') ?? 0;
+                                        $unitCost = $get('unit_cost') ?? 0.000;
+
+                                        if ($type == TransactionTypeEnum::In()->value) {
+                                            $set('stock_after', $current + $state);
+                                            $totalCost = $unitCost * ($current + $state);
+                                        } elseif ($type == TransactionTypeEnum::Out()->value) {
+                                            $set('stock_after', $current - $state);
+                                            $totalCost = $unitCost * ($current - $state);
+                                        } else {
+                                            $set('stock_after', $state);
+                                            $totalCost = $unitCost * $state;
+                                        }
+
+                                        $set('difference_quantity', $state);
+                                        $set('total_cost', number_format($totalCost, 2, '.', ''));
+                                    }),
+
+                                TextInput::make('stock_after')
+                                    ->label('Quantity After Adjustment')
+                                    ->numeric()
+                                    ->readOnly(),
+
+                                Hidden::make('difference_quantity'),
+
+                                TextInput::make('unit_cost')
+                                    ->label('Unit Cost ')
+                                    ->prefix('RM ')
+                                    ->live()
+                                    ->numeric()
+                                    ->afterStateUpdated(function (callable $set, callable $get, $state) {
+                                        $current = $get('stock_after') ?? 0;
+
+                                        $set('total_cost', number_format($current * $state, 2, '.', ''));
+                                    }),
+
+                                TextInput::make('total_cost')
+                                    ->label('Total Cost ')
+                                    ->prefix('RM ')
+                                    ->readOnly()
+                                    ->numeric(),
+
+                            ]),
+                    ])
+                    ->action(function (array $data, Inventory $record) {
+                        $staff = Auth::user()?->staff;
+
+                        if (! $staff) {
+                            Notification::make()
+                                ->title('Unable to record stock adjustment.')
+                                ->body('The current user is not linked to a staff profile.')
+                                ->danger()
+                                ->send();
+
+                            return;
+                        }
+
+                        try {
+
+                            $record->adjustStock($data);
+
+                            Notification::make()
+                                ->title('Stock adjusted successfully')
+                                ->success()
+                                ->send();
+                        } catch (Throwable $exception) {
+                            report($exception);
+
+                            Notification::make()
+                                ->title('Stock adjustment failed')
+                                ->body($exception->getMessage())
+                                ->danger()
+                                ->send();
+                        }
+                    })
+                    ->slideOver(),
+
+                Action::make('viewTransactions')
+                    ->label('History')
+                    ->icon('heroicon-o-clock')
+                    ->url(fn(Inventory $record) => route('filament.customer.resources.inventory-transactions.index', ['tableSearch' =>/* 'item.name='*/ $record->name, 'id' => $record->id]))
+                    ->openUrlInNewTab(),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListInventories::route('/'),
+        ];
+    }
+}

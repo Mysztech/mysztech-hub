@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Filament\Customer\Resources\ReceiptSettings\Pages;
+
+use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Section;
+use Throwable;
+use App\Filament\Customer\Resources\ReceiptSettings\ReceiptSettingResource;
+use App\Models\Outlet;
+use App\Models\ReceiptSetting;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Concerns\InteractsWithForms;
+use Filament\Forms\Contracts\HasForms;
+use Filament\Notifications\Notification;
+use Filament\Resources\Pages\Page;
+
+class ReceiptSettings extends Page implements HasForms
+{
+    use InteractsWithForms;
+
+    protected static string $resource = ReceiptSettingResource::class;
+
+    protected string $view = 'filament.customer.resources.receipt-setting-resource.pages.receipt-settings';
+
+    public ?array $data = [];
+
+    public function mount(): void
+    {
+        $rs = ReceiptSetting::whereNotNull('emailed_logo')->first();
+        if ($rs) {
+            $this->form->fill($rs->toArray());
+        } else {
+            $this->form->fill([
+                'outlet_id' => auth()->user()->staff->outlets()->first()->id
+            ]);
+        }
+    }
+
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make()
+                    ->columns(2)
+                    ->schema([
+                        Select::make('outlet_id')
+                            ->label('Choose Outlet')
+                            ->columnSpanFull()
+                            ->native(false)
+                            ->options(Outlet::pluck('name', 'id'))
+                            ->required()
+                            ->live()
+                            ->afterStateUpdated(function ($state) {
+                                if ($state) {
+                                    $settings = ReceiptSetting::where('outlet_id', $state)->first();
+
+                                    $this->form->fill([
+                                        'outlet_id' => $state
+                                    ]);
+
+                                    if ($settings) {
+                                        $this->form->fill($settings->toArray());
+                                    }
+                                }
+                            }),
+
+
+                        FileUpload::make('printed_logo')
+                            //->hidden(fn($get) => $get('outlet_id') == null)
+                            ->required()
+                            ->nullable()
+                            ->moveFiles()
+                            ->image()
+                            ->imageResizeMode('contain')
+                            ->imageCropAspectRatio('1:1')
+                            ->imageResizeTargetWidth('225')
+                            ->imageResizeTargetHeight('225')
+                            // ->afterStateUpdated(function ($state) {
+
+                            // })
+                            ->maxSize(10024)
+                            ->disk('receipt')
+                            ->downloadable()
+                            ->openable()
+                            ->visibility('public')
+                            ->hint('Allowed file: jpg, jpeg, png'),
+
+
+                        FileUpload::make('emailed_logo')
+                            ->required()
+                            ->nullable()
+                            ->moveFiles()
+                            ->image()
+                            ->imageResizeMode('contain')
+                            ->imageCropAspectRatio('1:1')
+                            ->imageResizeTargetWidth('225')
+                            ->imageResizeTargetHeight('225')
+                            ->maxSize(10024)
+                            ->disk('receipt')
+                            ->downloadable()
+                            ->openable()
+                            ->visibility('public')
+                            ->hint('Allowed file: jpg, jpeg, png')
+                            ->key('emailed_logo'),
+
+
+
+
+
+
+                        Textarea::make('header')
+                            ->columnSpanFull()
+                            ->required()
+                            ->label('Header')
+                            ->minLength(2)
+                            ->maxLength(500)
+                            ->hint(fn($state, $component) => strlen($state) . '/' . $component->getMaxLength())
+                            ->placeholder('Receipt Header')
+                            ->autosize()
+                            ->live(),
+
+                        Textarea::make('footer')
+                            ->label('Footer')
+                            ->columnSpanFull()
+                            ->required()
+                            ->minLength(2)
+                            ->maxLength(500)
+                            ->hint(fn($state, $component) => strlen($state) . '/' . $component->getMaxLength())
+                            ->placeholder('Receipt Footer')
+                            ->autosize()
+                            ->live(),
+
+                    ]),
+            ])
+            ->statePath('data');
+    }
+
+    public function submit()
+    {
+        // dd($this->data);
+        $data = $this->form->getState();
+
+        try {
+            ReceiptSetting::updateOrCreate(
+                ['outlet_id' => $this->data['outlet_id']],
+                $data
+            );
+
+            Notification::make()
+                ->title('Receipt Settings saved successfully')
+                ->success()
+                ->send();
+        } catch (Throwable $th) {
+
+            Notification::make()
+                ->title('Receipt Settings failed to save')
+                ->danger()
+                ->send();
+        }
+    }
+}

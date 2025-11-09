@@ -11,9 +11,12 @@
     "require": {
         "php": "^8.2",
         "filament/filament": "^4.0",
+        "husam-tariq/filament-timepicker": "*",
         "laravel/framework": "^12.0",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.10.1",
+        "malzariey/filament-daterangepicker-filter": "*",
+        "owenvoke/blade-fontawesome": "*",
         "spatie/eloquent-sortable": "^4.5",
         "spatie/laravel-enum": "^3.2",
         "spatie/laravel-permission": "^6.23"

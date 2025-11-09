@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Enums\ClaimActivityLogEnum;
+use App\Enums\ClaimStatusEnum;
+use App\Enums\ReportStatusEnum;
+use App\Models\Category;
+use App\Models\ClaimReport;
+use App\Models\Exam;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Storage;
+
+class GenerateClaimReport implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    public $failOnTimeout = true;
+
+    public $timeout = 1800;
+
+    protected $data;
+
+    /**
+     * Create a new job instance.
+     */
+    public function __construct($data)
+    {
+        $this->data = $data;
+    }
+
+    /**
+     * Execute the job.
+     */
+    public function handle(): void
+    {
+        $exam = Exam::find($this->data['exam_id']);
+        $category = Category::find($this->data['category_id']);
+        $pdfData = $this->data['pdf_data'];
+        $claims = $pdfData['data'];
+
+        if (empty($pdfData) || $pdfData['totalCount'] == 0) {
+            $model = ClaimReport::find($this->data['model_id']);
+            $model->update(['status' => ReportStatusEnum::Failed()]);
+            return;
+        }
+
+        $pdf = App::make('dompdf.wrapper');
+        $pdf->setOption([
+            'isPhpEnabled' => true,
+            'enable_remote' => true,  // Allows external images (URLs)
+            'enable_html5_parser' => true,
+        ]);
+        $pdf = $pdf->loadView('pdf-template.claim-report-template.claim-report', [
+            'groupedData' => $pdfData['groupedData'],
+            'totalCount' => $pdfData['totalCount'],
+            'user' => User::find($this->data['user_id']),
+            'title' => ClaimReport::generateReportName($category->name, $exam->name),
+            'isAppointByCenter' => $category->is_appoint_by_center,
+        ])->setPaper('a4', 'landscape');
+
+        $pdf->output();
+        $domPdf = $pdf->getDomPDF();
+        $canvas = $domPdf->get_canvas();
+        /* Set Page Number to Footer */
+        $canvas->page_text($canvas->get_width() - 50, $canvas->get_height() - 30, "{PAGE_NUM}/{PAGE_COUNT}", null, 10, [0, 0, 0]);
+
+
+        $pdf->save($this->data['path']);
+
+        // Update the model status
+        $model = ClaimReport::find($this->data['model_id']);
+        $model->job_id = $this->job->payload()['uuid'];
+        $model->status = ReportStatusEnum::Success();
+        $model->save();
+
+    }
+
+    public function failed($exception): void
+    {
+        // Send user notification of failure, etc...
+        logger($exception);
+
+        $model = ClaimReport::find($this->data['model_id']);
+        $model->update(['status' => ReportStatusEnum::Failed()]);
+    }
+}

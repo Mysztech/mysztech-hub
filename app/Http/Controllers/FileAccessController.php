@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
+class FileAccessController extends Controller
+{
+    public function receiptServe($fileName)
+    {
+        $filepath = Storage::disk("receipt")->path($fileName);
+        return response()->file($filepath);
+    }
+
+    public function slideshowServe($fileName)
+    {
+        $filepath = Storage::disk("slideshow")->path($fileName);
+        return response()->file($filepath);
+    }
+
+    public function itemRep($fileName)
+    {
+        $filepath = Storage::disk("item")->path($fileName);
+        return response()->file($filepath);
+    }
+}

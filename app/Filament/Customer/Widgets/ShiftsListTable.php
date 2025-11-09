@@ -1,0 +1,170 @@
+<?php
+
+namespace App\Filament\Customer\Widgets;
+
+use Filament\Actions\ViewAction;
+use Filament\Support\Enums\Width;
+use App\Enums\ReceiptStatusEnum;
+use App\Filament\Exports\ReceiptExporter;
+use App\Filament\Exports\ShiftExporter;
+use App\Models\Receipt;
+use App\Models\Shift;
+use Carbon\Carbon;
+use Filament\Tables;
+use Filament\Tables\Actions\ExportAction;
+use Filament\Tables\Columns\Summarizers\Count;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Grouping\Group;
+use Filament\Tables\Table;
+use Filament\Widgets\Concerns\InteractsWithPageFilters;
+use Filament\Widgets\TableWidget as BaseWidget;
+use Filament\Tables\Columns\Summarizers\Sum;
+
+class ShiftsListTable extends BaseWidget
+{
+    use InteractsWithPageFilters;
+
+    protected int|string|array $columnSpan = 'full';
+
+    public static function generateQuery($filterData)
+    {
+
+        $query = Shift::query();
+        $year = $filterData['filterYear'] ?? Carbon::now()->year;
+
+        if (isset($filterData['filterPeriod']) && $filterData['filterPeriod'] != $year) {
+            // Handle when filterPeriod is an array (from DateRangePicker)
+            if (is_array($filterData['filterPeriod']) && isset($filterData['filterPeriod']['start']) && isset($filterData['filterPeriod']['end'])) {
+                $periodStart = $filterData['filterPeriod']['start'];
+                $periodEnd = $filterData['filterPeriod']['end'];
+            } else {
+                // Handle when filterPeriod is a string (legacy format)
+                $period = explode(' - ', $filterData['filterPeriod']);
+                $periodStart = str_replace('/', '-', $period[0]);
+                $periodEnd = str_replace('/', '-', $period[1]);
+            }
+
+            $query = $query->whereBetween('created_at', [Carbon::parse($periodStart)->startOfDay(), Carbon::parse($periodEnd)->endOfDay()]);
+        } else {
+            $query = $query->whereYear('created_at', $year);
+        }
+
+        if (isset($filterData['filterFromHour'])) {
+            $query = $query->whereTime('created_at', '>=', $filterData['filterFromHour']);
+        }
+
+        if (isset($filterData['filterToHour'])) {
+            $query = $query->whereTime('created_at', '<=', $filterData['filterToHour']);
+        }
+
+        if (isset($filterData['filterOutlet']) && count($filterData['filterOutlet']) > 0) {
+            $query = $query->whereIn('outlet_id', $filterData['filterOutlet']);
+        }
+
+        if (isset($filterData['filterOpenedBy']) && count($filterData['filterOpenedBy']) > 0) {
+            $query = $query->whereIn('opened_by', $filterData['filterOpenedBy']);
+        }
+
+        if (isset($filterData['filterClosedBy']) && count($filterData['filterClosedBy']) > 0) {
+            $query = $query->whereIn('closed_by', $filterData['filterClosedBy']);
+        }
+
+        if (isset($filterData['filterPosDevice']) && count($filterData['filterPosDevice']) > 0) {
+            $query = $query->whereIn('pos_device_id', $filterData['filterPosDevice']);
+        }
+
+        return $query->orderBy('created_at', 'desc');
+    }
+
+    private function queryData()
+    {
+        // Use filters from page
+        $filterData = $this->pageFilters ?? [];
+        return self::generateQuery($filterData);
+    }
+
+    public function table(Table $table): Table
+    {
+        return $table
+            ->heading('')
+            ->recordActions([
+                ViewAction::make()
+                    ->slideOver()
+                    ->modalHeading('Shift Report')
+                    ->modalWidth(Width::Medium)
+                    ->modalContent(fn($record) => view(
+                        'filament.customer.actions.shift-report',
+                        ['record' => $record],
+                    ))
+            ])
+            ->query($this->queryData())
+            //->defaultSort('created_at', 'desc')
+            ->emptyStateHeading('No shifts found')
+            // ->poll('5s')
+            ->columns([
+
+                TextColumn::make('index')
+                    ->rowIndex()
+                    ->label('#'),
+
+                TextColumn::make('posDevice.name')
+                    ->searchable()
+                    ->wrap()
+                    ->label('POS'),
+
+                TextColumn::make('created_at')
+                    ->label('Opening Time')
+                    ->wrap()
+                    ->date('d/m/Y H:i A'),
+
+                TextColumn::make('closed_at')
+                    ->label('Closing Time')
+                    ->wrap()
+                    ->date('d/m/Y H:i A'),
+
+                TextColumn::make('expected_cash')
+                    ->numeric(
+                        decimalPlaces: 2,
+                        decimalSeparator: '.',
+                        thousandsSeparator: ',',
+                    )
+                    ->prefix('RM ')
+                    ->label('Expected Cash Amount'),
+
+                TextColumn::make('actual_cash')
+                    ->label("Actual Cash Amount")
+                    ->numeric(
+                        decimalPlaces: 2,
+                        decimalSeparator: '.',
+                        thousandsSeparator: ',',
+                    )
+                    ->prefix('RM '),
+
+                TextColumn::make('short_cash')
+                    ->label('Difference')
+                    ->numeric(
+                        decimalPlaces: 2,
+                        decimalSeparator: '.',
+                        thousandsSeparator: ',',
+                    )
+                    ->prefix('RM '),
+
+                TextColumn::make('total_cash_rounding')
+                    ->label('Total Roundings')
+                    ->numeric(
+                        decimalPlaces: 2,
+                        decimalSeparator: '.',
+                        thousandsSeparator: ',',
+                    )
+                    ->prefix('RM ')
+                    ->getStateUsing(fn($record) => $record->total_cash_rounding),
+
+            ])->filters([
+                // SelectFilter::make('receipt_status')
+                //     ->native(false)
+                //     ->options(ReceiptStatusEnum::toArray()),
+            ], layout: FiltersLayout::Dropdown);
+    }
+}

@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Events;
+
+use App\Models\Shift;
+use App\Models\User;
+use Illuminate\Broadcasting\Channel;
+use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PresenceChannel;
+use Illuminate\Broadcasting\PrivateChannel;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
+use Illuminate\Foundation\Events\Dispatchable;
+use Illuminate\Queue\SerializesModels;
+
+class DataChangeOnServer implements ShouldBroadcast, ShouldDispatchAfterCommit
+{
+    use Dispatchable, InteractsWithSockets, SerializesModels;
+
+
+    /**
+     * Create a new event instance.
+     */
+    public function __construct(
+        public String $shiftId,
+        public array $data,
+    ) {}
+
+    /**
+     * Get the channels the event should broadcast on.
+     *
+     * @return array<int, Channel>
+     */
+    public function broadcastOn(): array
+    {
+        return [
+            new PrivateChannel('shift-' . $this->shiftId),
+        ];
+    }
+
+    /**
+     * Get the data to broadcast.
+     *
+     * @return array<string, mixed>
+     */
+    public function broadcastWith(): array
+    {
+        // Ensure all JsonResource objects are converted to arrays
+        $data = $this->data;
+
+        // If model is a JsonResource, ensure it's converted to array
+        if (isset($data['model']) && is_object($data['model']) && method_exists($data['model'], 'toArray')) {
+            $data['model'] = $data['model']->toArray(request());
+        }
+
+        return $data;
+    }
+
+    // /**
+    //  * Determine if this event should broadcast.
+    //  */
+    // public function broadcastWhen(): bool
+    // {
+    //     return $this->user->staff->company
+    //         ->whereHas('outlets', fn($q) =>
+    //         $q->whereHas(
+    //             'posDevices',
+    //             fn($q) => $q->where('is_active', true)
+    //         ))->exists();
+    // }
+}

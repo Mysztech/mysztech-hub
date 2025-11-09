@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Http\Controllers\api\v1;
+
+use Throwable;
+use App\Http\Controllers\Controller;
+use App\Models\ReceiptItem;
+use Illuminate\Http\Response;
+use App\ApiPaginatorTrait;
+use App\Enums\ReceiptStatusEnum;
+use App\Http\Resources\v1\ReceiptItemResource;
+
+class ReceiptItemController extends Controller
+{
+    use ApiPaginatorTrait;
+
+    public function list()
+    {
+        $take = request()->get('take', 10);
+        $lastSyncAt = request()->header('last-sync-at');
+
+        try {
+            $query = ReceiptItem::query();
+
+            if ($lastSyncAt) {
+                $query->where('updated_at', '>', $lastSyncAt);
+            }
+
+            $data = $query->whereHas('receipt', function ($q) {
+                $q->where('receipt_status', '!=', ReceiptStatusEnum::Cancelled()->value);
+            })->paginate($take);
+
+            return $this->return_paginated_api(true, Response::HTTP_OK, null, ReceiptItemResource::collection($data), null, $this->apiPaginator($data));
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
+}

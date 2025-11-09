@@ -1,0 +1,186 @@
+<?php
+
+namespace App\Filament\Customer\Resources\InventoryTransactions;
+
+use Filament\Schemas\Components\Grid;
+use Filament\Forms\Components\DatePicker;
+use App\Filament\Customer\Resources\InventoryTransactions\Pages\ListInventoryTransactions;
+use App\Enums\TransactionTypeEnum;
+use App\Filament\Customer\Resources\InventoryTransactionResource\Pages;
+use App\Models\InventoryTransaction;
+use Filament\Resources\Resource;
+use Filament\Tables;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+class InventoryTransactionResource extends Resource
+{
+    protected static ?string $model = InventoryTransaction::class;
+    protected static string | \UnitEnum | null $navigationGroup = 'Inventory';
+    protected static ?string $navigationLabel = 'Inventory History';
+    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-clock';
+    protected static ?int $navigationSort = 2;
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->emptyStateHeading("No inventory transactions found for this item yet.")
+            ->columns([
+
+                TextColumn::make('No')
+                    ->rowIndex(),
+
+                TextColumn::make('performed_at')
+                    ->label('Date')
+                    ->dateTime('M d, Y H:i A')
+                    ->sortable()
+                    ->alignCenter()
+                    ->searchable(),
+                TextColumn::make('name')
+                    ->formatStateUsing(fn($state, $record) => $state == null ? $record->inventory->name : $state)
+                    ->label('Item')
+                    ->sortable()
+                    ->searchable(),
+                TextColumn::make('supplier.name')
+                    ->label('Supplier')
+                    ->sortable()
+                    ->alignCenter()
+                    ->searchable(),
+                TextColumn::make('outlet.name')
+                    ->label('Outlet')
+                    ->sortable()
+                    ->alignCenter()
+                    ->searchable(),
+                TextColumn::make('performedBy.user.name')
+                    ->label('Employee')
+                    ->sortable()
+                    ->alignCenter()
+                    ->searchable(),
+                TextColumn::make('type')
+                    ->label('Transaction Type')
+                    ->alignCenter()
+                    ->formatStateUsing(function ($state, InventoryTransaction $record) {
+
+                        $type = TransactionTypeEnum::from($state)->label;
+                        return "{$type}";
+                    })
+                    ->sortable(),
+                TextColumn::make('counted_quantity')
+                    ->label('Additions')
+                    ->alignCenter()
+                    ->formatStateUsing(function ($state, $record) {
+
+                        if ($record->type === TransactionTypeEnum::Adjustment() || $record->type === TransactionTypeEnum::Out()) {
+                            return '—';
+                        }
+                        if ($record->type === TransactionTypeEnum::In()) {
+                            return number_format((float) $state, 3);
+                        }
+                    })
+                    ->alignCenter(),
+                TextColumn::make('difference_quantity')
+                    ->label('Deductions')
+                    ->alignCenter()
+                    ->formatStateUsing(function ($state, InventoryTransaction $record) {
+                        if ($record->type === TransactionTypeEnum::Out() || ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity < 0)) {
+                            return number_format(abs((float) $state), 3);
+                        }
+                        return '—';
+                    })
+                    ->alignCenter(),
+                TextColumn::make('stock_after')
+                    ->label('After Stock')
+                    ->alignCenter()
+                    ->numeric(decimalPlaces: 3)
+                    ->sortable()
+                    ->alignCenter(),
+                TextColumn::make('reason')
+                    ->label('Reason')
+                    ->alignCenter()
+                    ->formatStateUsing(function ($state) {
+                        $reasonLabel = match ($state) {
+                            'damage' => 'Damage',
+                            'count' => 'Stock Count',
+                            'receiving' => 'Receiving',
+                            'transfer' => 'Transfer',
+                            'other' => 'Other',
+                            default => $state,
+                        };
+                        return $reasonLabel;
+                    })
+                    ->alignCenter(),
+            ])
+            ->filters([
+
+                SelectFilter::make('outlet_id')
+                    ->native(false)
+                    ->relationship('outlet', 'name')
+                    ->label('Outlet')
+                    ->preload(),
+                // SelectFilter::make('item_id')
+                //     ->native(false)
+                //     ->relationship('item', 'name')
+                //     ->label('Product')
+                //     ->preload(),
+                SelectFilter::make('supplier_id')
+                    ->native(false)
+                    ->relationship('supplier', 'name')
+                    ->label('Supplier')
+                    ->preload(),
+                SelectFilter::make('type')
+                    ->native(false)
+                    ->options([
+                        'in' => 'Stock In',
+                        'out' => 'Stock Out',
+                        'adjustment' => 'Stock Adjustment',
+                    ])
+                    ->label('Transaction Type'),
+
+                SelectFilter::make('performed_by_id')
+                    ->native(false)
+                    ->relationship('performedBy', 'id')
+                    ->label('Employee')
+                    ->indicator('Employee')
+                    ->getOptionLabelFromRecordUsing(fn($record) => $record->user->name ?? 'Unknown')
+                    ->preload()
+                    ->searchable(),
+                Filter::make('performed_at')
+                    // ->columnSpanFull()
+                    ->columnSpan(2)
+                    ->schema([
+                        Grid::make(2)
+                            ->schema([
+                                DatePicker::make('performed_from')
+                                    ->label('From'),
+                                DatePicker::make('performed_until')
+                                    ->label('To'),
+                            ]),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return $query
+                            ->when(
+                                $data['performed_from'],
+                                fn(Builder $query, $date): Builder => $query->whereDate('performed_at', '>=', $date),
+                            )
+                            ->when(
+                                $data['performed_until'],
+                                fn(Builder $query, $date): Builder => $query->whereDate('performed_at', '<=', $date),
+                            );
+                    })
+                    ->label('Date Range'),
+            ], FiltersLayout::AboveContentCollapsible)
+            ->defaultSort('performed_at', 'desc')
+            ->paginated([10, 25, 50, 100]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListInventoryTransactions::route('/'),
+        ];
+    }
+}

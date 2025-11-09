@@ -1,0 +1,585 @@
+<?php
+
+namespace App\Filament\Customer\Resources\Items;
+
+use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ToggleColumn;
+use Filament\Actions\EditAction;
+use Filament\Actions\DeleteBulkAction;
+use App\Filament\Customer\Resources\Items\Pages\ListItems;
+use App\Filament\Customer\Resources\Items\Pages\CreateItem;
+use App\Filament\Customer\Resources\Items\Pages\EditItem;
+use App\Enums\ItemShapeEnum;
+use App\Enums\ItemSoldByEnum;
+use App\Filament\Customer\Resources\ItemResource\Pages;
+use App\Models\Category;
+use App\Models\Inventory;
+use App\Models\Item;
+use App\Models\Modifier;
+use App\Models\Outlet;
+use App\Models\Variant;
+use App\Models\VariantOption;
+use App\Rules\UniqueBarcodeInCompany;
+use Illuminate\Support\Facades\DB;
+use Awcodes\TableRepeater\Components\TableRepeater;
+use Awcodes\TableRepeater\Header;
+use Filament\Forms;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\ColorPicker;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Grid;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\ToggleButtons;
+use Filament\Notifications\Notification;
+use Filament\Resources\Resource;
+use Filament\Support\Enums\Alignment;
+use Filament\Support\Enums\IconPosition;
+use Filament\Support\Enums\IconSize;
+use Filament\Support\RawJs;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
+use JaOcero\RadioDeck\Forms\Components\RadioDeck;
+use Symfony\Component\Uid\Ulid;
+
+class ItemResource extends Resource
+{
+    protected static ?string $model = Item::class;
+
+    protected static string | \UnitEnum | null $navigationGroup = 'Items';
+
+    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-shopping-bag';
+
+    public static function form(Schema $schema): Schema
+    {
+
+        return $schema
+            ->components([
+                Section::make()
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('name')->label('Name')
+                            ->placeholder("Name")
+                            ->required(),
+
+                        Select::make('category_id')
+                            ->label('Category')
+                            ->options(Category::all()->pluck('name', 'id'))
+                            ->searchable()
+                            ->afterStateUpdated(function (?string $state, $set, $get) {
+                                if (Modifier::count() == 0) {
+                                    //if no modifier created, leave
+                                    return;
+                                }
+
+                                //auto set associate modifiers
+                                $mods = $get('modifier_options');
+                                $catMods =  Category::find($state)->modifiers()->pluck('modifiers.id')->toArray();
+                                $mods = array_merge($mods, $catMods);
+                                $mods = array_values(array_unique($mods));
+                                $set('modifier_options', $mods);
+                            })
+                            ->live()
+                            ->native(false),
+
+                        TextInput::make('description')
+                            ->label('Description')->placeholder("Description")
+                            ->columnSpanFull(),
+
+                        Radio::make('sold_by')
+                            ->options(ItemSoldByEnum::toArray())
+                            ->gridDirection(gridDirection: 'row')
+                            ->required(),
+
+                        TextInput::make('price')->numeric()->label('Price')
+                            ->prefix('RM')
+                            ->mask(RawJs::make('$money($input)'))
+                            ->stripCharacters(',')
+                            ->numeric()
+                            ->placeholder('Price')
+                            ->helperText('Leave the field blank to indicate the price upon sale')
+                            ->hidden(function (Get $get) {
+                                return boolval($get('enable_options'));
+                            }),
+
+                        TextInput::make('cost')->numeric()->label('Cost')
+                            ->prefix('RM')
+                            ->placeholder('Cost')
+                            ->mask(RawJs::make('$money($input)'))
+                            ->stripCharacters(',')
+                            ->numeric()
+                            ->nullable()
+                            ->hidden(function (Get $get) {
+                                return boolval($get('enable_options'));
+                            }),
+                        TextInput::make('sku')->label('Sku')
+                            ->placeholder('10141')
+                            ->hidden(function (Get $get) {
+                                return boolval($get('enable_options'));
+                            }),
+                        TextInput::make('barcode')->label('Barcode')
+                            ->rules(function ($component, $get) {
+                                return [
+                                    new UniqueBarcodeInCompany(
+                                        Auth::user()->staff->company_id,
+                                        $component->getRecord()?->id,
+                                        'items',
+                                    ),
+                                    function ($attribute, $value, $fail, $component) use ($get) {
+                                        // Only validate if value is not empty
+                                        if (!$value) return;
+
+                                        $repeaterItems = $get('variant_option_json') ?? [];
+
+                                        foreach ($repeaterItems as $item) {
+                                            if (isset($item['barcode']) && $item['barcode'] && $value === $item['barcode']) {
+                                                $fail('Item barcode cannot be the same as any variant barcode.');
+                                                break;
+                                            }
+                                        }
+                                    }
+                                ];
+                            })
+                            ->placeholder('Barcode'),
+
+                        Toggle::make('tracking_enabled')
+                            ->label('Enable Inventory Tracking')
+                            ->helperText('When enabled, inventory entries for this item will have tracking enabled')
+                            ->columnSpanFull(),
+                    ]),
+
+
+                //variants
+                Section::make('Variants')
+                    ->collapsible()
+                    ->schema([
+
+                        //     Placeholder::make('variant_status')
+                        //         ->hiddenLabel()
+                        //         ->hidden(Variant::count() > 0)
+                        //         ->content(new HtmlString('
+                        //     <div class="flex flex-col justify-center items-center">
+                        //         <h1 class="text-md font-bold text-gray-500">No variant yet</h1>
+                        //         <p class="text-gray-300">To create a variant, go to Items > Variants<p/>
+                        //     </div>
+                        // ')),
+
+                        Toggle::make('enable_options')
+                            ->label('Enable variant')
+                            ->dehydrated(false)
+                            ->default(false)
+                            ->live()
+                            ->afterStateUpdated(function (Set $set, Get $get, ?bool $state) {
+                                if ($state) {
+                                    // Set main item fields to null when variant is enabled
+                                    $set('price', null);
+                                    $set('cost', null);
+                                    $set('sku', null);
+                                    // $set('barcode', null);
+                                }
+                            }),
+
+                        Select::make('variant_id')
+                            ->dehydrated(false)
+                            ->label('Predefined Variant')
+                            ->live()
+                            ->hidden(function (Get $get) {
+                                $enableOptions = boolval($get('enable_options'));
+
+                                if ($enableOptions) {
+                                    return false;
+                                }
+
+                                return true;
+                            })
+                            ->afterStateUpdated(function (Set $set, Get $get, ?string $state) {
+                                if (filled($state)) {
+                                    $variantOptions = VariantOption::where('variant_id', $state)->get();
+                                    $repeaterItems = [];
+
+                                    foreach ($variantOptions as $option) {
+                                        $repeaterItems[] = [
+                                            'id' => $option->id,
+                                            'name' => $option->name,
+                                            'price' => $option->price,
+                                            'cost' => $option->cost,
+                                            'sku' => $option->sku,
+                                            'barcode' => $option->barcode,
+                                        ];
+                                    }
+                                    $set('variant_option_json', $repeaterItems);
+                                }
+                            })
+                            //->relationship('variant', 'name')
+                            ->options(Variant::all()->pluck('name', 'id'))
+                            ->placeholder('Select predefined variant')
+                            ->hint('Select to use predefined options')->columns(4)
+                            ->searchable(),
+
+                        Repeater::make('variant_option_json')
+                            ->label('Variant options')
+                            ->hidden(function (Get $get) {
+                                $enableOptions = boolval($get('enable_options'));
+
+                                if ($enableOptions) {
+                                    return false;
+                                }
+
+                                return true;
+                            })
+                            ->table([
+                                TableColumn::make('name')->markAsRequired(),
+                                TableColumn::make('price'),
+                                TableColumn::make('cost'),
+                                TableColumn::make('sku'),
+                                TableColumn::make('barcode')
+                            ])
+
+                            ->schema([
+                                // // Hidden id
+                                Hidden::make('id')
+                                    ->dehydrateStateUsing(fn(?string $state): string => $state ?? Ulid::generate()),
+                                TextInput::make('name')
+                                    ->columnSpan(1)
+                                    ->required()
+                                    ->placeholder('Ex: Small')
+                                    ->label('Option name'),
+
+                                TextInput::make('price')
+                                    ->columnSpan(1)
+                                    ->placeholder('0.00')
+                                    ->mask(RawJs::make('$money($input)'))
+                                    ->stripCharacters(',')
+                                    ->numeric()
+                                    ->suffix('MYR'),
+
+                                TextInput::make('cost')
+                                    ->columnSpan(1)
+                                    ->placeholder('0.00')
+                                    ->mask(RawJs::make('$money($input)'))
+                                    ->stripCharacters(',')
+                                    ->numeric()
+                                    ->suffix('MYR'),
+
+                                TextInput::make('sku')
+                                    ->columnSpan(1)
+                                    ->placeholder('SKU')
+                                    ->label('SKU'),
+
+                                TextInput::make('barcode')
+                                    ->columnSpan(1)
+                                    ->placeholder('Barcode')
+                                    ->rules(function ($component, $get) {
+                                        return [
+                                            new UniqueBarcodeInCompany(
+                                                Auth::user()->staff->company_id,
+                                                $component->getRecord()?->id,
+                                                'items'
+                                            ),
+                                            function ($attribute, $value, $fail, $component) use ($get) {
+                                                // Only validate if value is not empty
+                                                if (!$value) return;
+
+                                                $primaryBarcode = $get('../../barcode');
+
+                                                // Check against primary barcode (only if primary barcode exists)
+                                                if ($primaryBarcode && $value === $primaryBarcode) {
+                                                    $fail('Variant barcode cannot be the same as item barcode.');
+                                                    return;
+                                                }
+
+                                                // Get all repeater items
+                                                $repeaterItems = $get('../../variant_option_json') ?? [];
+
+                                                // Count occurrences of this barcode
+                                                $count = 0;
+                                                foreach ($repeaterItems as $item) {
+                                                    if (!empty($item['barcode']) && $item['barcode'] === $value) {
+                                                        $count++;
+                                                    }
+                                                }
+
+                                                if ($count > 1) {
+                                                    $fail('This barcode is already used in another variant item.');
+                                                }
+                                            }
+                                        ];
+                                    })
+                                    ->label('Barcode'),
+
+                            ])
+                            ->reorderable()
+                            ->minItems(1)
+                            ->columnSpan('full')
+                            ->addAction(
+                                fn($action) => $action
+                                    ->icon('heroicon-o-plus')
+                                    ->label('Add variant option'),
+                            )
+                            ->orderColumn('order_column')
+                            ->emptyLabel('There are no variant options yet.'),
+                    ]),
+
+                //outlets
+                Section::make('Outlets')
+                    ->icon('fas-store')
+                    ->collapsible()
+                    ->schema([
+
+                        Placeholder::make('outlet_status')
+                            ->columnSpanFull()
+                            ->hiddenLabel()
+                            ->hidden(Outlet::count() > 0)
+                            ->content(new HtmlString('
+                    <div class="flex flex-col justify-center items-center">
+                        <h1 class="text-md font-bold text-gray-500">No outlet yet</h1>
+                        <p class="text-gray-300">To create an outlet, go to Outlet > Outlets<p/>
+                    </div>
+                ')),
+
+                        CheckboxList::make('outlet_options')
+                            ->required()
+                            ->searchable()
+                            ->relationship('outlets', 'name')
+                            ->gridDirection('row')
+                            ->required()
+                            ->columnSpanFull()
+                            ->columns(4)
+                            ->hiddenLabel()
+                            ->bulkToggleable()
+                            ->selectAllAction(
+                                fn($action) => $action->label('Select all outlets'),
+                            )
+                    ]),
+
+                //modifiers
+                Section::make('Modifiers')
+                    ->collapsible()
+                    ->columns(2)
+                    ->schema([
+
+                        Placeholder::make('modifier_status')
+                            ->columnSpanFull()
+                            ->hiddenLabel()
+                            ->hidden(Modifier::count() > 0)
+                            ->content(new HtmlString('
+                        <div class="flex flex-col justify-center items-center">
+                            <h1 class="text-md font-bold text-gray-500">No modifier yet</h1>
+                            <p class="text-gray-300">To create a modifier, go to Items > Modifier<p/>
+                        </div>
+                    ')),
+
+                        // TextInput::make('required_modifier_num')
+                        //     ->columnSpan(1)
+                        //     ->label('Required modifier number')
+                        //     ->placeholder('Ex: 1')
+                        //     ->maxValue(function ($get) {
+                        //         $mo = Modifier::count();
+                        //         return $mo;
+                        //     })
+                        //     ->minValue(1)
+                        //     ->nullable()
+                        //     ->helperText("This is the number of modifiers required to be selected")
+                        //     ->integer(),
+
+                        CheckboxList::make('modifier_options')
+                            ->columnSpanFull()
+                            ->relationship('modifiers', 'name')
+                            ->searchable()
+                            ->descriptions(function ($record, $state) {
+                                $m = Modifier::get();
+                                $outlets = $m->mapWithKeys(fn($mod) => [$mod->id => $mod->available_in])->toArray();
+                                return $outlets;
+                            })
+                            ->gridDirection('row')
+                            ->columns(4)
+                            ->hiddenLabel()
+                            ->bulkToggleable()
+                            ->live()
+                            ->selectAllAction(
+                                fn($action) => $action->label('Select all modifiers'),
+                            )
+                    ]),
+
+                //item representations
+
+                Section::make('Representation On POS')
+                    ->relationship('itemRepresentation')
+                    ->mutateRelationshipDataBeforeSaveUsing(function (array $data, $record): array {
+
+                        if ($data['use_image'] == false && $record->itemRepresentation->image_path != null) {
+                            Storage::disk('item')->delete($record->itemRepresentation->image_path);
+                            $data['image_path'] = null;
+                        }
+
+                        return $data;
+                    })
+                    ->collapsible()
+                    ->columns(2)
+                    ->schema([
+
+                        Toggle::make('use_image')
+                            ->label('Use Image')
+                            ->default(false)
+                            // ->afterStateHydrated(function ($component, $state, $record) {
+                            //     if ($record != null) {
+                            //         $component->state($record->image_path != null);
+                            //     }
+                            // })
+                            ->columnSpanFull()
+                            ->live(),
+
+                        ColorPicker::make('color')
+                            ->required()
+                            ->default('#ccc')
+                            ->hidden(fn($get) => $get('use_image') == true),
+
+                        RadioDeck::make('shape')
+                            ->hidden(fn($get) => $get('use_image') == true)
+                            ->required()
+                            ->options(ItemShapeEnum::toArray())
+                            ->icons([
+                                ItemShapeEnum::Square()->value => 'iconpark-square',
+                                ItemShapeEnum::Circle()->value => 'ik-circle',
+                                ItemShapeEnum::Hexagon()->value => 'iconpark-hexagonone-o',
+                            ])
+                            ->iconSize(IconSize::Large) // Small | Medium | Large | (string - sm | md | lg)
+                            ->iconSizes([ // Customize the values for each icon size
+                                'sm' => 'h-12 w-12',
+                                'md' => 'h-14 w-14',
+                                'lg' => 'h-16 w-16',
+                            ])
+                            ->iconPosition(IconPosition::Before) // Before | After | (string - before | after)
+                            ->alignment(Alignment::Center) // Start | Center | End | (string - start | center | end)
+                            ->extraCardsAttributes([ // Extra Attributes to add to the card HTML element
+                                'class' => 'rounded-xl flex-wrap items-center gap-1'
+                            ])
+                            ->color('primary')
+                            ->columns(3),
+
+                        FileUpload::make('image_path')
+                            ->required()
+                            ->hidden(fn($get) => $get('use_image') == false)
+                            ->label('Image')
+                            ->image()
+                            ->imageResizeMode('cover')
+                            ->imageCropAspectRatio('1')
+                            ->imageResizeTargetWidth('500')
+                            ->imageResizeTargetHeight('500')
+                            ->disk('item')
+                            ->downloadable()
+                            ->openable()
+                            ->visibility('public')
+                            ->hint('Allowed file: jpg, jpeg, png')
+                            ->key('image_path'),
+                    ]),
+            ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->defaultSort('created_at', 'desc')
+            // ->modifyQueryUsing()
+            ->columns([
+                TextColumn::make('name')
+                    ->sortable()
+                    ->searchable(),
+                // ->description(fn($record) => $record->description ?? null)
+                // ->words(2)
+                // ->wrap(),
+                TextColumn::make('category.name')
+                    ->sortable()
+                    ->placeholder('Uncategorized')->searchable(),
+                TextColumn::make('price')
+                    ->placeholder('Not set')
+                    ->sortable()->numeric(
+                        decimalPlaces: 2,
+                        decimalSeparator: '.',
+                        thousandsSeparator: ',',
+                    ),
+                TextColumn::make('cost')
+                    ->sortable()
+                    ->numeric(
+                        decimalPlaces: 2,
+                        decimalSeparator: '.',
+                        thousandsSeparator: ',',
+                    ),
+                TextColumn::make('sku')->placeholder('N/A')->searchable(),
+                ToggleColumn::make('tracking_enabled')
+                    ->label('Tracking')
+                    ->sortable()
+                    ->disabled(false)
+                    ->afterStateUpdated(function ($record, $state) {
+                        if ($state) {
+                            $record->enableTracking();
+                        } else {
+                            $inventoryIds =  array_column($record->variant_option_json ?? [], 'inventory_id');
+                            $inventoryIds[] = $record->inventory_id ?? null;
+                            Inventory::whereIn('id', $inventoryIds)
+                                ->update(['is_enabled' => false]);
+                        }
+
+                        Notification::make()
+                            ->title('Inventory Tracking Updated')
+                            ->body('The inventory tracking has been updated for this item.')
+                            ->success()
+                            ->send();
+                    }),
+
+            ])
+            ->filters([
+                SelectFilter::make('Outlet')
+                    ->relationship('outlets', 'name')
+                    ->native(false),
+                SelectFilter::make('Category')
+                    ->relationship('category', 'name')
+                    ->native(false)
+            ])
+            ->recordActions([
+                EditAction::make(),
+            ])
+            ->toolbarActions([
+                DeleteBulkAction::make()
+                    ->successNotificationTitle('Items deleted')
+                    ->requiresConfirmation()
+                    ->modalIcon('heroicon-o-trash')
+                    ->icon('heroicon-o-trash')
+                    ->label('Delete items')
+                    ->modalDescription('Are you sure you\'d like to delete these item? This cannot be undone.')
+                    ->modalSubmitActionLabel('Yes, delete it')
+                    ->before(function ($records) {
+                        $records->each(function ($record) {
+                            $record->outlets()->detach();
+                            $record->taxes()->detach();
+                            $record->modifiers()->detach();
+                            $record->discounts()->detach();
+                            // $record->pageItem()->delete();
+                            $record->itemRepresentation->delete();
+                        });
+                    }),
+            ]);
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => ListItems::route('/'),
+            'create' => CreateItem::route('/create'),
+            'edit' => EditItem::route('/{record}/edit'),
+        ];
+    }
+}

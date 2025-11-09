@@ -1,0 +1,213 @@
+<?php
+
+namespace App\Http\Controllers\api\v1;
+
+use App\Enums\PermissionEnum;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\v1\LicenseResource;
+use App\Http\Resources\v1\UserResource;
+use App\Models\Company;
+use App\Models\PosDevice;
+use App\Models\Staff;
+use App\Models\User;
+use Exception;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Auth;
+use Seshac\Otp\Otp;
+
+class AuthController extends Controller
+{
+
+    public function validateLicenceKey(Request $request)
+    {
+        // Validate email and password
+        $validator = Validator::make($request->all(), [
+            'license_key' => 'required|string|exists:companies,license_key',
+        ]);
+
+        // Return errors if validation failed
+        if ($validator->fails()) {
+            return $this->return_api(false, Response::HTTP_UNPROCESSABLE_ENTITY, null, null, $validator->errors());
+        }
+
+        // Get license
+        $license = $validator->validated()['license_key'];
+        // Search for the license
+        $company = Company::where('license_key', $license)->first();
+        // $company->domain = $company->user->tenant->domains()->pluck('domain')->first();
+        // $company->tenant_token = $company->user->tenant->id;
+
+        // If license key valid
+        if ($company != null) {
+            // Return response with user resource model
+            return $this->return_api(true, Response::HTTP_OK, null, new LicenseResource($company), null);
+        }
+        return $this->return_api(false, Response::HTTP_UNAUTHORIZED, trans("auth.failed"), null, null);
+    }
+
+    // Verify user email
+    public function verifyEmail(Request $request)
+    {
+
+        $user = User::where('email', $request->email)->first();
+
+        if (!$user->hasVerifiedEmail()) {
+            $verify = Otp::validate($user->id, $request->otp);
+            if ($verify->status) {
+                // Valid
+                $user->markEmailAsVerified();
+                return $this->return_api(true, Response::HTTP_OK, null, null, null);
+            } else {
+                // Invalid
+                return $this->return_api(false, Response::HTTP_UNPROCESSABLE_ENTITY, null, null, null);
+            }
+        }
+
+        return $this->return_api(false, Response::HTTP_OK, 'Email already verified', null, null);
+    }
+
+    // Resend email verification
+    public function resendEmailVerification(Request $request)
+    {
+        $user = User::where('username', $request->username)->first();
+        if ($user->hasVerifiedEmail()) {
+            return $this->return_api(false, Response::HTTP_BAD_REQUEST, 'Email already verified', null, null);
+        }
+
+        try {
+            $this->buildEmailVerificationMessage($user);
+            return $this->return_api(true, Response::HTTP_OK, 'Email verification link sent', null, null);
+        } catch (Exception $e) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $e->getMessage(), null, null);
+        }
+    }
+
+    // Send Email Verification Code
+    protected function buildEmailVerificationMessage($user)
+    {
+        // Generate Code for current user
+        $otp = Otp::generate($user->id);
+
+        if ($otp->status) {
+            $data = ['title' => trans("auth.verify_title"), 'email' => $user->email, 'otp' => $otp];
+            // SendEmailVerificationCode::dispatch($data);
+        } else {
+            return $this->return_api(false, Response::HTTP_UNPROCESSABLE_ENTITY, $otp->message, null, null);
+        }
+    }
+
+    // Login
+    public function login(Request $request)
+    {
+        // Validate email and password
+        $validator = Validator::make($request->all(), [
+            'email' => 'required|string',
+            'password' => 'required|string',
+            'license_key' => 'required|string|exists:companies,license_key'
+        ]);
+
+        // Return errors if validation failed
+        if ($validator->fails()) {
+            return $this->return_api(false, Response::HTTP_UNPROCESSABLE_ENTITY, null, null, $validator->errors());
+        }
+
+        // If login successfull
+        if (Auth::attempt([
+            'email' => $validator->validated()['email'],
+            'password' => $validator->validated()['password']
+        ], true)) {
+            // Get user using auth
+            $user = Auth::user();
+
+            // Check if user belongs to the expected company
+            if ($user->staff->company->license_key !== $request->license_key) {
+                Auth::logout(); // Log out the user
+                return $this->return_api(false, Response::HTTP_UNAUTHORIZED, trans("auth.failed"), null, null);
+            }
+
+            // If user email already verified
+            // if ($user->hasVerifiedEmail()) {
+            // Create access token
+            $user->access_token = $user->createToken('auth-token')->plainTextToken;
+            // Return response with user resource model
+            return $this->return_api(true, Response::HTTP_OK, null, new UserResource($user), null);
+            // } else {
+            //     $userTemp = new User();
+            //     $userTemp->email = $user->email;
+
+            //     // Revoke current user token
+            //     Auth::user()->currentAccessToken()->delete();
+            //     // Email not verified
+            //     return $this->return_api(false, Response::HTTP_FORBIDDEN, trans("auth.email_not_verified"), $userTemp, null);
+            // }
+        }
+        return $this->return_api(false, Response::HTTP_UNAUTHORIZED, trans("auth.failed"), null, null);
+    }
+
+    public function logout()
+    {
+        // Revoke current user token
+        $user = Auth::user()->currentAccessToken()->delete();
+
+        return $this->return_api(true, Response::HTTP_OK, null, null, null);
+    }
+
+    // Login
+    public function loginPin(Request $request)
+    {
+        // Check pos device id from the header
+        $posDeviceId = $request->header('pos-device-id');
+        $posDevice = PosDevice::find($posDeviceId);
+
+        if (!$posDeviceId || !$posDevice) {
+            return $this->return_api(false, Response::HTTP_UNPROCESSABLE_ENTITY, __('Invalid POS Device ID'), null, null);
+        }
+
+        $companyId = $posDevice->outlet->company_id;
+        // Validation remains the same
+        $validator = Validator::make($request->all(), [
+            'pin' => 'required|exists:staff,pin,company_id,' . $companyId,
+        ]);
+
+        if ($validator->fails()) {
+            return $this->return_api(false, Response::HTTP_UNPROCESSABLE_ENTITY, __('Invalid PIN'), null, $validator->errors());
+        }
+
+        // Find the staff member and associated user
+        $staff = Staff::where('pin', $validator->validated()['pin'])
+            ->where('company_id', $companyId)
+            ->whereHas('user')
+            ->first();
+
+        if (!$staff->user->can(PermissionEnum::AccessPOS()->value)) {
+            return $this->return_api(false, Response::HTTP_UNAUTHORIZED, __('You do not have permission to access POS device'), null, null);
+        }
+
+        $currentShift = $staff->currentShift()->whereNull('closed_at')
+            ->whereHas('posDevice', function ($q) use ($posDeviceId) {
+                $q->where('is_active', true);
+                $q->where('id', '!=', $posDeviceId);
+            })->first();
+        if ($currentShift != null) {
+            return $this->return_api(false, Response::HTTP_UNAUTHORIZED, __('You are already clocked in for another shift. Please clock out first before clocking in again.'), null, null);
+        }
+
+        $user = $staff->user;
+
+        // Manually authenticate the user
+        // Auth::login($user);
+
+        // Create access token
+        $user->access_token = $user->createToken('auth-token')->plainTextToken;
+
+        if ($user->access_token == null) {
+            return $this->return_api(false, Response::HTTP_UNAUTHORIZED, __('Access token could not be generated'), null, null);
+        }
+
+        // Return response with user resource model
+        return $this->return_api(true, Response::HTTP_OK, null, new UserResource($user), null);
+    }
+}
