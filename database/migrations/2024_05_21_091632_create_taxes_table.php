@@ -19,7 +19,7 @@ return new class extends Migration
             $table->float('rate')->comment('Value rate for tax');
             $table->boolean('is_order_option_checked')->default(false)->comment('Value rate for tax');
             $table->enum('type', TaxTypeEnum::toValues())->default(TaxTypeEnum::Added()->value)->comment('1. Added 2. Included');
-            $table->enum('option', TaxOptionEnum::toValues())->default(TaxOptionEnum::ToNewItems()->value);
+            $table->enum('option', TaxOptionEnum::toValues())->nullable();
             $table->timestamps();
         });
     }
