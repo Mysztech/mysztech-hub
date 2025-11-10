@@ -64,7 +64,7 @@ return [
             'driver' => 'local',
             'root' => storage_path('app/images/receipt'),
             'url' => env('APP_URL').'/img/receipt/serve',
-            'visibility' => 'public',
+            'visibility' => 'private',
             'throw' => false,
         ],
 
@@ -72,7 +72,7 @@ return [
             'driver' => 'local',
             'root' => storage_path('app/images/slideshow'),
             'url' => env('APP_URL').'/img/slideshow/serve',
-            'visibility' => 'public',
+            'visibility' => 'private',
             'throw' => false,
         ],
 
@@ -80,7 +80,7 @@ return [
             'driver' => 'local',
             'root' => storage_path('app/images/item_representation'),
             'url' => env('APP_URL').'/img/item-rep/serve',
-            'visibility' => 'public',
+            'visibility' => 'private',
             'throw' => false,
         ],
 
