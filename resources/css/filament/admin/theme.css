@@ -3,6 +3,7 @@
 @source '../../../../app/Filament/Admin/**/*';
 @source '../../../../resources/views/filament/admin/**/*';
 @source '../../../../vendor/diogogpinto/filament-auth-ui-enhancer/resources/**/*.blade.php';
+@source '../../../../vendor/jaocero/radio-deck/resources/views';
 
 .custom-auth-form-panel {
     @apply rounded-lg shadow-lg p-8;

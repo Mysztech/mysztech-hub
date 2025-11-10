@@ -13,6 +13,7 @@
         "diogogpinto/filament-auth-ui-enhancer": "*",
         "filament/filament": "^4.0",
         "husam-tariq/filament-timepicker": "*",
+        "jaocero/radio-deck": "*",
         "khsing/world": "*",
         "laravel/framework": "^12.0",
         "laravel/sanctum": "^4.0",

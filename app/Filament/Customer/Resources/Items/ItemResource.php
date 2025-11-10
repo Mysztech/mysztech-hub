@@ -2,20 +2,11 @@
 
 namespace App\Filament\Customer\Resources\Items;
 
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Components\Utilities\Set;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Columns\ToggleColumn;
-use Filament\Actions\EditAction;
-use Filament\Actions\DeleteBulkAction;
-use App\Filament\Customer\Resources\Items\Pages\ListItems;
-use App\Filament\Customer\Resources\Items\Pages\CreateItem;
-use App\Filament\Customer\Resources\Items\Pages\EditItem;
 use App\Enums\ItemShapeEnum;
 use App\Enums\ItemSoldByEnum;
-use App\Filament\Customer\Resources\ItemResource\Pages;
+use App\Filament\Customer\Resources\Items\Pages\CreateItem;
+use App\Filament\Customer\Resources\Items\Pages\EditItem;
+use App\Filament\Customer\Resources\Items\Pages\ListItems;
 use App\Models\Category;
 use App\Models\Inventory;
 use App\Models\Item;
@@ -24,14 +15,11 @@ use App\Models\Outlet;
 use App\Models\Variant;
 use App\Models\VariantOption;
 use App\Rules\UniqueBarcodeInCompany;
-use Illuminate\Support\Facades\DB;
-use Awcodes\TableRepeater\Components\TableRepeater;
-use Awcodes\TableRepeater\Header;
-use Filament\Forms;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
-use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Radio;
@@ -40,13 +28,18 @@ use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Forms\Components\ToggleButtons;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
 use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\IconPosition;
 use Filament\Support\Enums\IconSize;
 use Filament\Support\RawJs;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
@@ -59,9 +52,9 @@ class ItemResource extends Resource
 {
     protected static ?string $model = Item::class;
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Items';
+    protected static string|\UnitEnum|null $navigationGroup = 'Items';
 
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-shopping-bag';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-shopping-bag';
 
     public static function form(Schema $schema): Schema
     {
@@ -72,7 +65,7 @@ class ItemResource extends Resource
                     ->columns(2)
                     ->schema([
                         TextInput::make('name')->label('Name')
-                            ->placeholder("Name")
+                            ->placeholder('Name')
                             ->required(),
 
                         Select::make('category_id')
@@ -81,13 +74,13 @@ class ItemResource extends Resource
                             ->searchable()
                             ->afterStateUpdated(function (?string $state, $set, $get) {
                                 if (Modifier::count() == 0) {
-                                    //if no modifier created, leave
+                                    // if no modifier created, leave
                                     return;
                                 }
 
-                                //auto set associate modifiers
+                                // auto set associate modifiers
                                 $mods = $get('modifier_options');
-                                $catMods =  Category::find($state)->modifiers()->pluck('modifiers.id')->toArray();
+                                $catMods = Category::find($state)->modifiers()->pluck('modifiers.id')->toArray();
                                 $mods = array_merge($mods, $catMods);
                                 $mods = array_values(array_unique($mods));
                                 $set('modifier_options', $mods);
@@ -96,7 +89,7 @@ class ItemResource extends Resource
                             ->native(false),
 
                         TextInput::make('description')
-                            ->label('Description')->placeholder("Description")
+                            ->label('Description')->placeholder('Description')
                             ->columnSpanFull(),
 
                         Radio::make('sold_by')
@@ -140,7 +133,9 @@ class ItemResource extends Resource
                                     ),
                                     function ($attribute, $value, $fail, $component) use ($get) {
                                         // Only validate if value is not empty
-                                        if (!$value) return;
+                                        if (! $value) {
+                                            return;
+                                        }
 
                                         $repeaterItems = $get('variant_option_json') ?? [];
 
@@ -150,7 +145,7 @@ class ItemResource extends Resource
                                                 break;
                                             }
                                         }
-                                    }
+                                    },
                                 ];
                             })
                             ->placeholder('Barcode'),
@@ -161,8 +156,7 @@ class ItemResource extends Resource
                             ->columnSpanFull(),
                     ]),
 
-
-                //variants
+                // variants
                 Section::make('Variants')
                     ->collapsible()
                     ->schema([
@@ -223,7 +217,7 @@ class ItemResource extends Resource
                                     $set('variant_option_json', $repeaterItems);
                                 }
                             })
-                            //->relationship('variant', 'name')
+                            // ->relationship('variant', 'name')
                             ->options(Variant::all()->pluck('name', 'id'))
                             ->placeholder('Select predefined variant')
                             ->hint('Select to use predefined options')->columns(4)
@@ -245,13 +239,13 @@ class ItemResource extends Resource
                                 TableColumn::make('price'),
                                 TableColumn::make('cost'),
                                 TableColumn::make('sku'),
-                                TableColumn::make('barcode')
+                                TableColumn::make('barcode'),
                             ])
 
                             ->schema([
                                 // // Hidden id
                                 Hidden::make('id')
-                                    ->dehydrateStateUsing(fn(?string $state): string => $state ?? Ulid::generate()),
+                                    ->dehydrateStateUsing(fn (?string $state): string => $state ?? Ulid::generate()),
                                 TextInput::make('name')
                                     ->columnSpan(1)
                                     ->required()
@@ -291,13 +285,16 @@ class ItemResource extends Resource
                                             ),
                                             function ($attribute, $value, $fail, $component) use ($get) {
                                                 // Only validate if value is not empty
-                                                if (!$value) return;
+                                                if (! $value) {
+                                                    return;
+                                                }
 
                                                 $primaryBarcode = $get('../../barcode');
 
                                                 // Check against primary barcode (only if primary barcode exists)
                                                 if ($primaryBarcode && $value === $primaryBarcode) {
                                                     $fail('Variant barcode cannot be the same as item barcode.');
+
                                                     return;
                                                 }
 
@@ -307,7 +304,7 @@ class ItemResource extends Resource
                                                 // Count occurrences of this barcode
                                                 $count = 0;
                                                 foreach ($repeaterItems as $item) {
-                                                    if (!empty($item['barcode']) && $item['barcode'] === $value) {
+                                                    if (! empty($item['barcode']) && $item['barcode'] === $value) {
                                                         $count++;
                                                     }
                                                 }
@@ -315,7 +312,7 @@ class ItemResource extends Resource
                                                 if ($count > 1) {
                                                     $fail('This barcode is already used in another variant item.');
                                                 }
-                                            }
+                                            },
                                         ];
                                     })
                                     ->label('Barcode'),
@@ -324,16 +321,16 @@ class ItemResource extends Resource
                             ->reorderable()
                             ->minItems(1)
                             ->columnSpan('full')
+                            ->compact()
                             ->addAction(
-                                fn($action) => $action
+                                fn ($action) => $action
                                     ->icon('heroicon-o-plus')
                                     ->label('Add variant option'),
                             )
-                            ->orderColumn('order_column')
-                            ->emptyLabel('There are no variant options yet.'),
+                            ->orderColumn('order_column'),
                     ]),
 
-                //outlets
+                // outlets
                 Section::make('Outlets')
                     ->icon('fas-store')
                     ->collapsible()
@@ -361,11 +358,11 @@ class ItemResource extends Resource
                             ->hiddenLabel()
                             ->bulkToggleable()
                             ->selectAllAction(
-                                fn($action) => $action->label('Select all outlets'),
-                            )
+                                fn ($action) => $action->label('Select all outlets'),
+                            ),
                     ]),
 
-                //modifiers
+                // modifiers
                 Section::make('Modifiers')
                     ->collapsible()
                     ->columns(2)
@@ -401,7 +398,8 @@ class ItemResource extends Resource
                             ->searchable()
                             ->descriptions(function ($record, $state) {
                                 $m = Modifier::get();
-                                $outlets = $m->mapWithKeys(fn($mod) => [$mod->id => $mod->available_in])->toArray();
+                                $outlets = $m->mapWithKeys(fn ($mod) => [$mod->id => $mod->available_in])->toArray();
+
                                 return $outlets;
                             })
                             ->gridDirection('row')
@@ -410,11 +408,11 @@ class ItemResource extends Resource
                             ->bulkToggleable()
                             ->live()
                             ->selectAllAction(
-                                fn($action) => $action->label('Select all modifiers'),
-                            )
+                                fn ($action) => $action->label('Select all modifiers'),
+                            ),
                     ]),
 
-                //item representations
+                // item representations
 
                 Section::make('Representation On POS')
                     ->relationship('itemRepresentation')
@@ -445,10 +443,10 @@ class ItemResource extends Resource
                         ColorPicker::make('color')
                             ->required()
                             ->default('#ccc')
-                            ->hidden(fn($get) => $get('use_image') == true),
+                            ->hidden(fn ($get) => $get('use_image') == true),
 
                         RadioDeck::make('shape')
-                            ->hidden(fn($get) => $get('use_image') == true)
+                            ->hidden(fn ($get) => $get('use_image') == true)
                             ->required()
                             ->options(ItemShapeEnum::toArray())
                             ->icons([
@@ -456,23 +454,19 @@ class ItemResource extends Resource
                                 ItemShapeEnum::Circle()->value => 'ik-circle',
                                 ItemShapeEnum::Hexagon()->value => 'iconpark-hexagonone-o',
                             ])
+                            
                             ->iconSize(IconSize::Large) // Small | Medium | Large | (string - sm | md | lg)
-                            ->iconSizes([ // Customize the values for each icon size
-                                'sm' => 'h-12 w-12',
-                                'md' => 'h-14 w-14',
-                                'lg' => 'h-16 w-16',
-                            ])
                             ->iconPosition(IconPosition::Before) // Before | After | (string - before | after)
                             ->alignment(Alignment::Center) // Start | Center | End | (string - start | center | end)
                             ->extraCardsAttributes([ // Extra Attributes to add to the card HTML element
-                                'class' => 'rounded-xl flex-wrap items-center gap-1'
+                                'class' => 'rounded-xl flex-wrap items-center gap-1',
                             ])
                             ->color('primary')
                             ->columns(3),
 
                         FileUpload::make('image_path')
                             ->required()
-                            ->hidden(fn($get) => $get('use_image') == false)
+                            ->hidden(fn ($get) => $get('use_image') == false)
                             ->label('Image')
                             ->image()
                             ->imageResizeMode('cover')
@@ -527,7 +521,7 @@ class ItemResource extends Resource
                         if ($state) {
                             $record->enableTracking();
                         } else {
-                            $inventoryIds =  array_column($record->variant_option_json ?? [], 'inventory_id');
+                            $inventoryIds = array_column($record->variant_option_json ?? [], 'inventory_id');
                             $inventoryIds[] = $record->inventory_id ?? null;
                             Inventory::whereIn('id', $inventoryIds)
                                 ->update(['is_enabled' => false]);
@@ -547,7 +541,7 @@ class ItemResource extends Resource
                     ->native(false),
                 SelectFilter::make('Category')
                     ->relationship('category', 'name')
-                    ->native(false)
+                    ->native(false),
             ])
             ->recordActions([
                 EditAction::make(),

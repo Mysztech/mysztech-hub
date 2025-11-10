@@ -44,7 +44,7 @@ class Item extends Model
     {
         return [
             'variants' => 'array',
-            'modifiers' => 'array',
+            // 'modifiers' => 'array',
             'variant_option_json' => 'array',
             'tracking_enabled' => 'boolean',
         ];
@@ -67,7 +67,7 @@ class Item extends Model
         $state = $this->receiptItems()
             ->where('is_refunded', false)
             ->sum('quantity');
-
+        
         // If no quantity, return 0
         if ($state == 0) {
             return 0;
