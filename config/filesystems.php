@@ -65,6 +65,7 @@ return [
             'root' => storage_path('app/images/receipt'),
             'url' => env('APP_URL').'/img/receipt/serve',
             'visibility' => 'private',
+            'use_path_style_endpoint' => true,
             'throw' => false,
         ],
 
@@ -73,6 +74,7 @@ return [
             'root' => storage_path('app/images/slideshow'),
             'url' => env('APP_URL').'/img/slideshow/serve',
             'visibility' => 'private',
+            'use_path_style_endpoint' => true,
             'throw' => false,
         ],
 
@@ -81,6 +83,7 @@ return [
             'root' => storage_path('app/images/item_representation'),
             'url' => env('APP_URL').'/img/item-rep/serve',
             'visibility' => 'private',
+            'use_path_style_endpoint' => true,
             'throw' => false,
         ],
 
