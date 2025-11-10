@@ -121,6 +121,7 @@ class ItemResource extends Resource
                             }),
                         TextInput::make('sku')->label('Sku')
                             ->placeholder('10141')
+                            ->maxLength(64)
                             ->hidden(function (Get $get) {
                                 return boolval($get('enable_options'));
                             }),
@@ -517,7 +518,10 @@ class ItemResource extends Resource
                         decimalSeparator: '.',
                         thousandsSeparator: ',',
                     ),
-                TextColumn::make('sku')->placeholder('N/A')->searchable(),
+                TextColumn::make('sku')
+                    ->wrap()
+                    ->placeholder('N/A')
+                    ->searchable(),
                 ToggleColumn::make('tracking_enabled')
                     ->label('Tracking')
                     ->sortable()
