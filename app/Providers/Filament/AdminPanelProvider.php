@@ -96,7 +96,7 @@ class AdminPanelProvider extends PanelProvider
                     ->emptyPanelBackgroundImageOpacity('90%')
                     ->emptyPanelBackgroundColor(Color::Gray, '700'),
                 // FilamentLogManager::make(),
-                // FilamentEmail::make(),
+                FilamentEmail::make(),
 
             ])
             ->navigationGroups([
