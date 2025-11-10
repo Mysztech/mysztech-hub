@@ -1,15 +1,18 @@
 <?php
- 
+
 namespace App\Http\Responses;
- 
-use Filament\Http\Responses\Auth\Contracts\LogoutResponse as Responsable;
+
+use Filament\Auth\Http\Responses\Contracts\LogoutResponse as Responsable;
+use Filament\Facades\Filament;
 use Illuminate\Http\RedirectResponse;
- 
+use Livewire\Features\SupportRedirects\Redirector;
+
 class LogoutResponse implements Responsable
 {
-    public function toResponse($request): RedirectResponse
+    public function toResponse($request): RedirectResponse|Redirector
     {
-        // change this to your desired route
-        return redirect()->route('home');
+        return redirect()->to(
+            '/',
+        );
     }
 }

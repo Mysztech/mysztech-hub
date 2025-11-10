@@ -1,14 +1,12 @@
 <?php
 
+use App\Http\Controllers\api\v1\EmailController;
 use App\Http\Controllers\ContactController;
-use App\Events\TestEvent;
 use App\Http\Controllers\EmailTestController;
 use App\Http\Controllers\EnvController;
 use App\Http\Controllers\FileAccessController;
 use App\Http\Controllers\PusherTestController;
 use App\Http\Controllers\QueueTestController;
-use App\Http\Controllers\api\v1\EmailController;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -16,7 +14,6 @@ Route::get('/', function () {
 })->middleware('guest');
 
 Route::post('/contact', [ContactController::class, 'submit'])->name('contact.submit');
-
 
 // to access file payment attachment
 Route::get('/img/receipt/serve/{fileName}', [FileAccessController::class, 'receiptServe']);

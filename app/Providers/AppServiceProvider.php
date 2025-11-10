@@ -3,9 +3,9 @@
 namespace App\Providers;
 
 use App\Http\Responses\LogoutResponse;
+use Filament\Auth\Http\Responses\Contracts\LogoutResponse as ContractsLogoutResponse;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
-use Filament\Http\Responses\Auth\Contracts\LogoutResponse as LogoutResponseContract;
 use Filament\Infolists\Components\Entry;
 use Filament\Support\View\Components\ModalComponent;
 use Filament\Tables\Columns\Column;
@@ -21,7 +21,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        $this->app->bind(LogoutResponseContract::class, LogoutResponse::class);
+        $this->app->bind(ContractsLogoutResponse::class, LogoutResponse::class);
 
         // Register the DataSyncServiceProvider
         // This provider handles model events (created, updated, deleted) for all models
