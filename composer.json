@@ -10,6 +10,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.2",
+        "awcodes/filament-sticky-header": "*",
         "barryvdh/laravel-dompdf": "*",
         "codeat3/blade-iconpark": "*",
         "codeat3/blade-ikonate": "*",

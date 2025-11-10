@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Customer\Pages\Register;
 use App\Filament\Pages\Login;
+use Awcodes\StickyHeader\StickyHeaderPlugin;
 use DiogoGPinto\AuthUIEnhancer\AuthUIEnhancerPlugin;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -130,6 +131,10 @@ class CustomerPanelProvider extends PanelProvider
                     ->emptyPanelBackgroundImageUrl(asset('images/bg-auth3.png'))
                     ->emptyPanelBackgroundImageOpacity('90%')
                     ->emptyPanelBackgroundColor(Color::Gray, '700'),
+
+                StickyHeaderPlugin::make()
+                    ->floating()
+                    ->colored(),
 
             ])
             ->middleware([
