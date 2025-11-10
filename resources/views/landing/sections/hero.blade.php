@@ -53,7 +53,7 @@
                     <div class="grid grid-cols-2 gap-4">
                         <div class="bg-gray-700 rounded-lg p-4">
                             <p class="text-sm text-gray-400">Total Revenue</p>
-                            <p class="text-2xl font-bold">$12,450</p>
+                            <p class="text-2xl font-bold">RM 12,450</p>
                         </div>
                         <div class="bg-gray-700 rounded-lg p-4">
                             <p class="text-sm text-gray-400">Transactions</p>
