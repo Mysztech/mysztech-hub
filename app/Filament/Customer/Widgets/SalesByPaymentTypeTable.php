@@ -3,19 +3,15 @@
 namespace App\Filament\Customer\Widgets;
 
 use App\Enums\ReceiptStatusEnum;
-use App\Helper;
 use App\Models\PaymentType;
 use App\Models\Receipt;
-use App\Services\ExportQueryService;
 use Carbon\Carbon;
-use Filament\Tables;
 use Filament\Tables\Columns\TextColumn;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
 use Filament\Tables\Table;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\TableWidget as BaseWidget;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 class SalesByPaymentTypeTable extends BaseWidget
 {
@@ -26,8 +22,8 @@ class SalesByPaymentTypeTable extends BaseWidget
     public static function generateQuery($filterData)
     {
         // Start with a base query
-        $query = PaymentType::query()->select('name', 'id')
-            ->groupBy('name', 'id')
+        $query = PaymentType::query()->select('name', DB::raw('MIN(id) as id'))
+            ->groupBy('name')
             ->orderBy('name');
 
         // Default date range to today if not set
@@ -35,16 +31,16 @@ class SalesByPaymentTypeTable extends BaseWidget
         $endDate = now()->endOfDay();
 
         // If filterYear is set, ensure the date range covers the entire year
-        if (isset($filterData['filterYear']) && !empty($filterData['filterYear'])) {
-            $year = (int)$filterData['filterYear'];
+        if (isset($filterData['filterYear']) && ! empty($filterData['filterYear'])) {
+            $year = (int) $filterData['filterYear'];
             $startDate = Carbon::createFromDate($year, 1, 1)->startOfDay();
             $endDate = Carbon::createFromDate($year, 12, 31)->endOfDay();
         }
 
         // Apply date range filter if set
-        if (isset($filterData['filterPeriod']) && !empty($filterData['filterPeriod'])) {
+        if (isset($filterData['filterPeriod']) && ! empty($filterData['filterPeriod'])) {
             // Handle string format: "01/01/2025 - 31/12/2025"
-            list($start, $end) = explode(' - ', $filterData['filterPeriod']);
+            [$start, $end] = explode(' - ', $filterData['filterPeriod']);
             $startDate = Carbon::createFromFormat('d/m/Y', trim($start))->startOfDay();
             $endDate = Carbon::createFromFormat('d/m/Y', trim($end))->endOfDay();
         }
@@ -54,24 +50,24 @@ class SalesByPaymentTypeTable extends BaseWidget
             $query->whereBetween('created_at', [$startDate, $endDate]);
 
             // Apply time filters if set
-            if (!empty($filterData['filterFromHour'])) {
+            if (! empty($filterData['filterFromHour'])) {
                 $fromTime = Carbon::parse($filterData['filterFromHour'])->format('H:i:s');
-                $query->whereRaw("TIME(created_at) >= ?", [$fromTime]);
+                $query->whereRaw('TIME(created_at) >= ?', [$fromTime]);
             }
 
-            if (!empty($filterData['filterToHour'])) {
+            if (! empty($filterData['filterToHour'])) {
                 $toTime = Carbon::parse($filterData['filterToHour'])->format('H:i:s');
-                $query->whereRaw("TIME(created_at) <= ?", [$toTime]);
+                $query->whereRaw('TIME(created_at) <= ?', [$toTime]);
             }
 
             // Apply staff filter if set
-            if (isset($filterData['filterStaff']) && !empty($filterData['filterStaff'])) {
+            if (isset($filterData['filterStaff']) && ! empty($filterData['filterStaff'])) {
                 $staffIds = array_values($filterData['filterStaff']);
                 $query->whereIn('staff_id', $staffIds);
             }
 
             // Apply outlet filter if set
-            if (isset($filterData['filterOutlet']) && !empty($filterData['filterOutlet'])) {
+            if (isset($filterData['filterOutlet']) && ! empty($filterData['filterOutlet'])) {
                 $outletIds = is_array($filterData['filterOutlet']) ? array_values($filterData['filterOutlet']) : [$filterData['filterOutlet']];
                 $query->whereIn('outlet_id', $outletIds);
             } else {
@@ -80,13 +76,13 @@ class SalesByPaymentTypeTable extends BaseWidget
             }
 
             // Apply order option filter if set
-            if (isset($filterData['filterOrderOption']) && !empty($filterData['filterOrderOption'])) {
+            if (isset($filterData['filterOrderOption']) && ! empty($filterData['filterOrderOption'])) {
                 $ids = is_array($filterData['filterOrderOption']) ? array_values($filterData['filterOrderOption']) : [$filterData['filterOrderOption']];
                 $query->whereIn('order_option_id', $ids);
             }
 
             // Apply pos device filter if set
-            if (isset($filterData['filterPosDevice']) && !empty($filterData['filterPosDevice'])) {
+            if (isset($filterData['filterPosDevice']) && ! empty($filterData['filterPosDevice'])) {
                 $ids = is_array($filterData['filterPosDevice']) ? array_values($filterData['filterPosDevice']) : [$filterData['filterPosDevice']];
                 $query->whereIn('pos_device_id', $ids);
             }
@@ -103,21 +99,21 @@ class SalesByPaymentTypeTable extends BaseWidget
         $query->withCount([
             'receipts as payment_transactions' => function (Builder $query) use ($baseReceiptQuery) {
                 $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Normal()->value);
-            }
+            },
         ]);
 
         // Add refund transactions count (receipt_status = Refunded)
         $query->withCount([
             'receipts as refund_transactions' => function (Builder $query) use ($baseReceiptQuery) {
                 $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Refunded()->value);
-            }
+            },
         ]);
 
         // Add payment amount sum directly using DB::raw
         $query->withSum([
             'receipts as payment_amount' => function (Builder $query) use ($baseReceiptQuery) {
                 $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Normal()->value);
-            }
+            },
         ], 'payable_amount');
 
         // Add refund amount sum directly using DB::raw
@@ -125,7 +121,7 @@ class SalesByPaymentTypeTable extends BaseWidget
         $query->withSum([
             'receipts as refund_amount' => function (Builder $query) use ($baseReceiptQuery) {
                 $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Refunded()->value);
-            }
+            },
         ], 'payable_amount');
 
         // Calculate net amount directly using the same approach
@@ -133,13 +129,13 @@ class SalesByPaymentTypeTable extends BaseWidget
         $query->withSum([
             'receipts as net_amount' => function (Builder $query) use ($baseReceiptQuery) {
                 $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Normal()->value);
-            }
+            },
         ], 'net_sale');
 
         // Apply outlet filter to payment type
-        if (isset($filterData['filterOutlet']) && !empty($filterData['filterOutlet'])) {
+        if (isset($filterData['filterOutlet']) && ! empty($filterData['filterOutlet'])) {
             $outletIds = is_array($filterData['filterOutlet']) ? array_values($filterData['filterOutlet']) : [$filterData['filterOutlet']];
-            $query->whereHas('outlets', fn($q) => $q->whereIn('id', $outletIds));
+            $query->whereHas('outlets', fn ($q) => $q->whereIn('id', $outletIds));
         }
 
         return $query;
@@ -148,7 +144,8 @@ class SalesByPaymentTypeTable extends BaseWidget
     private function queryData()
     {
         // Use filters from page
-        $filterData = $this->pageFilters ?? [];
+        $filterData = $this->filters ?? [];
+
         return self::generateQuery($filterData);
     }
 
@@ -159,6 +156,7 @@ class SalesByPaymentTypeTable extends BaseWidget
             ->query($this->queryData())
             ->poll('10s')
             ->emptyStateHeading('No transactions yet.')
+            ->defaultKeySort(false)
             ->columns([
                 TextColumn::make('name')
                     ->label('Payment type')

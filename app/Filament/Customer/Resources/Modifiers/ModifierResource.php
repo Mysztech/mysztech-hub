@@ -2,48 +2,38 @@
 
 namespace App\Filament\Customer\Resources\Modifiers;
 
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Grid;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Utilities\Set;
-use Filament\Schemas\Components\Utilities\Get;
-use Filament\Actions\EditAction;
-use App\Filament\Customer\Resources\Modifiers\Pages\ListModifiers;
 use App\Filament\Customer\Resources\Modifiers\Pages\CreateModifier;
 use App\Filament\Customer\Resources\Modifiers\Pages\EditModifier;
-use App\Filament\Customer\Resources\ModifierResource\Pages;
-use App\Models\Category;
+use App\Filament\Customer\Resources\Modifiers\Pages\ListModifiers;
 use App\Models\Modifier;
 use App\Models\Outlet;
-use Awcodes\TableRepeater\Components\TableRepeater;
-use Awcodes\TableRepeater\Header;
-use Filament\Actions\Action;
-use Filament\Forms;
-use Filament\Forms\Components\CheckboxList;
+use Filament\Actions\EditAction;
 use Filament\Forms\Components\Checkbox;
-use Filament\Forms\Components\Group;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
 use Filament\Support\RawJs;
-use Filament\Tables;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Casts\AsArrayObject;
 use Illuminate\Support\HtmlString;
 
 class ModifierResource extends Resource
 {
     protected static ?string $model = Modifier::class;
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Items';
+    protected static string|\UnitEnum|null $navigationGroup = 'Items';
 
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-cog-6-tooth';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-cog-6-tooth';
 
     public static function form(Schema $schema): Schema
     {
@@ -51,30 +41,32 @@ class ModifierResource extends Resource
             ->components([
                 Grid::make()
                     ->columns(2)
+                    ->columnSpanFull()
                     ->schema([
                         Section::make()
                             ->columnSpanFull()
+                            ->columns(2)
                             ->schema([
                                 TextInput::make('name')
                                     ->required()
                                     ->placeholder('Ex: Add Ons')
                                     ->label('Name'),
 
-                                Select::make("categories")
+                                Select::make('categories')
                                     ->relationship('categories', 'name')
                                     ->preload()
                                     ->multiple()
                                     ->reactive()
                                     ->afterStateUpdated(
-                                        fn(Set $set, $state) =>
-                                        $set('apply_to_category_items', false)
+                                        fn (Set $set, $state) => $set('apply_to_category_items', false)
                                     ),
 
                                 Checkbox::make('apply_to_category_items')
+                                    ->columnSpanFull()
                                     ->label('Apply to all items under the selected categories')
                                     ->helperText('When checked, this modifier will be automatically enabled for all items in the selected categories')
                                     ->default(false)
-                                    ->disabled(fn(Get $get) => empty($get('categories')))
+                                    ->disabled(fn (Get $get) => empty($get('categories')))
                                     ->reactive()
                                     ->dehydrated(false),
 
@@ -85,6 +77,7 @@ class ModifierResource extends Resource
                                         TableColumn::make('price')->markAsRequired(),
                                         TableColumn::make('cost'),
                                     ])
+                                    ->compact()
                                     ->schema([
                                         TextInput::make('name')
                                             ->columnSpan(2)
@@ -99,7 +92,7 @@ class ModifierResource extends Resource
                                             ->mask(RawJs::make('$money($input)'))
                                             ->stripCharacters(',')
                                             ->numeric()
-                                            ->suffix('MYR'),
+                                            ->prefix('RM'),
 
                                         TextInput::make('cost')
                                             ->columnSpan(1)
@@ -108,13 +101,13 @@ class ModifierResource extends Resource
                                             ->mask(RawJs::make('$money($input)'))
                                             ->stripCharacters(',')
                                             ->numeric()
-                                            ->suffix('MYR'),
+                                            ->prefix('RM'),
                                     ])
                                     ->reorderable()
                                     ->minItems(1)
                                     ->columnSpan('full')
                                     ->addAction(
-                                        fn($action) => $action
+                                        fn ($action) => $action
                                             ->icon('heroicon-o-plus')
                                             ->label('Add modifier option'),
                                     )
@@ -124,6 +117,7 @@ class ModifierResource extends Resource
 
                         Section::make('Outlets')
                             ->icon('fas-store')
+                            ->columnSpanFull()
                             ->collapsible()
                             ->schema([
 
@@ -147,13 +141,10 @@ class ModifierResource extends Resource
                                     ->bulkToggleable()
                                     ->required()
                                     ->selectAllAction(
-                                        fn($action) => $action->label('Select all outlets'),
-                                    )
+                                        fn ($action) => $action->label('Select all outlets'),
+                                    ),
                             ]),
                     ]),
-
-
-
 
             ]);
     }
@@ -176,7 +167,7 @@ class ModifierResource extends Resource
             ->filters([
                 SelectFilter::make('Outlet')
                     ->relationship('outlets', 'name')
-                    ->native(false)
+                    ->native(false),
 
             ])
             ->recordActions([

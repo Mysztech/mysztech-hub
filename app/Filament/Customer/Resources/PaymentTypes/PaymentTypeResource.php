@@ -2,36 +2,36 @@
 
 namespace App\Filament\Customer\Resources\PaymentTypes;
 
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Section;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Actions\Action;
-use Filament\Actions\EditAction;
-use App\Filament\Customer\Resources\PaymentTypes\Pages\ListPaymentTypes;
+use App\Enums\PaymentTypeCategoryEnum;
 use App\Filament\Customer\Resources\PaymentTypes\Pages\CreatePaymentType;
 use App\Filament\Customer\Resources\PaymentTypes\Pages\EditPaymentType;
-use Filament\Forms;
-use Filament\Tables;
+use App\Filament\Customer\Resources\PaymentTypes\Pages\ListPaymentTypes;
 use App\Models\Outlet;
-use Filament\Tables\Table;
 use App\Models\PaymentType;
-use Filament\Resources\Resource;
-use Illuminate\Support\HtmlString;
-use App\Enums\PaymentTypeCategoryEnum;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
-use Filament\Forms\Components\Placeholder;
+use Filament\Actions\Action;
+use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
-use App\Filament\Customer\Resources\PaymentTypeResource\Pages;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\ToggleButtons;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Support\HtmlString;
 
 class PaymentTypeResource extends Resource
 {
     protected static ?string $model = PaymentType::class;
-    protected static string | \UnitEnum | null $navigationGroup = 'Settings';
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-wallet';
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Settings';
+
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-wallet';
+
     protected static ?int $navigationSort = 20;
 
     public static function form(Schema $schema): Schema
@@ -39,6 +39,7 @@ class PaymentTypeResource extends Resource
         return $schema->components([
 
             Section::make()
+                ->columnSpanFull()
                 ->schema([
 
                     Select::make('payment_type_category')
@@ -51,8 +52,7 @@ class PaymentTypeResource extends Resource
                         ])
                         ->label('Payment Type')
                         ->disabled(
-                            fn($record) =>
-                            $record && $record->payment_type_category == PaymentTypeCategoryEnum::Cash()->value
+                            fn ($record) => $record && $record->payment_type_category == PaymentTypeCategoryEnum::Cash()->value
                         ),
 
                     TextInput::make('name')
@@ -60,8 +60,7 @@ class PaymentTypeResource extends Resource
                         ->placeholder('Ex: Shopee E-Wallet')
                         ->label('Name')
                         ->disabled(
-                            fn($record) =>
-                            $record && $record->payment_type_category == PaymentTypeCategoryEnum::Cash()->value
+                            fn ($record) => $record && $record->payment_type_category == PaymentTypeCategoryEnum::Cash()->value
                         ),
 
                     ToggleButtons::make('auto_rounding')
@@ -73,6 +72,7 @@ class PaymentTypeResource extends Resource
 
             Section::make('Outlets')
                 ->icon('fas-store')
+                ->columnSpanFull()
                 ->schema([
 
                     Placeholder::make('outlet_status')
@@ -94,9 +94,9 @@ class PaymentTypeResource extends Resource
                         ->required()
                         ->columns(4)
                         ->selectAllAction(
-                            fn(Action $action) => $action->label('Select all outlets'),
+                            fn (Action $action) => $action->label('Select all outlets'),
                         )
-                        ->bulkToggleable()
+                        ->bulkToggleable(),
                     // ->disabled(
                     //     fn($record) =>
                     //     $record && $record->payment_type_category == PaymentTypeCategoryEnum::Cash()->value
@@ -118,7 +118,7 @@ class PaymentTypeResource extends Resource
                 TextColumn::make('payment_type_category')
                     ->sortable()
                     ->label('Category')
-                    ->formatStateUsing(fn($state) => PaymentTypeCategoryEnum::from($state)->label)
+                    ->formatStateUsing(fn ($state) => PaymentTypeCategoryEnum::from($state)->label)
                     ->searchable(),
                 ToggleColumn::make('auto_rounding')
                     ->sortable()
@@ -144,7 +144,7 @@ class PaymentTypeResource extends Resource
             ])
             ->recordActions([
                 EditAction::make()
-                    ->visible(fn($record) => true), // Always visible, including Cash
+                    ->visible(fn ($record) => true), // Always visible, including Cash
             ])
             ->toolbarActions([]);
     }

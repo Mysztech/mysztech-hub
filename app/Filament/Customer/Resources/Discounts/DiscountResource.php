@@ -45,6 +45,7 @@ class DiscountResource extends Resource
         return $schema
             ->components([
                 Grid::make(6)
+                    ->columnSpanFull()
                     ->schema([
                         Section::make()
                             ->columnSpan(4)

@@ -2,20 +2,17 @@
 
 namespace App\Filament\Customer\Resources\Outlets;
 
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Section;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Textarea;
-use Filament\Actions\EditAction;
-use App\Filament\Customer\Resources\Outlets\Pages\ListOutlets;
 use App\Filament\Customer\Resources\Outlets\Pages\CreateOutlet;
 use App\Filament\Customer\Resources\Outlets\Pages\EditOutlet;
-use App\Filament\Customer\Resources\OutletResource\Pages;
+use App\Filament\Customer\Resources\Outlets\Pages\ListOutlets;
 use App\Models\Outlet;
-use Filament\Forms;
+use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
-use Filament\Tables;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -27,9 +24,9 @@ class OutletResource extends Resource
 {
     protected static ?string $model = Outlet::class;
 
+    protected static string|\UnitEnum|null $navigationGroup = 'Outlet';
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Outlet';
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-building-storefront';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-building-storefront';
 
     protected static ?int $navigationSort = -2;
 
@@ -40,6 +37,7 @@ class OutletResource extends Resource
 
                 Section::make()
                     ->columns(2)
+                    ->columnSpanFull()
                     ->schema([
                         TextInput::make('name')->label('Name')
                             ->placeholder('Ex: Outlet 1')
@@ -58,7 +56,7 @@ class OutletResource extends Resource
                             ->required(),
                         Select::make('world_country_id')
                             ->label('Country')
-                            ->default(87) //MY
+                            ->default(87) // MY
                             ->searchable()
                             ->getSearchResultsUsing(fn (string $search): array => Country::where('name', 'like', "%{$search}%")->limit(50)->pluck('name', 'id')->toArray())
                             ->getOptionLabelUsing(fn ($value): ?string => Country::find($value)?->name)
@@ -88,10 +86,9 @@ class OutletResource extends Resource
 
                         Select::make('world_city_id')
                             ->label('City')
-                            ->options(fn ($get) =>
-                            $get('world_division_id') == null ? [] :
+                            ->options(fn ($get) => $get('world_division_id') == null ? [] :
                                 City::where('division_id', $get('world_division_id'))
-                                ->pluck('name', 'id')->toArray())
+                                    ->pluck('name', 'id')->toArray())
                             ->native(false)
                             ->required(),
 
@@ -130,7 +127,7 @@ class OutletResource extends Resource
                     ->searchable(),
             ])
             ->recordActions([
-                EditAction::make()
+                EditAction::make(),
             ])
             ->toolbarActions([]);
     }

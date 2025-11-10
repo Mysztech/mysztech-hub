@@ -34,9 +34,9 @@ class CustomerResource extends Resource
     {
         return $schema
             ->components([
-
                 Section::make()
                     ->columns(2)
+                    ->columnSpanFull()
                     ->schema([
                         TextInput::make('name')
                             ->required()

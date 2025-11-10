@@ -2,29 +2,21 @@
 
 namespace App\Filament\Customer\Resources\Variants;
 
-    use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Section;
-use Filament\Actions\EditAction;
-use App\Filament\Customer\Resources\Variants\Pages\ListVariants;
 use App\Filament\Customer\Resources\Variants\Pages\CreateVariant;
 use App\Filament\Customer\Resources\Variants\Pages\EditVariant;
-use App\Filament\Customer\Resources\VariantResource\Pages;
+use App\Filament\Customer\Resources\Variants\Pages\ListVariants;
 use App\Models\Outlet;
 use App\Models\Variant;
-use App\Rules\UniqueBarcodeInCompany;
-use Awcodes\TableRepeater\Components\TableRepeater;
-use Awcodes\TableRepeater\Header;
-use Filament\Forms;
+use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Support\RawJs;
-use Filament\Tables;
-use Filament\Tables\Columns\IconColumn;
-use Filament\Tables\Columns\Summarizers\Count;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -34,13 +26,14 @@ class VariantResource extends Resource
 {
     protected static ?string $model = Variant::class;
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Items';
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-swatch';
+    protected static string|\UnitEnum|null $navigationGroup = 'Items';
+
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-swatch';
 
     private function generateCombinations($arrays, $index = 0)
     {
         // Base case: If the index exceeds the number of arrays, return an empty array
-        if (!isset($arrays[$index])) {
+        if (! isset($arrays[$index])) {
             return [];
         }
 
@@ -57,7 +50,7 @@ class VariantResource extends Resource
             } else {
                 // Otherwise, concatenate the current value with each of the subcombinations
                 foreach ($subCombinations as $subCombination) {
-                    $result[] = $value . ' / ' . $subCombination;
+                    $result[] = $value.' / '.$subCombination;
                 }
             }
         }
@@ -68,9 +61,11 @@ class VariantResource extends Resource
     public static function form(Schema $schema): Schema
     {
         $instance = app(VariantResource::class);
+
         return $schema
             ->components([
                 Section::make()
+                    ->columnSpanFull()
                     ->schema([
                         TextInput::make('name')
                             ->label('Name')
@@ -92,7 +87,7 @@ class VariantResource extends Resource
                                             ->live(debounce: 500),
                                     )->label('Option Values')
                                     ->required()
-                                    ->reorderable(false)
+                                    ->reorderable(false),
                             ])
                             ->label('Options')
                             ->grid(3)
@@ -105,7 +100,7 @@ class VariantResource extends Resource
                                 $idx = 0;
                                 foreach ($state as $value) {
                                     $options = $value['optionValues'];
-                                    $options = array_map(fn($item) => $item['Value'], $options);
+                                    $options = array_map(fn ($item) => $item['Value'], $options);
                                     $labels[$idx] = [];
                                     foreach ($options as $option) {
                                         $labels[$idx][] = $option;
@@ -113,10 +108,10 @@ class VariantResource extends Resource
                                     $idx++;
                                 }
 
-                                $totalVar = array_sum(array_map(fn($item) => count(array_filter($item, fn($item) => !empty($item))), $labels));
+                                $totalVar = array_sum(array_map(fn ($item) => count(array_filter($item, fn ($item) => ! empty($item))), $labels));
                                 $result = $instance->generateCombinations($labels);
 
-                                ///create variant options
+                                // /create variant options
                                 $varOpts = [];
                                 foreach ($result as $res) {
                                     $id = uuid_create();
@@ -156,7 +151,7 @@ class VariantResource extends Resource
                                     ->mask(RawJs::make('$money($input)'))
                                     ->stripCharacters(',')
                                     ->numeric()
-                                    ->suffix('MYR'),
+                                    ->prefix('RM'),
 
                                 TextInput::make('cost')
                                     ->columnSpan(1)
@@ -164,7 +159,7 @@ class VariantResource extends Resource
                                     ->mask(RawJs::make('$money($input)'))
                                     ->stripCharacters(',')
                                     ->numeric()
-                                    ->suffix('MYR'),
+                                    ->prefix('RM'),
 
                                 TextInput::make('sku')
                                     ->columnSpan(1)
@@ -176,7 +171,7 @@ class VariantResource extends Resource
                             ->minItems(1)
                             ->columnSpan('full')
                             ->addAction(
-                                fn($action) => $action
+                                fn ($action) => $action
                                     ->icon('heroicon-o-plus')
                                     ->label('Add variant option'),
                             )
@@ -186,6 +181,7 @@ class VariantResource extends Resource
 
                 Section::make('Outlets')
                     ->icon('fas-store')
+                    ->columnSpanFull()
                     ->collapsible()
                     ->schema([
 
@@ -209,8 +205,8 @@ class VariantResource extends Resource
                             ->bulkToggleable()
                             ->searchable()
                             ->selectAllAction(
-                                fn($action) => $action->label('Select all outlets'),
-                            )
+                                fn ($action) => $action->label('Select all outlets'),
+                            ),
                     ]),
             ]);
     }
@@ -234,7 +230,7 @@ class VariantResource extends Resource
             ->filters([
                 SelectFilter::make('Outlet')
                     ->relationship('outlets', 'name')
-                    ->native(false)
+                    ->native(false),
 
             ])
             ->recordActions([

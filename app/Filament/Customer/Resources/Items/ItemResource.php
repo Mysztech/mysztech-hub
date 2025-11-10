@@ -63,6 +63,7 @@ class ItemResource extends Resource
             ->components([
                 Section::make()
                     ->columns(2)
+                    ->columnSpanFull()
                     ->schema([
                         TextInput::make('name')->label('Name')
                             ->placeholder('Name')
@@ -159,6 +160,7 @@ class ItemResource extends Resource
                 // variants
                 Section::make('Variants')
                     ->collapsible()
+                    ->columnSpanFull()
                     ->schema([
 
                         //     Placeholder::make('variant_status')
@@ -258,7 +260,7 @@ class ItemResource extends Resource
                                     ->mask(RawJs::make('$money($input)'))
                                     ->stripCharacters(',')
                                     ->numeric()
-                                    ->suffix('MYR'),
+                                    ->prefix('RM'),
 
                                 TextInput::make('cost')
                                     ->columnSpan(1)
@@ -266,7 +268,7 @@ class ItemResource extends Resource
                                     ->mask(RawJs::make('$money($input)'))
                                     ->stripCharacters(',')
                                     ->numeric()
-                                    ->suffix('MYR'),
+                                    ->prefix('RM'),
 
                                 TextInput::make('sku')
                                     ->columnSpan(1)
@@ -333,6 +335,7 @@ class ItemResource extends Resource
                 // outlets
                 Section::make('Outlets')
                     ->icon('fas-store')
+                    ->columnSpanFull()
                     ->collapsible()
                     ->schema([
 
@@ -366,6 +369,7 @@ class ItemResource extends Resource
                 Section::make('Modifiers')
                     ->collapsible()
                     ->columns(2)
+                    ->columnSpanFull()
                     ->schema([
 
                         Placeholder::make('modifier_status')
@@ -415,6 +419,7 @@ class ItemResource extends Resource
                 // item representations
 
                 Section::make('Representation On POS')
+                    ->columnSpanFull()
                     ->relationship('itemRepresentation')
                     ->mutateRelationshipDataBeforeSaveUsing(function (array $data, $record): array {
 
@@ -454,7 +459,7 @@ class ItemResource extends Resource
                                 ItemShapeEnum::Circle()->value => 'ik-circle',
                                 ItemShapeEnum::Hexagon()->value => 'iconpark-hexagonone-o',
                             ])
-                            
+
                             ->iconSize(IconSize::Large) // Small | Medium | Large | (string - sm | md | lg)
                             ->iconPosition(IconPosition::Before) // Before | After | (string - before | after)
                             ->alignment(Alignment::Center) // Start | Center | End | (string - start | center | end)

@@ -2,14 +2,12 @@
 
 namespace App\Filament\Customer\Resources\InventoryTransactions;
 
-use Filament\Schemas\Components\Grid;
-use Filament\Forms\Components\DatePicker;
-use App\Filament\Customer\Resources\InventoryTransactions\Pages\ListInventoryTransactions;
 use App\Enums\TransactionTypeEnum;
-use App\Filament\Customer\Resources\InventoryTransactionResource\Pages;
+use App\Filament\Customer\Resources\InventoryTransactions\Pages\ListInventoryTransactions;
 use App\Models\InventoryTransaction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Resource;
-use Filament\Tables;
+use Filament\Schemas\Components\Grid;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
@@ -20,15 +18,19 @@ use Illuminate\Database\Eloquent\Builder;
 class InventoryTransactionResource extends Resource
 {
     protected static ?string $model = InventoryTransaction::class;
-    protected static string | \UnitEnum | null $navigationGroup = 'Inventory';
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Inventory';
+
     protected static ?string $navigationLabel = 'Inventory History';
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-clock';
+
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clock';
+
     protected static ?int $navigationSort = 2;
 
     public static function table(Table $table): Table
     {
         return $table
-            ->emptyStateHeading("No inventory transactions found for this item yet.")
+            ->emptyStateHeading('No inventory transactions found for this item yet.')
             ->columns([
 
                 TextColumn::make('No')
@@ -39,12 +41,16 @@ class InventoryTransactionResource extends Resource
                     ->dateTime('M d, Y H:i A')
                     ->sortable()
                     ->alignCenter()
+                    ->wrap()
                     ->searchable(),
+
                 TextColumn::make('name')
-                    ->formatStateUsing(fn($state, $record) => $state == null ? $record->inventory->name : $state)
+                    ->wrap()
+                    ->formatStateUsing(fn ($state, $record) => $state == null ? $record->inventory->name : $state)
                     ->label('Item')
                     ->sortable()
                     ->searchable(),
+
                 TextColumn::make('supplier.name')
                     ->label('Supplier')
                     ->sortable()
@@ -66,6 +72,7 @@ class InventoryTransactionResource extends Resource
                     ->formatStateUsing(function ($state, InventoryTransaction $record) {
 
                         $type = TransactionTypeEnum::from($state)->label;
+
                         return "{$type}";
                     })
                     ->sortable(),
@@ -89,6 +96,7 @@ class InventoryTransactionResource extends Resource
                         if ($record->type === TransactionTypeEnum::Out() || ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity < 0)) {
                             return number_format(abs((float) $state), 3);
                         }
+
                         return '—';
                     })
                     ->alignCenter(),
@@ -110,6 +118,7 @@ class InventoryTransactionResource extends Resource
                             'other' => 'Other',
                             default => $state,
                         };
+
                         return $reasonLabel;
                     })
                     ->alignCenter(),
@@ -145,7 +154,7 @@ class InventoryTransactionResource extends Resource
                     ->relationship('performedBy', 'id')
                     ->label('Employee')
                     ->indicator('Employee')
-                    ->getOptionLabelFromRecordUsing(fn($record) => $record->user->name ?? 'Unknown')
+                    ->getOptionLabelFromRecordUsing(fn ($record) => $record->user->name ?? 'Unknown')
                     ->preload()
                     ->searchable(),
                 Filter::make('performed_at')
@@ -164,11 +173,11 @@ class InventoryTransactionResource extends Resource
                         return $query
                             ->when(
                                 $data['performed_from'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('performed_at', '>=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('performed_at', '>=', $date),
                             )
                             ->when(
                                 $data['performed_until'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('performed_at', '<=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('performed_at', '<=', $date),
                             );
                     })
                     ->label('Date Range'),

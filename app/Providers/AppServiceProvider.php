@@ -2,6 +2,14 @@
 
 namespace App\Providers;
 
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\TextInput;
+use Filament\Infolists\Components\Entry;
+use Filament\Support\View\Components\ModalComponent;
+use Filament\Tables\Columns\Column;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Enums\FiltersLayout;
+use Filament\Tables\Table;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -36,6 +44,59 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        
+
+        Table::configureUsing(fn (Table $table) => $table->defaultDateDisplayFormat('d/m/Y'));
+
+        Table::configureUsing(function (Table $table): void {
+            $table
+                ->filtersLayout(FiltersLayout::Modal)
+                ->persistSortInSession()
+                ->persistSearchInSession()
+                ->persistFiltersInSession()
+                ->striped();
+        });
+
+        TextColumn::configureUsing(function (TextColumn $textColumn): void {
+            $textColumn
+                ->placeholder('N/A');
+        });
+
+        Column::configureUsing(function (Column $column): void {
+            $column
+                ->placeholder('N/A');
+        });
+
+        Entry::configureUsing(function (Entry $entry): void {
+            $entry
+                ->placeholder('N/A');
+        });
+
+        FileUpload::configureUsing(function (FileUpload $fileUpload): void {
+            $fileUpload
+                ->maxSize(10000) // 10MB
+                ->acceptedFileTypes([
+                    'image/jpeg',
+                    'image/png',
+                    'application/pdf',
+                    'application/msword',
+                    'application/vnd.ms-excel',
+                    'text/csv',
+                    'text/plain',
+                ]);
+        });
+
+        TextInput::configureUsing(function (TextInput $input): void {
+            $input->maxLength(function (TextInput $component) {
+                $inputMode = $component->getInputMode();
+
+                if ($inputMode !== 'numeric' && $inputMode !== 'decimal') {
+                    return 255;
+                }
+
+                return null;
+            });
+        });
+
+        ModalComponent::closedByClickingAway(false);
     }
 }

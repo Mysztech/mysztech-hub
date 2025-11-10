@@ -2,110 +2,106 @@
 
 namespace App\Filament\Customer\Resources\Slideshows;
 
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Section;
-use Filament\Actions\EditAction;
-use App\Filament\Customer\Resources\Slideshows\Pages\ListSlideshows;
 use App\Filament\Customer\Resources\Slideshows\Pages\CreateSlideshow;
 use App\Filament\Customer\Resources\Slideshows\Pages\EditSlideshow;
-use App\Filament\Customer\Resources\SlideshowResource\Pages;
-use App\Filament\Customer\Resources\SlideshowResource\RelationManagers;
+use App\Filament\Customer\Resources\Slideshows\Pages\ListSlideshows;
 use App\Models\Slideshow;
-use Filament\Forms;
+use Filament\Actions\EditAction;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class SlideshowResource extends Resource
 {
     protected static ?string $model = Slideshow::class;
 
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-rectangle-stack';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-rectangle-stack';
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Settings';
+    protected static string|\UnitEnum|null $navigationGroup = 'Settings';
 
     protected static ?int $navigationSort = 70;
-
 
     public static function form(Schema $schema): Schema
     {
         return $schema
             ->components([
 
-                Section::make()->schema([
-                    Select::make('outlet_id')
-                        ->label('Choose Outlet')
-                        ->relationship('outlet', 'name')
-                        ->native(false)
-                        ->unique(column: 'outlet_id', ignoreRecord: true)
-                        ->validationMessages([
-                            'unique' => 'The slideshow for selected outlet is already exists.',
-                        ])
-                        ->required(),
+                Section::make()
+                    ->columnSpanFull()
+                    ->schema([
+                        Select::make('outlet_id')
+                            ->label('Choose Outlet')
+                            ->relationship('outlet', 'name')
+                            ->native(false)
+                            ->unique(column: 'outlet_id', ignoreRecord: true)
+                            ->validationMessages([
+                                'unique' => 'The slideshow for selected outlet is already exists.',
+                            ])
+                            ->required(),
 
-                    TextInput::make('title')
-                        ->label('Title')
-                        ->placeholder('Ex: Welcome')
-                        ->required(),
-                    Textarea::make('description')
-                        ->label('Description')
-                        ->placeholder('Ex: Description')
-                        ->autosize(),
+                        TextInput::make('title')
+                            ->label('Title')
+                            ->placeholder('Ex: Welcome')
+                            ->required(),
+                        Textarea::make('description')
+                            ->label('Description')
+                            ->placeholder('Ex: Description')
+                            ->autosize(),
 
-                    TextInput::make('greetings')
-                        ->label('Greetings')
-                        ->placeholder('Ex: Greetings')
-                        ->required(),
+                        TextInput::make('greetings')
+                            ->label('Greetings')
+                            ->placeholder('Ex: Greetings')
+                            ->required(),
 
-                    Textarea::make('feedback_description')
-                        ->label('Feedback Description')
-                        ->placeholder('Ex: Feedback Description')
-                        ->autosize(),
+                        Textarea::make('feedback_description')
+                            ->label('Feedback Description')
+                            ->placeholder('Ex: Feedback Description')
+                            ->autosize(),
 
-                    TextInput::make('promotion_link')
-                        ->placeholder('Ex: Promotion Link')
-                        ->label('Promotion Link'),
+                        TextInput::make('promotion_link')
+                            ->placeholder('Ex: Promotion Link')
+                            ->label('Promotion Link'),
 
-                    FileUpload::make('images')
-                        ->image()
-                        ->downloadable()
-                        ->panelLayout('grid')
-                        ->openable()
-                        ->visibility('public')
-                        ->disk('slideshow')
-                        ->label('Images')
-                        ->imageEditor()
-                        ->imageResizeMode('cover')
-                        ->imageEditorViewportWidth('1920')
-                        ->imageEditorViewportHeight('1080')
-                        ->imageResizeTargetWidth('1920')
-                        ->imageResizeTargetHeight('1080')
-                        ->imageCropAspectRatio('16:9')
-                        ->multiple(),
+                        FileUpload::make('images')
+                            ->image()
+                            ->downloadable()
+                            ->panelLayout('grid')
+                            ->openable()
+                            ->visibility('public')
+                            ->disk('slideshow')
+                            ->label('Images')
+                            ->imageEditor()
+                            ->imageResizeMode('cover')
+                            ->imageEditorViewportWidth('1920')
+                            ->imageEditorViewportHeight('1080')
+                            ->imageResizeTargetWidth('1920')
+                            ->imageResizeTargetHeight('1080')
+                            ->imageCropAspectRatio('16:9')
+                            ->multiple(),
 
-                    FileUpload::make('qr_payment_path')
-                        ->image()
-                        ->downloadable()
-                        ->panelLayout('grid')
-                        ->openable()
-                        ->imageEditor()
-                        ->visibility('public')
-                        ->imageResizeMode('cover')
-                        ->imageEditorViewportWidth('1080')
-                        ->imageEditorViewportHeight('1080')
-                        ->imageResizeTargetWidth('1080')
-                        ->imageResizeTargetHeight('1080')
-                        ->imageCropAspectRatio('1:1')
-                        ->disk('slideshow')
-                        ->label('Payment Page Image')
-                ]),
+                        FileUpload::make('qr_payment_path')
+                            ->image()
+                            ->downloadable()
+                            ->panelLayout('grid')
+                            ->openable()
+                            ->imageEditor()
+                            ->visibility('public')
+                            ->imageResizeMode('cover')
+                            ->imageEditorViewportWidth('1080')
+                            ->imageEditorViewportHeight('1080')
+                            ->imageResizeTargetWidth('1080')
+                            ->imageResizeTargetHeight('1080')
+                            ->imageCropAspectRatio('1:1')
+                            ->disk('slideshow')
+                            ->label('Payment Page Image'),
+                    ]),
 
             ]);
     }

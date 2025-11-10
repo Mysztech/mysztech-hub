@@ -11,40 +11,34 @@ use App\Traits\HasDashboardFilter;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
 use Filament\Actions\ExportAction;
-use Filament\Forms\Components\DateTimePicker;
-use Filament\Forms\Components\Group;
-use Filament\Forms\Components\Section;
-use Filament\Forms\Components\Select;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
-use Filament\Forms\Form;
 use Filament\Pages\Page;
-use Filament\Support\Enums\Alignment;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Malzariey\FilamentDaterangepickerFilter\Filters\DateRangeFilter;
 use Livewire\Attributes\Url;
 
-class SalesByEmployee extends Page implements HasTable
+class SalesByEmployee extends Page implements HasForms, HasTable
 {
     use HasDashboardFilter;
+    use InteractsWithForms;
     use InteractsWithTable;
-    //use HasPageShield;
+    // use HasPageShield;
 
-    //protected static ?string $navigationIcon = 'heroicon-o-document-text';
+    // protected static ?string $navigationIcon = 'heroicon-o-document-text';
 
     protected string $view = 'filament.customer.pages.sales-by-employee';
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Dashboard';
+    protected static string|\UnitEnum|null $navigationGroup = 'Dashboard';
 
-    protected static ?string $navigationLabel = "Sales By Staff";
+    protected static ?string $navigationLabel = 'Sales By Staff';
 
-    protected static ?string $title = "Sales By Staff";
-    protected static ?string $slug = "sales-by-staff";
+    protected static ?string $title = 'Sales By Staff';
+
+    protected static ?string $slug = 'sales-by-staff';
 
     protected ?string $heading = null;
 
@@ -79,7 +73,6 @@ class SalesByEmployee extends Page implements HasTable
         ];
     }
 
-
     public static function generateQuery($filterData)
     {
 
@@ -90,16 +83,16 @@ class SalesByEmployee extends Page implements HasTable
         $endDate = now()->endOfDay();
 
         // If filterYear is set, ensure the date range covers the entire year
-        if (isset($filterData['filterYear']) && !empty($filterData['filterYear'])) {
-            $year = (int)$filterData['filterYear'];
+        if (isset($filterData['filterYear']) && ! empty($filterData['filterYear'])) {
+            $year = (int) $filterData['filterYear'];
             $startDate = Carbon::createFromDate($year, 1, 1)->startOfDay();
             $endDate = Carbon::createFromDate($year, 12, 31)->endOfDay();
         }
 
         // Apply date range filter if set
-        if (isset($filterData['filterPeriod']) && !empty($filterData['filterPeriod'])) {
+        if (isset($filterData['filterPeriod']) && ! empty($filterData['filterPeriod'])) {
             // Handle string format: "01/01/2025 - 31/12/2025"
-            list($start, $end) = explode(' - ', $filterData['filterPeriod']);
+            [$start, $end] = explode(' - ', $filterData['filterPeriod']);
             $startDate = Carbon::createFromFormat('d/m/Y', trim($start))->startOfDay();
             $endDate = Carbon::createFromFormat('d/m/Y', trim($end))->endOfDay();
         }
@@ -109,42 +102,42 @@ class SalesByEmployee extends Page implements HasTable
             $query->whereBetween('created_at', [$startDate, $endDate]);
 
             // Apply time filters if set
-            if (!empty($filterData['filterFromHour'])) {
+            if (! empty($filterData['filterFromHour'])) {
                 $fromTime = Carbon::parse($filterData['filterFromHour'])->format('H:i:s');
-                $query->whereRaw("TIME(created_at) >= ?", [$fromTime]);
+                $query->whereRaw('TIME(created_at) >= ?', [$fromTime]);
             }
 
-            if (!empty($filterData['filterToHour'])) {
+            if (! empty($filterData['filterToHour'])) {
                 $toTime = Carbon::parse($filterData['filterToHour'])->format('H:i:s');
-                $query->whereRaw("TIME(created_at) <= ?", [$toTime]);
+                $query->whereRaw('TIME(created_at) <= ?', [$toTime]);
             }
 
             // Apply staff filter if set
-            if (isset($filterData['filterStaff']) && !empty($filterData['filterStaff'])) {
+            if (isset($filterData['filterStaff']) && ! empty($filterData['filterStaff'])) {
                 $staffIds = array_values($filterData['filterStaff']);
                 $query->whereIn('staff_id', $staffIds);
             }
 
             // Apply outlet filter if set
-            if (isset($filterData['filterOutlet']) && !empty($filterData['filterOutlet'])) {
+            if (isset($filterData['filterOutlet']) && ! empty($filterData['filterOutlet'])) {
                 $outletIds = is_array($filterData['filterOutlet']) ? array_values($filterData['filterOutlet']) : [$filterData['filterOutlet']];
                 $query->whereIn('outlet_id', $outletIds);
             }
 
             // Apply order option filter if set
-            if (isset($filterData['filterOrderOption']) && !empty($filterData['filterOrderOption'])) {
+            if (isset($filterData['filterOrderOption']) && ! empty($filterData['filterOrderOption'])) {
                 $ids = is_array($filterData['filterOrderOption']) ? array_values($filterData['filterOrderOption']) : [$filterData['filterOrderOption']];
                 $query->whereIn('order_option_id', $ids);
             }
 
             // Apply pos device filter if set
-            if (isset($filterData['filterPosDevice']) && !empty($filterData['filterPosDevice'])) {
+            if (isset($filterData['filterPosDevice']) && ! empty($filterData['filterPosDevice'])) {
                 $ids = is_array($filterData['filterPosDevice']) ? array_values($filterData['filterPosDevice']) : [$filterData['filterPosDevice']];
                 $query->whereIn('pos_device_id', $ids);
             }
 
             // Apply customer filter if set
-            if (isset($filterData['filterCustomer']) && !empty($filterData['filterCustomer'])) {
+            if (isset($filterData['filterCustomer']) && ! empty($filterData['filterCustomer'])) {
                 $ids = is_array($filterData['filterCustomer']) ? array_values($filterData['filterCustomer']) : [$filterData['filterCustomer']];
                 $query->whereIn('customer_id', $ids);
             }
@@ -156,42 +149,42 @@ class SalesByEmployee extends Page implements HasTable
         $query->withSum([
             'receipts as gross_sale_amount' => function (Builder $query) use ($baseReceiptQuery) {
                 $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Normal()->value);
-            }
+            },
         ], 'gross_sale');
 
         // refund amount
         $query->withSum([
             'receipts as refund_amount' => function (Builder $query) use ($baseReceiptQuery) {
                 $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Refunded()->value);
-            }
+            },
         ], 'payable_amount');
 
         // discount amount
         $query->withSum([
             'receipts as discount_amount' => function (Builder $query) use ($baseReceiptQuery) {
                 $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Normal()->value);
-            }
+            },
         ], 'total_discount');
 
         // tax amount
         $query->withSum([
             'receipts as tax_amount' => function (Builder $query) use ($baseReceiptQuery) {
                 $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Normal()->value);
-            }
+            },
         ], 'total_taxes');
 
         // net_sale_amount
         $query->withSum([
             'receipts as net_sale_amount' => function (Builder $query) use ($baseReceiptQuery) {
                 $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Normal()->value);
-            }
+            },
         ], 'net_sale');
 
         // payable_amount
         $query->withSum([
             'receipts as payable_amount' => function (Builder $query) use ($baseReceiptQuery) {
                 $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Normal()->value);
-            }
+            },
         ], 'payable_amount');
 
         // receipt count
@@ -199,21 +192,20 @@ class SalesByEmployee extends Page implements HasTable
             'receipts as receipts_count' => function (Builder $query) use ($baseReceiptQuery) {
                 $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Normal()->value)
                     ->orWhere('receipt_status', ReceiptStatusEnum::Refunded()->value);
-            }
+            },
         ]);
 
         // Apply outlet filter to staff
-        if (isset($filterData['filterOutlet']) && !empty($filterData['filterOutlet'])) {
+        if (isset($filterData['filterOutlet']) && ! empty($filterData['filterOutlet'])) {
             $outletIds = is_array($filterData['filterOutlet']) ? array_values($filterData['filterOutlet']) : [$filterData['filterOutlet']];
-            $query->whereHas('outlets', fn($q) => $q->whereIn('outlets.id', $outletIds));
+            $query->whereHas('outlets', fn ($q) => $q->whereIn('outlets.id', $outletIds));
         }
 
         // Apply staff filter to staff
-        if (isset($filterData['filterStaff']) && !empty($filterData['filterStaff'])) {
+        if (isset($filterData['filterStaff']) && ! empty($filterData['filterStaff'])) {
             $staffs = is_array($filterData['filterStaff']) ? array_values($filterData['filterStaff']) : [$filterData['filterStaff']];
             $query->whereIn('id', $staffs);
         }
-
 
         return $query->orderByDesc('gross_sale_amount');
     }
@@ -222,6 +214,7 @@ class SalesByEmployee extends Page implements HasTable
     {
         // Use filters from page
         $filterData = $this->filters ?? [];
+
         return self::generateQuery($filterData);
     }
 

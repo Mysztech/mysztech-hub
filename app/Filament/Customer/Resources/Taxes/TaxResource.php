@@ -43,6 +43,7 @@ class TaxResource extends Resource
         return $schema
             ->components([
                 Grid::make(6)
+                    ->columnSpanFull()
                     ->schema([
                         Section::make()
                             ->columnSpan(4)
@@ -93,6 +94,7 @@ class TaxResource extends Resource
 
                         Section::make('Outlets')
                             ->icon('fas-store')
+                            ->columnSpanFull()
                             ->collapsible()
                             // ->columnSpan(fn($get) =>
                             // $get('option') == TaxOptionEnum::DontApply() ||
@@ -137,7 +139,8 @@ class TaxResource extends Resource
                             ]),
 
                         Section::make('Categories')
-                            ->visible(fn ($get) => $get('option') == TaxOptionEnum::ToSelectedCategories())
+                            ->columnSpanFull()
+                            ->visible(fn ($get) => $get('option') == TaxOptionEnum::ToSelectedCategories()->value)
                             ->columnSpanFull()
                             ->icon('fas-folder-tree')
                             ->collapsible()
@@ -167,7 +170,8 @@ class TaxResource extends Resource
                             ])->key('categorySection'),
 
                         Section::make('Items')
-                            ->visible(fn ($get) => $get('option') == TaxOptionEnum::ToSelectedItems())
+                            ->columnSpanFull()
+                            ->visible(fn ($get) => $get('option') == TaxOptionEnum::ToSelectedItems()->value)
                             ->icon('fas-box')
                             ->collapsible()
                             ->schema([
@@ -201,6 +205,7 @@ class TaxResource extends Resource
                             ])->key('itemSection'),
 
                         Section::make('Order Options')
+                            ->columnSpanFull()
                             ->visible(fn ($get) => $get('is_order_option_checked'))
                             ->icon('fas-list-check')
                             ->collapsible()
