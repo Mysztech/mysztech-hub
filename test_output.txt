@@ -1,0 +1,137 @@
+Running in DRY-RUN mode - no files will be moved
+Starting file reorganization...
+
+Processing Item Representations...
+   0/222 [>---------------------------]   0%
+  File not found: images/item_representation/01JWWZCSDRW1V6M71SMVA49T7A.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JXCADBYGP1YB4TCNCJEMP9G3.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JWQCDCTXFWWK9HB1E9YH39E9.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JX56H71TW016K7WKHYFG5055.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHWNBVQGSFRM270NHD0GY0D.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHWR7JKFKD4Q0M0KW09YKBD.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHWV3XX1PQG9ZGPAFTGJY42.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHWWTSPFCBPE95WSAHDN3DK.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHXV0779JR08QHHB8DHW40D.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHY2W8XQE7EKBPB2Y1XFANA.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHY5QDZJBDTW8QMHTJ4KWNQ.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHY9DYZK2T5VX1Q0669XVC1.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHYBF0HDZBG4PXP53MDJE8Z.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHYDFBA2SR0VYYJ8YXR4SAB.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHYFNNFBT2HKYAKF82D7P9K.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHYNMCWM5QSQQQ4PX5ZC0Z7.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHYVAQ2Y7QJAPGZ9801KVDN.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHYWZYK3YV0A26FPCE6W5A5.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHYYY858B8DAZ15E3T2JQTT.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHZ0GYNJGE9E93WMAM01EC8.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHZ32J0SNBVMMT4686T573F.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHZJSWVZFE6CGBQZ0N0617C.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHZMAB19W59NYGRWZY0FAX4.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHZNQYFD9RZ1PGNJSQS94W1.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHZQBPW4MFYBJ1VMA38HSBF.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZHZZ9CMVPFZ1YS7PV8H8SQ5.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZJ00QSTXQ0133MB7HV1AM5D.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZJ01Q86V7Z72B26GG22EFNR.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZJ09JJSJS8E90SQ5YZYPSEP.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZJ0BC725VY35Z2VJTZ2T6RF.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZJ0DH94P94AVAMA87TNBQ2S.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/item_representation/01JZJ0GNRD7MVNHYAG8FGK4GRX.jpg on disk 'item' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  No company_id found for ItemRepresentation ID: 01jzkqwg3759mshnn8k09g0ymh
+
+  No company_id found for ItemRepresentation ID: 01jzkr0k4r8r65qqajxqxvhwpm
+
+  No company_id found for ItemRepresentation ID: 01jzkr3k1je7jvpbtstf637m3y
+
+  No company_id found for ItemRepresentation ID: 01jzkr71zj9yaf7x8dvc4kfqsn
+
+  No company_id found for ItemRepresentation ID: 01jzkr8fvfe23vfvy4nmww9gxe
+
+  No company_id found for ItemRepresentation ID: 01jzkrap9y1z9vrtbqcyf497w8
+
+  No company_id found for ItemRepresentation ID: 01jzkrj8jgwq3baz05qypwnsq0
+
+  No company_id found for ItemRepresentation ID: 01jzkrkp2a938tstfnt5p1gnqs
+
+  No company_id found for ItemRepresentation ID: 01jzkrngf2j2gvx6jb7nhja544
+
+  No company_id found for ItemRepresentation ID: 01jzkrv1t9ac2dse8pzfx9es9t
+
+  No company_id found for ItemRepresentation ID: 01jzkrwdce0t1vxq42zazmf3d3
+
+  No company_id found for ItemRepresentation ID: 01jzks25nrtcv392tr5rd457m6
+
+  45/222 [=====>----------------------]  20%
+  No company_id found for ItemRepresentation ID: 01jzksaksk9cn3bmtxhewm0t7d
+
+  No company_id found for ItemRepresentation ID: 01jzksc25qpe0jag9gbggatq5m
+
+  No company_id found for ItemRepresentation ID: 01jzksdkp428yxq20a40nzphdv
+
+  No company_id found for ItemRepresentation ID: 01jzksgbjttt1m6j40h5eqy0km
+
+  No company_id found for ItemRepresentation ID: 01jzksmqp9rtpsmw2a9myabzk7
+
+  No company_id found for ItemRepresentation ID: 01jzkssc0mbf9sm88zmfrz5yvc
+
+ 222/222 [============================] 100%
+Processing Receipt Settings...
+ 0/4 [>---------------------------]   0%
+  File not found: images/receipt/01JZJ198MTVSKNAER3JEFH91R5.jpg on disk 'receipt' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/receipt/01JZJ198MQZE5WRE6T8YJNMMJX.jpg on disk 'receipt' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+ 4/4 [============================] 100%
+Processing Slideshows...
+ 0/5 [>---------------------------]   0%
+  File not found: images/slideshow/01JX0DSYF6YHK4DB4XVZ6Y4T6N.jpg on disk 'slideshow' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/slideshow/01JX0DSYF8NNJ3J2MTTDTV16JV.jpg on disk 'slideshow' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/slideshow/01JX0DSYF9JCEXHVGV8NGB5XMY.jpeg on disk 'slideshow' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+  File not found: images/slideshow/01JX0DR0QN9C0DD5R5FKJT4V1Y.png on disk 'slideshow' (root: D:\ProgramFiles\laragon\www\mts-pos-system-v2\storage\app\)
+
+ 5/5 [============================] 100%
+
+=== Summary ===
+
++----------------------+-------+--------+---------+
+| Type                 | Moved | Failed | Skipped |
++----------------------+-------+--------+---------+
+| Item Representations | 172   | 50     | 0       |
+| Receipt Settings     | 3     | 2      | 1       |
+| Slideshows           | 3     | 4      | 2       |
++----------------------+-------+--------+---------+
+
+Completed with 56 failures
