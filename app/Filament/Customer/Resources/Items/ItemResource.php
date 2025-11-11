@@ -481,7 +481,7 @@ class ItemResource extends Resource
                             ->imageResizeTargetHeight('500')
                             ->disk('item')
                             ->downloadable()
-                            ->directory('item-representation')
+                            ->directory(auth()->user()->staff->company_id.'/item-representation')
                             ->openable()
                             ->visibility('private')
                             ->hint('Allowed file: jpg, jpeg, png')
