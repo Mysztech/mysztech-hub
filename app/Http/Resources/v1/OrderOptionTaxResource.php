@@ -17,8 +17,8 @@ class OrderOptionTaxResource extends BaseResource
         return [
             'order_option_id' => $this->order_option_id,
             'tax_id' => $this->tax_id,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

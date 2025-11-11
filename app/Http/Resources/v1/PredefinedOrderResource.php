@@ -24,8 +24,8 @@ class PredefinedOrderResource extends BaseResource
             'table_id' => $this->table_id,
             'table_name' => $this->table_name,
             'is_custom' => $this->is_custom,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

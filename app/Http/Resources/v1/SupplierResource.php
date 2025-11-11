@@ -20,8 +20,8 @@ class SupplierResource extends BaseResource
             'email' => $this->email,
             'phone_no' => $this->phone_no,
             'description' => $this->description,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

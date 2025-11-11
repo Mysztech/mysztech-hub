@@ -21,8 +21,8 @@ class PosDeviceResource extends BaseResource
             'code' => $this->code,
             'next_rn_receipt' => $this->next_rn_receipt,
             'is_active' => $this->is_active,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

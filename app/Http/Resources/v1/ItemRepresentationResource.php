@@ -23,8 +23,8 @@ class ItemRepresentationResource extends BaseResource
             'image_path' => $this->image_path,
             'image_name' => $this->image_name,
             'download_url' => $this->download_url,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

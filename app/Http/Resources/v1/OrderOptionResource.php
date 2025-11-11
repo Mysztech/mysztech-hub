@@ -19,8 +19,8 @@ class OrderOptionResource extends BaseResource
             'name' => $this->name,
             'outlet_id' => $this->outlet_id,
             'order_column' => $this->order_column,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

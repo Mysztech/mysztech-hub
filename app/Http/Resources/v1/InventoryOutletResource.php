@@ -21,8 +21,8 @@ class InventoryOutletResource extends BaseResource
             'current_quantity' => $this->current_quantity,
             'low_stock_threshold' => $this->low_stock_threshold,
             'low_stock_notified_at' => $this->low_stock_notified_at,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
             'is_enabled' => $this->is_enabled,
         ];
     }

@@ -18,8 +18,8 @@ class VariantResource extends BaseResource
             'id' => $this->id,
             'name' => $this->name,
             'options' => $this->options,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

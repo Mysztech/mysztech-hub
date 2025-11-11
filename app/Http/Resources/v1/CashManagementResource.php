@@ -21,8 +21,8 @@ class CashManagementResource extends BaseResource
             'amount' => $this->amount,
             'comment' => $this->comment,
             'type' => (int)$this->type,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

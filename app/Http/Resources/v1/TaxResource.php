@@ -21,8 +21,8 @@ class TaxResource extends BaseResource
             'type' => $this->type,
             'option' => $this->option,
             'is_order_option_checked' => $this->is_order_option_checked,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

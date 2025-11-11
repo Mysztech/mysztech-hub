@@ -28,8 +28,8 @@ class SlideshowResource extends BaseResource
             'images' => $this->images,
             'image_names' => $this->image_names,
             'download_urls' => $this->download_urls,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

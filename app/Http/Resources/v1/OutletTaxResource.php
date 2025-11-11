@@ -17,8 +17,8 @@ class OutletTaxResource extends BaseResource
         return [
             'tax_id' => $this->tax_id,
             'outlet_id' => $this->outlet_id,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

@@ -17,8 +17,8 @@ class DiscountSaleItemResource extends BaseResource
         return [
             'discount_id' => $this->discount_id,
             'sale_item_id' => $this->sale_item_id,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }
