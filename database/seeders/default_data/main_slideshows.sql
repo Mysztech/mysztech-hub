@@ -1,0 +1,37 @@
+-- MySQL dump 10.13  Distrib 8.0.42, for Win64 (x86_64)
+--
+-- Host: db-a05076ae-058d-4fc3-80ce-b73fd44d801b.ap-southeast-1.public.db.laravel.cloud    Database: main
+-- ------------------------------------------------------
+-- Server version	8.0.39
+
+/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
+/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
+/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
+/*!50503 SET NAMES utf8 */;
+/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;
+/*!40103 SET TIME_ZONE='+00:00' */;
+/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
+/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
+
+--
+-- Dumping data for table `slideshows`
+--
+
+LOCK TABLES `slideshows` WRITE;
+/*!40000 ALTER TABLE `slideshows` DISABLE KEYS */;
+INSERT INTO `slideshows` VALUES ('01jx0dr0qqxtcnv9nk8rwvw5kh','01js8m7d81q01x3cbwt3x5adq4','[]','[\"01JX0DSYF6YHK4DB4XVZ6Y4T6N.jpg\", \"01JX0DSYF8NNJ3J2MTTDTV16JV.jpg\", \"01JX0DSYF9JCEXHVGV8NGB5XMY.jpeg\"]','Welcome to Cafe XYZZZAAAAA','Your dreams cafe','Welcome to this Cafe','Thank you. see you again.','mysztech.com',NULL,'2025-06-06 00:10:49','2025-11-11 10:53:39'),('01k6jw72m35y4fvshpvyskvtae','01k5zdetfhvptp7asm0txrpamm','[\"01k5zcb4jqbaveb509fanbyr8d/slideshow/01K6JW72G42Y00GQGJSQ13GWFW.jpg\"]','[\"01K6JW72G42Y00GQGJSQ13GWFW.jpg\"]','Welcome',NULL,'Assalamualaikum ',NULL,NULL,NULL,'2025-10-03 00:31:19','2025-11-11 10:31:37'),('01k76rq3je3qzxf6fjhss2t7x9','01k5wkg90ef5n1477gtvy0wkxt','[]',NULL,'Cafe Mahiran','No Desc','Konichiwa','BYE','',NULL,'2025-10-10 17:54:59','2025-10-10 17:55:46'),('01k882tx6rmn12q8d94yh3hx1f','01k85jcrdejnmwjkd5nmfjyw01','[]',NULL,'Warung Che Bunga',NULL,'Selamat Datang',NULL,NULL,'01k85hnpk57qq94ybwazv0h0ca/slideshow/01K882TX0FF872GWGWB1JW50X6.jpg','2025-10-23 16:26:45','2025-11-11 10:31:37'),('01k9c8ssjbr6fz8ry19p75nqyt','01k8m7f036xytb1m6tktmqn2e8','[\"01k8m6b6txegebyyye10wtajhd/slideshow/01K9C8SS8BFJ6BFS3G62RN925W.jpg\", \"01k8m6b6txegebyyye10wtajhd/slideshow/01K9C8SSEG2SS7KSRK5B1S1GJA.jpg\"]','[\"01K9C8SS8BFJ6BFS3G62RN925W.jpg\", \"01K9C8SSEG2SS7KSRK5B1S1GJA.jpg\"]','Nasi Kandar TerSURRR',NULL,'Selamat Datang',NULL,NULL,'01k8m6b6txegebyyye10wtajhd/slideshow/01K9CBYTBAFPWH2TSC51ZYCKZT.jpg','2025-11-06 17:43:40','2025-11-11 10:31:37');
+/*!40000 ALTER TABLE `slideshows` ENABLE KEYS */;
+UNLOCK TABLES;
+/*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
+
+/*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
+/*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
+/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
+/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
+/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+/*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
+
+-- Dump completed on 2025-11-11 19:29:56

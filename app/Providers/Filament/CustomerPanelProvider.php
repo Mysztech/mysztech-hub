@@ -146,6 +146,7 @@ class CustomerPanelProvider extends PanelProvider
 
                 StickyHeaderPlugin::make()
                     ->floating()
+                    ->stickOnListPages(false)
                     ->colored(),
 
             ])
