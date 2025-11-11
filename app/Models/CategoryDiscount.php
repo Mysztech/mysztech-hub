@@ -11,12 +11,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class CategoryDiscount extends Pivot
 {
     use HasFactory;
     use HasOutletsThroughRelation;
-
+    use KeepsDeletedModels;
     protected $table = 'category_discount';
 
 

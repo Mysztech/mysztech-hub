@@ -6,11 +6,12 @@ use App\Observers\ModifierOutletObserver;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class ModifierOutlet extends Pivot
 {
     use HasFactory;
-
+    use KeepsDeletedModels;
 
     protected $table = 'modifier_outlet';
 

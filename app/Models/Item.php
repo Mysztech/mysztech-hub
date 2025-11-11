@@ -15,12 +15,13 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class Item extends Model
 {
     use HasFactory;
     use HasUlids;
-
+    use KeepsDeletedModels;
     protected $fillable = [
         'id',
         'name',

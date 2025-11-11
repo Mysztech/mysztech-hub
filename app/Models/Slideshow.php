@@ -7,12 +7,13 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class Slideshow extends Model
 {
     /** @use HasFactory<SlideshowFactory> */
     use HasFactory, HasUlids;
-
+    use KeepsDeletedModels;
     protected $fillable = [
         'id',
         'outlet_id',

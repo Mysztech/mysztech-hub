@@ -7,6 +7,7 @@ use App\Traits\HasOutletsThroughRelation;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 
 class SaleItem extends Model
@@ -14,7 +15,7 @@ class SaleItem extends Model
     use HasFactory;
     use HasUlids;
     use HasOutletsThroughRelation;
-
+    use KeepsDeletedModels;
     protected $fillable = [
         'id',
         'item_id',

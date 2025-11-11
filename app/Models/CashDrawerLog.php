@@ -6,11 +6,13 @@ use Database\Factories\CashDrawerLogFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class CashDrawerLog extends Model
 {
     /** @use HasFactory<CashDrawerLogFactory> */
     use HasFactory, HasUlids;
+    use KeepsDeletedModels;
 
     protected $fillable = [
         'id',
