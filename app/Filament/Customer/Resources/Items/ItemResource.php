@@ -483,7 +483,8 @@ class ItemResource extends Resource
                             ->downloadable()
                             ->directory(auth()->user()->staff->company_id.'/item-representation')
                             ->openable()
-                            ->visibility('private')
+                            ->visibility('public')
+                            ->storeFileNamesIn('image_name')
                             ->hint('Allowed file: jpg, jpeg, png')
                             ->key('image_path'),
                     ]),
