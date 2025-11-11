@@ -7,7 +7,7 @@ use App\Services\ExportQueryService;
 use App\Services\PendingChangesService;
 use Illuminate\Support\ServiceProvider;
 
-class ServiceServiceProvider extends ServiceProvider
+class PendingChangesServiceProvider extends ServiceProvider
 {
     /**
      * Register services.
