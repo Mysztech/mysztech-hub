@@ -14,4 +14,14 @@ class FeatureObserver
     {
         // $feature->companies()->attach(Company::get()->pluck('id')->toArray());
     }
+
+    /**
+     * Handle the Feature "deleting" event.
+     * Detach all relationships before the feature is deleted.
+     */
+    public function deleting(Feature $feature): void
+    {
+        // Detach companies relationship
+        $feature->companies()->detach();
+    }
 }

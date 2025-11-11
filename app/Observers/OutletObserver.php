@@ -46,4 +46,58 @@ class OutletObserver
             ]);
         }
     }
+
+    /**
+     * Handle the Outlet "deleting" event.
+     * Delete all related relationships before the outlet is deleted.
+     */
+    public function deleting(Outlet $outlet): void
+    {
+        // Delete receipt settings
+        $outlet->receiptSetting()?->delete();
+
+        // Delete order options
+        $outlet->orderOptions()->delete();
+
+        // Delete predefined orders
+        $outlet->predefinedOrders()->delete();
+
+        // Delete receipts
+        $outlet->receipts()->delete();
+
+        // Delete sales
+        $outlet->sales()->delete();
+
+        // Delete pages (which will cascade delete page items)
+        $outlet->pages()->delete();
+
+        // Delete POS devices
+        $outlet->posDevices()->delete();
+
+        // Delete shifts
+        $outlet->shifts()->delete();
+
+        // Delete timecards
+        $outlet->timecards()->delete();
+
+        // // Delete customers
+        // $outlet->customers()->delete();
+
+        // Delete printer settings
+        $outlet->printerSettings()->delete();
+
+        // Delete receipt settings
+        $outlet->receiptSettings()->delete();
+
+        // Detach many-to-many relationships
+        $outlet->items()->detach();
+        $outlet->inventories()->detach();
+        $outlet->suppliers()->detach();
+        $outlet->staffs()->detach();
+        $outlet->modifiers()->detach();
+        $outlet->variants()->detach();
+        $outlet->paymentTypes()->detach();
+        $outlet->taxes()->detach();
+        $outlet->discounts()->detach();
+    }
 }

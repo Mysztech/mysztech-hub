@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Observers;
+
+use App\Models\Modifier;
+
+class ModifierObserver
+{
+    /**
+     * Handle the Modifier "deleting" event.
+     * Delete related records and detach all relationships before deletion.
+     */
+    public function deleting(Modifier $modifier): void
+    {
+        // Delete related modifier options
+        $modifier->modifierOptions()->delete();
+
+        // // Delete related sale modifiers
+        // $modifier->saleModifiers()->delete();
+
+        // // Delete related sale modifier options
+        // $modifier->saleModifierOptions()->delete();
+
+        // Detach all pivot relationships
+        $modifier->items()->detach();
+        $modifier->outlets()->detach();
+        $modifier->categories()->detach();
+    }
+}
