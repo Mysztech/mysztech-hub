@@ -47,19 +47,7 @@ class CustomerPanelProvider extends PanelProvider
             ->resourceEditPageRedirect('index')
             ->spa(hasPrefetching: true)
             ->colors([
-                'primary' => [
-                    50 => 'oklch(0.94 0.03 260)',   // very light tint
-                    100 => 'oklch(0.85 0.05 260)',
-                    200 => 'oklch(0.74 0.08 260)',
-                    300 => 'oklch(0.63 0.12 260)',
-                    400 => 'oklch(0.52 0.16 260)',
-                    500 => 'oklch(0.44 0.18 260)',   // primary sapphire
-                    600 => 'oklch(0.38 0.17 260)',
-                    700 => 'oklch(0.32 0.15 260)',
-                    800 => 'oklch(0.26 0.12 260)',
-                    900 => 'oklch(0.20 0.10 260)',
-                    950 => 'oklch(0.14 0.07 260)',   // near-black sapphire
-                ],
+                'primary' => Color::Blue,
                 'white' => '#FFFFFF',
                 'orange' => '#ff7c05',
                 'cyan' => Color::Cyan,
