@@ -30,6 +30,7 @@ class ItemRepresentation extends Model
         'shape',
         'use_image',
         'image_path',
+        'image_name',
         'created_at',
         'updated_at'
     ];

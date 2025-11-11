@@ -26,6 +26,7 @@ class Slideshow extends Model
         // 'qr_payment_url',
         // 'download_urls',
         'images',
+        'image_names',
         'created_at',
         'updated_at'
     ];
@@ -34,6 +35,7 @@ class Slideshow extends Model
     {
         return [
             'images' => 'array',
+            'image_names' => 'array',
         ];
     }
 

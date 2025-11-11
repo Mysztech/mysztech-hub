@@ -26,6 +26,7 @@ class SlideshowResource extends BaseResource
             'qr_payment_path' => $this->qr_payment_path,
             'qr_payment_url' => $this->qr_payment_url,
             'images' => $this->images,
+            'image_names' => $this->image_names,
             'download_urls' => $this->download_urls,
             'created_at' => $this->formatTimestamp($this->created_at),
             'updated_at' => $this->formatTimestamp($this->updated_at),

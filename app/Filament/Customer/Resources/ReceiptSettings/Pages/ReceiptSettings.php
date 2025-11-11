@@ -2,9 +2,6 @@
 
 namespace App\Filament\Customer\Resources\ReceiptSettings\Pages;
 
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Section;
-use Throwable;
 use App\Filament\Customer\Resources\ReceiptSettings\ReceiptSettingResource;
 use App\Models\Outlet;
 use App\Models\ReceiptSetting;
@@ -15,6 +12,9 @@ use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Throwable;
 
 class ReceiptSettings extends Page implements HasForms
 {
@@ -33,11 +33,10 @@ class ReceiptSettings extends Page implements HasForms
             $this->form->fill($rs->toArray());
         } else {
             $this->form->fill([
-                'outlet_id' => auth()->user()->staff->outlets()->first()->id
+                'outlet_id' => auth()->user()->staff->outlets()->first()->id,
             ]);
         }
     }
-
 
     public function form(Schema $schema): Schema
     {
@@ -58,7 +57,7 @@ class ReceiptSettings extends Page implements HasForms
                                     $settings = ReceiptSetting::where('outlet_id', $state)->first();
 
                                     $this->form->fill([
-                                        'outlet_id' => $state
+                                        'outlet_id' => $state,
                                     ]);
 
                                     if ($settings) {
@@ -67,9 +66,8 @@ class ReceiptSettings extends Page implements HasForms
                                 }
                             }),
 
-
                         FileUpload::make('printed_logo')
-                            //->hidden(fn($get) => $get('outlet_id') == null)
+                            // ->hidden(fn($get) => $get('outlet_id') == null)
                             ->required()
                             ->nullable()
                             ->moveFiles()
@@ -85,10 +83,10 @@ class ReceiptSettings extends Page implements HasForms
                             ->disk('receipt')
                             ->downloadable()
                             ->openable()
-                            ->visibility('private')
+                            ->visibility('public')
+                            ->storeFileNamesIn('printed_logo_name')
                             ->directory(auth()->user()->staff->company_id.'/receipt-setting')
                             ->hint('Allowed file: jpg, jpeg, png'),
-
 
                         FileUpload::make('emailed_logo')
                             ->required()
@@ -103,15 +101,11 @@ class ReceiptSettings extends Page implements HasForms
                             ->disk('receipt')
                             ->downloadable()
                             ->openable()
-                            ->visibility('private')
+                            ->visibility('public')
+                            ->storeFileNamesIn('emailed_logo_name')
                             ->directory(auth()->user()->staff->company_id.'/receipt-setting')
                             ->hint('Allowed file: jpg, jpeg, png')
                             ->key('emailed_logo'),
-
-
-
-
-
 
                         Textarea::make('header')
                             ->columnSpanFull()
@@ -119,7 +113,7 @@ class ReceiptSettings extends Page implements HasForms
                             ->label('Header')
                             ->minLength(2)
                             ->maxLength(500)
-                            ->hint(fn($state, $component) => strlen($state) . '/' . $component->getMaxLength())
+                            ->hint(fn ($state, $component) => strlen($state).'/'.$component->getMaxLength())
                             ->placeholder('Receipt Header')
                             ->autosize()
                             ->live(),
@@ -130,7 +124,7 @@ class ReceiptSettings extends Page implements HasForms
                             ->required()
                             ->minLength(2)
                             ->maxLength(500)
-                            ->hint(fn($state, $component) => strlen($state) . '/' . $component->getMaxLength())
+                            ->hint(fn ($state, $component) => strlen($state).'/'.$component->getMaxLength())
                             ->placeholder('Receipt Footer')
                             ->autosize()
                             ->live(),
