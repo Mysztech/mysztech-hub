@@ -482,7 +482,7 @@ class ItemResource extends Resource
                             ->disk('item')
                             ->downloadable()
                             ->openable()
-                            ->visibility('public')
+                            ->visibility('private')
                             ->hint('Allowed file: jpg, jpeg, png')
                             ->key('image_path'),
                     ]),
