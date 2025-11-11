@@ -62,7 +62,7 @@ return [
 
         'receipt' => [
             'driver' => 'local',
-            'root' => storage_path('app/images/receipt'),
+            'root' => storage_path('app'),
             'url' => env('APP_URL').'/img/receipt/serve',
             'visibility' => 'private',
             'use_path_style_endpoint' => true,
@@ -71,7 +71,7 @@ return [
 
         'slideshow' => [
             'driver' => 'local',
-            'root' => storage_path('app/images/slideshow'),
+            'root' => storage_path('app'),
             'url' => env('APP_URL').'/img/slideshow/serve',
             'visibility' => 'private',
             'use_path_style_endpoint' => true,
@@ -80,7 +80,7 @@ return [
 
         'item' => [
             'driver' => 'local',
-            'root' => storage_path('app/images/item_representation'),
+            'root' => storage_path('app'),
             'url' => env('APP_URL').'/img/item-rep/serve',
             'visibility' => 'private',
             'use_path_style_endpoint' => true,

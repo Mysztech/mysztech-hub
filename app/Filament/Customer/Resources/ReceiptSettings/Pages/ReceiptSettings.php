@@ -85,7 +85,8 @@ class ReceiptSettings extends Page implements HasForms
                             ->disk('receipt')
                             ->downloadable()
                             ->openable()
-                            ->visibility('public')
+                            ->visibility('private')
+                            ->directory(auth()->user()->staff->company_id.'/receipt-setting')
                             ->hint('Allowed file: jpg, jpeg, png'),
 
 
@@ -102,7 +103,8 @@ class ReceiptSettings extends Page implements HasForms
                             ->disk('receipt')
                             ->downloadable()
                             ->openable()
-                            ->visibility('public')
+                            ->visibility('private')
+                            ->directory(auth()->user()->staff->company_id.'/receipt-setting')
                             ->hint('Allowed file: jpg, jpeg, png')
                             ->key('emailed_logo'),
 
