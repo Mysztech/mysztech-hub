@@ -14,7 +14,7 @@
     <div class="w-full h-screen flex items-center justify-center p-4 bg-white lg:p-16">
         <div class="-mt-64 mr-16">
             <div class="flex justify-center xl:justify-start">
-                <img class="w-60 mb-10" src="{{ Illuminate\Support\Facades\Vite::asset('resources/images/logo_horizontal.png') }}" alt="Logo">
+                <img class="w-60 mb-10" src="{{ asset('images/logo_horizontal.png') }}" alt="Logo">
             </div>
             <div class="text-center xl:flex xl:text-left">
                 <p class="text-[#024a59] text-5xl font-semibold leading-relaxed">

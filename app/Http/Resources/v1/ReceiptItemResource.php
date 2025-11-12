@@ -39,8 +39,8 @@ class ReceiptItemResource extends BaseResource
             'tax_included_after_discount' => $this->tax_included_after_discount,
             'category_id' => $this->category_id,
             'gross_amount' => $this->gross_amount,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

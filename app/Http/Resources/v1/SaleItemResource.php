@@ -22,6 +22,7 @@ class SaleItemResource extends BaseResource
             'tax_id' => $this->tax_id,
             'discount_id' => $this->discount_id,
             'variant_option_id' => $this->variant_option_id,
+            'inventory_id' => $this->inventory_id,
             'price' => $this->price,
             'quantity' => $this->quantity,
             'cost' => $this->cost,
@@ -36,8 +37,8 @@ class SaleItemResource extends BaseResource
             'comments' => $this->comments,
             'modifier_json' => $this->modifier_json != null ? json_encode($this->modifier_json) : null,
             'variant_option_json' => $this->variant_option_json != null ? json_encode($this->variant_option_json) : null,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

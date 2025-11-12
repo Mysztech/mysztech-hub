@@ -19,8 +19,8 @@ class CategoryResource extends BaseResource
             'name' => $this->name,
             'color' => $this->color,
             'company_id' => $this->company_id,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

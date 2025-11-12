@@ -20,8 +20,8 @@ class DepartmentPrinterResource extends BaseResource
             'name' => $this->name,
             'categories' => $this->categories != null ? json_encode(Category::whereIn('id', $this->categories)->pluck('id')) : null,
             'company_id' => $this->company_id,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

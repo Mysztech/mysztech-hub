@@ -19,8 +19,8 @@ class FeatureResource extends BaseResource
             'name' => $this->name,
             'description' => $this->description,
             'icon' => $this->icon,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

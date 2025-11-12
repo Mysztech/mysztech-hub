@@ -18,8 +18,8 @@ class SaleItemTaxResource extends BaseResource
             'id' => $this->id,
             'sale_item_id' => $this->sale_item_id,
             'tax_id' => $this->tax_id,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

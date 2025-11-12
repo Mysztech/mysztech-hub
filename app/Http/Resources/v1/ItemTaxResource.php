@@ -17,8 +17,8 @@ class ItemTaxResource extends BaseResource
         return [
             'item_id' => $this->item_id,
             'tax_id' => $this->tax_id,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

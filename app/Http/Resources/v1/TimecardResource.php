@@ -22,8 +22,8 @@ class TimecardResource extends BaseResource
             'clock_in' => $this->clock_in,
             'clock_out' => $this->clock_out,
             'total_hour' => $this->total_hour,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

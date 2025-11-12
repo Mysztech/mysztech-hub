@@ -1,0 +1,20 @@
+
+In InputDefinition.php line 220:
+                                                        
+  [Symfony\Component\Console\Exception\LogicException]  
+  An option named "verbose" already exists.             
+                                                        
+
+Exception trace:
+  at D:\ProgramFiles\laragon\www\mts-pos-system-v2\vendor\symfony\console\Input\InputDefinition.php:220
+ Symfony\Component\Console\Input\InputDefinition->addOption() at D:\ProgramFiles\laragon\www\mts-pos-system-v2\vendor\symfony\console\Input\InputDefinition.php:210
+ Symfony\Component\Console\Input\InputDefinition->addOptions() at D:\ProgramFiles\laragon\www\mts-pos-system-v2\vendor\symfony\console\Command\Command.php:372
+ Symfony\Component\Console\Command\Command->mergeApplicationDefinition() at D:\ProgramFiles\laragon\www\mts-pos-system-v2\vendor\symfony\console\Command\Command.php:272
+ Symfony\Component\Console\Command\Command->run() at D:\ProgramFiles\laragon\www\mts-pos-system-v2\vendor\laravel\framework\src\Illuminate\Console\Command.php:180
+ Illuminate\Console\Command->run() at D:\ProgramFiles\laragon\www\mts-pos-system-v2\vendor\symfony\console\Application.php:1073
+ Symfony\Component\Console\Application->doRunCommand() at D:\ProgramFiles\laragon\www\mts-pos-system-v2\vendor\symfony\console\Application.php:356
+ Symfony\Component\Console\Application->doRun() at D:\ProgramFiles\laragon\www\mts-pos-system-v2\vendor\symfony\console\Application.php:195
+ Symfony\Component\Console\Application->run() at D:\ProgramFiles\laragon\www\mts-pos-system-v2\vendor\laravel\framework\src\Illuminate\Foundation\Console\Kernel.php:197
+ Illuminate\Foundation\Console\Kernel->handle() at D:\ProgramFiles\laragon\www\mts-pos-system-v2\vendor\laravel\framework\src\Illuminate\Foundation\Application.php:1235
+ Illuminate\Foundation\Application->handleCommand() at D:\ProgramFiles\laragon\www\mts-pos-system-v2\artisan:16
+

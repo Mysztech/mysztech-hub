@@ -18,8 +18,8 @@ class SaleModifierOptionResource extends BaseResource
             'id' => $this->id,
             'sale_modifier_id' => $this->sale_modifier_id,
             'modifier_option_id' => $this->modifier_option_id,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

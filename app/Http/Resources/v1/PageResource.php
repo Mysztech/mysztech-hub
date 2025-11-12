@@ -18,8 +18,8 @@ class PageResource extends BaseResource
             'id' => $this->id,
             'outlet_id' => $this->outlet_id,
             'page_name' => $this->page_name,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

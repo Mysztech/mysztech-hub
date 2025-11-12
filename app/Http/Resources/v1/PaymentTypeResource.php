@@ -19,8 +19,8 @@ class PaymentTypeResource extends BaseResource
             'name' => $this->name,
             'payment_type_category' => $this->payment_type_category,
             'auto_rounding' => $this->auto_rounding,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

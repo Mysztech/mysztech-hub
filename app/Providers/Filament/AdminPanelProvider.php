@@ -10,6 +10,7 @@ use Filament\Navigation\NavigationGroup;
 use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
 use Filament\Widgets;
 use FilipFonal\FilamentLogManager\FilamentLogManager;
@@ -21,7 +22,6 @@ use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use RickDBCN\FilamentEmail\FilamentEmail;
-use Filament\Support\Colors\Color;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -46,22 +46,26 @@ class AdminPanelProvider extends PanelProvider
             ->resourceEditPageRedirect('index')
             ->spa(hasPrefetching: true)
             ->colors([
-                'primary' => '#26648E',
+                'primary' => Color::Blue,
                 'white' => '#FFFFFF',
                 'orange' => '#ff7c05',
-                'purple' => [
-                    50 => '250, 245, 255',
-                    100 => '243, 232, 255',
-                    200 => '233, 213, 255',
-                    300 => '216, 180, 254',
-                    400 => '196, 144, 254',
-                    500 => '168, 85, 247',
-                    600 => '147, 51, 234',
-                    700 => '126, 34, 206',
-                    800 => '107, 33, 168',
-                    900 => '88, 28, 135',
-                    950 => '59, 7, 100',
+                'cyan' => Color::Cyan,
+                'danger' => Color::Rose,
+                'info' => [
+                    50 => 'oklch(0.969 0.015 12.422)',
+                    100 => 'oklch(0.941 0.03 12.58)',
+                    200 => 'oklch(0.892 0.058 10.001)',
+                    300 => 'oklch(0.81 0.117 11.638)',
+                    400 => 'oklch(0.712 0.194 13.428)',
+                    500 => 'oklch(0.208 0.087 265.46)',
+                    600 => 'oklch(0.186 0.088 265.12)',
+                    700 => 'oklch(0.164 0.082 264.89)',
+                    800 => 'oklch(0.142 0.074 265.23)',
+                    900 => 'oklch(0.12 0.062 265.45)',
+                    950 => 'oklch(0.091 0.048 265.67)',
                 ],
+                'success' => Color::Emerald,
+                'warning' => Color::Orange,
                 'gray' => [
                     50 => '246, 248, 252',
                     100 => '243, 244, 246',

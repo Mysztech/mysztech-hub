@@ -28,8 +28,8 @@ class ReceiptSettingResource extends BaseResource
             'print_logo_url' => $this->printed_logo ? Storage::disk('receipt')->url($this->printed_logo) : null,
             'company_name' => $this->outlet->company->name,
             'outlet_name' => $this->outlet->name,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

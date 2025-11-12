@@ -23,6 +23,7 @@ class SaleItem extends Model
         'sale_id',
         'tax_id',
         'discount_id',
+        'inventory_id',
         'price',
         'quantity',
         'comments',
@@ -68,9 +69,13 @@ class SaleItem extends Model
         });
     }
 
-    // Relationship with sale
     public function sale()
     {
         return $this->belongsTo(Sale::class);
+    }
+
+    public function inventory()
+    {
+        return $this->belongsTo(Inventory::class);
     }
 }

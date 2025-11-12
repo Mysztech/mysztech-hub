@@ -20,8 +20,8 @@ class PageItemResource extends BaseResource
             'page_itemable_id' => $this->page_itemable_id,
             'page_itemable_type' => $this->page_itemable_type,
             'sort' => $this->sort,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

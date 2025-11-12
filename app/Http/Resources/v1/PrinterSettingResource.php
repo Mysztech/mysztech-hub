@@ -30,8 +30,8 @@ class PrinterSettingResource extends BaseResource
             'outlet_id' => $this->outlet_id,
             'custom_cd_command' => $this->custom_cd_command,
             'pos_device_id' => $this->pos_device_id,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

@@ -44,7 +44,7 @@ class SQLSeeder extends Seeder
             }
 
             // Extract only INSERT INTO statements
-            preg_match_all('/INSERT INTO\s+\w+\s+.*?;/is', $sqlContent, $matches);
+            preg_match_all('/INSERT INTO\s+`?\w+`?\s+.*?;/is', $sqlContent, $matches);
 
             if (empty($matches[0])) {
                 $this->command->error("No INSERT statements found in {$fileName}");

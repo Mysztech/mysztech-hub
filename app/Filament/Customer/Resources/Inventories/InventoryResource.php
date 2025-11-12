@@ -2,39 +2,37 @@
 
 namespace App\Filament\Customer\Resources\Inventories;
 
-use Filament\Schemas\Schema;
-use Filament\Tables\Filters\SelectFilter;
-use Filament\Actions\Action;
-use Filament\Schemas\Components\Section;
-use Filament\Forms\Components\Repeater;
-use Filament\Schemas\Components\Grid;
-use Filament\Notifications\Notification;
-use Throwable;
-use App\Filament\Customer\Resources\Inventories\Pages\ListInventories;
 use App\Enums\ItemSoldByEnum;
 use App\Enums\TransactionTypeEnum;
-use App\Filament\Customer\Resources\InventoryResource\Pages;
+use App\Filament\Customer\Resources\Inventories\Pages\ListInventories;
 use App\Models\Inventory;
 use App\Models\Item;
 use App\Models\Supplier;
-use Filament\Forms;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
-use Filament\Tables;
-use Filament\Tables\Columns\IconColumn;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
+use Throwable;
 
 class InventoryResource extends Resource
 {
     protected static ?string $model = Inventory::class;
-    protected static string | \UnitEnum | null $navigationGroup = 'Inventory';
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-cube';
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Inventory';
+
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-cube';
+
     protected static ?int $navigationSort = 1;
 
     public static function form(Schema $schema): Schema
@@ -46,7 +44,7 @@ class InventoryResource extends Resource
     {
         return $table
             ->defaultSort('name')
-            ->modifyQueryUsing(fn($query) => $query->where('is_enabled', true))
+            ->modifyQueryUsing(fn ($query) => $query->where('is_enabled', true))
             ->columns([
                 TextColumn::make('no')
                     ->rowIndex(),
@@ -101,7 +99,7 @@ class InventoryResource extends Resource
                     ->label('Stock Details')
                     ->icon('heroicon-o-eye')
                     ->slideOver()
-                    ->modalHeading(fn(Inventory $record) => 'Stock Details - ' . $record->name)
+                    ->modalHeading(fn (Inventory $record) => 'Stock Details - '.$record->name)
                     ->modalDescription('Stock levels across all outlets')
                     ->modalWidth('xl')
                     ->schema([
@@ -118,17 +116,17 @@ class InventoryResource extends Resource
                                                         ->label('Outlet')
                                                         ->hiddenLabel()
                                                         ->columnSpan(1)
-                                                        ->formatStateUsing(fn($record) => $record->name)
+                                                        ->formatStateUsing(fn ($record) => $record->name)
                                                         ->disabled(),
                                                     TextInput::make('current_quantity')
                                                         ->label('Quantity')
                                                         ->hiddenLabel()
                                                         ->columnSpan(1)
-                                                        ->formatStateUsing(fn($record) => $record->pivot->current_quantity)
+                                                        ->formatStateUsing(fn ($record) => $record->pivot->current_quantity)
                                                         ->numeric()
-                                                        ->disabled()
+                                                        ->disabled(),
                                                 ]
-                                            )
+                                            ),
 
                                     ])
                                     ->disabled()
@@ -150,12 +148,13 @@ class InventoryResource extends Resource
                 Action::make('stockAdjustment')
                     ->label('Adjust Stock')
                     ->icon('heroicon-o-arrow-path-rounded-square')
-                    ->modalHeading(fn(Inventory $record) => 'Stock Adjustment - ' . $record->item?->name . ($record->variant?->name ? ' (' . $record->variant->name . ')' : ''))
+                    ->modalHeading(fn (Inventory $record) => 'Stock Adjustment - '.$record->item?->name.($record->variant?->name ? ' ('.$record->variant->name.')' : ''))
                     ->modalWidth('7xl')
                     ->fillForm(function (Inventory $record) {
                         $item = Item::where('inventory_id', $record->id)
-                            ->orWhere('variant_option_json', 'like', '%' . $record->id . '%')->first();
-                        $variant =  $variant = array_filter($item->variant_option_json ?? [], fn($u) => $u['inventory_id'] == $record->id);
+                            ->orWhere('variant_option_json', 'like', '%'.$record->id.'%')->first();
+                        $variant = $variant = array_filter($item->variant_option_json ?? [], fn ($u) => $u['inventory_id'] == $record->id);
+
                         return [
                             'type' => TransactionTypeEnum::Adjustment()->value,
                             'company_id' => $record->company_id,
@@ -180,16 +179,16 @@ class InventoryResource extends Resource
 
                                 TextInput::make('Item Name')
                                     ->disabled()
-                                    ->formatStateUsing(fn(Inventory $record) => $record->name),
+                                    ->formatStateUsing(fn (Inventory $record) => $record->name),
 
                                 Select::make('outlet_id')
-                                    ->options(fn(Inventory $record) => $record->outlets()->get()->pluck('name', 'id'))
+                                    ->options(fn (Inventory $record) => $record->outlets()->get()->pluck('name', 'id'))
                                     ->label('Outlet')
                                     ->searchable()
                                     ->live()
                                     ->native(false)
                                     ->afterStateUpdated(function ($set, $state, $record) {
-                                        $outlet =  $record->outlets()->where('outlet_id', $state)->first();
+                                        $outlet = $record->outlets()->where('outlet_id', $state)->first();
                                         $set('quantity', $outlet ? $outlet->pivot->current_quantity : 0.000);
                                         $set('stock_after', $outlet ? $outlet->pivot->current_quantity : 0.000);
                                         $set('counted_quantity', 0.000);
@@ -230,7 +229,7 @@ class InventoryResource extends Resource
                                     ->columnSpanFull()
                                     ->label('Notes')
                                     ->rows(3)
-                                    ->autosize()
+                                    ->autosize(),
 
                             ]),
 
@@ -289,6 +288,7 @@ class InventoryResource extends Resource
                                         if ($type == TransactionTypeEnum::Out()->value) {
                                             return $get('quantity');
                                         }
+
                                         return null;
                                     })
                                     ->afterStateUpdated(function (callable $set, callable $get, $state) {
@@ -373,7 +373,7 @@ class InventoryResource extends Resource
                 Action::make('viewTransactions')
                     ->label('History')
                     ->icon('heroicon-o-clock')
-                    ->url(fn(Inventory $record) => route('filament.customer.resources.inventory-transactions.index', ['tableSearch' =>/* 'item.name='*/ $record->name, 'id' => $record->id]))
+                    ->url(fn (Inventory $record) => route('filament.customer.resources.inventory-transactions.index', ['search' => /* 'item.name=' */ $record->name, 'id' => $record->id]))
                     ->openUrlInNewTab(),
             ]);
     }

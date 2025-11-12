@@ -24,8 +24,8 @@ class InventoryResource extends BaseResource
             'last_cost' => $this->last_cost,
             'created_by_id' => $this->created_by_id,
             'updated_by_id' => $this->updated_by_id,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
             'category_id' => $this->category_id,
             'is_enabled' => $this->is_enabled,
         ];

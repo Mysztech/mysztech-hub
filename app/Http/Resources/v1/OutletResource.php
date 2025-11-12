@@ -28,8 +28,8 @@ class OutletResource extends BaseResource
             'world_division_id' => $this->world_division_id,
             'world_city_id' => $this->world_city_id,
             'full_address' => $this->full_address,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

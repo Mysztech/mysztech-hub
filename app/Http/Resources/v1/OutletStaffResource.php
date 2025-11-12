@@ -17,8 +17,8 @@ class OutletStaffResource extends BaseResource
         return [
             'outlet_id' => $this->outlet_id,
             'staff_id' => $this->staff_id,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

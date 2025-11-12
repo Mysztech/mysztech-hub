@@ -30,8 +30,8 @@ class ShiftResource extends BaseResource
             'sales_summary_json' => $this->sales_summary_json != null ? json_encode($this->sales_summary_json) : null,
             'is_print' => $this->is_print,
             'closed_at' => $this->closed_at,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

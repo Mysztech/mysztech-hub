@@ -19,8 +19,8 @@ class SaleVariantResource extends BaseResource
             'sale_item_id' => $this->sale_item_id,
             'sale_variant_option_id' => $this->sale_variant_option_id,
             'variant_id' => $this->variant_id,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }

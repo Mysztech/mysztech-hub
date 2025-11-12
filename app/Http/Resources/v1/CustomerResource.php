@@ -26,8 +26,8 @@ class CustomerResource extends BaseResource
             'world_division_id' => $this->world_division_id,
             'world_country_id' => $this->world_country_id,
             'note' => $this->note,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' =>$this->created_at,
+            'updated_at' =>$this->updated_at,
         ];
     }
 }
