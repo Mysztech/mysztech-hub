@@ -6,16 +6,8 @@ use App\Models\Discount;
 
 class DiscountObserver
 {
-    /**
-     * Handle the Discount "deleting" event.
-     * Delete related records and detach all relationships before deletion.
-     */
     public function deleting(Discount $discount): void
     {
-        // // Delete the related pageItem (MorphOne relationship)
-        // $discount->pageItem()->delete();
-
-        // Detach all pivot relationships
         $discount->outlets()->detach();
         $discount->categories()->detach();
         $discount->items()->detach();

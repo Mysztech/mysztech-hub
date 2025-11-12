@@ -6,19 +6,11 @@ use App\Models\Variant;
 
 class VariantObserver
 {
-    /**
-     * Handle the Variant "deleting" event.
-     * Delete related records and detach all relationships before deletion.
-     */
     public function deleting(Variant $variant): void
     {
-        // Delete related variant options
         $variant->variantOptions()->delete();
-
-        // Delete related sale variants
         $variant->saleVariants()->delete();
 
-        // Detach all pivot relationships
         $variant->outlets()->detach();
     }
 }
