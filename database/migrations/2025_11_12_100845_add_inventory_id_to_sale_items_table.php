@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('sale_items', function (Blueprint $table) {
-            $table->foreignId('inventory_id')->nullable()->constrained('inventories')->nullOnDelete();
+            $table->foreignUlid('inventory_id')->nullable()->constrained('inventories')->nullOnDelete();
         });
     }
 
