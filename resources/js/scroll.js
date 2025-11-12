@@ -1,36 +1,28 @@
-
 let sidebarScrollTop = 0;
 
 function getSidebar() {
     return document.querySelector('.fi-sidebar-nav');
 }
 
-function saveSidebarScroll() {
+// Save scroll position before navigating
+document.addEventListener('click', (e) => {
+    const item = e.target.closest('.fi-sidebar-item');
     const sidebar = getSidebar();
-    if (sidebar) {
+
+    if (item && sidebar) {
         sidebarScrollTop = sidebar.scrollTop;
-        sessionStorage.setItem('sidebarScrollTop', sidebarScrollTop);
-        console.log('Saved scroll:', sidebarScrollTop);
     }
-}
+});
 
-function restoreSidebarScroll() {
-    const saved = sessionStorage.getItem('sidebarScrollTop');
-    if (saved) {
-        sidebarScrollTop = parseInt(saved);
-    }
-
-    const sidebar = getSidebar();
-    if (sidebar && sidebarScrollTop > 0) {
-        sidebar.scrollTop = sidebarScrollTop;
-        console.log('Restored scroll:', sidebarScrollTop);
-    }
-}
-
-document.addEventListener('livewire:navigate', saveSidebarScroll);
-
+// Restore scroll position after navigation
 document.addEventListener('livewire:navigated', () => {
-    requestAnimationFrame(() => {
-        requestAnimationFrame(restoreSidebarScroll);
-    });
+    const tryRestoreScroll = () => {
+        const sidebar = getSidebar();
+        if (sidebar && sidebar.scrollTop !== sidebarScrollTop) {
+            sidebar.scrollTo({ top: sidebarScrollTop, behavior: 'auto' });
+            requestAnimationFrame(tryRestoreScroll);
+        }
+    };
+
+    requestAnimationFrame(tryRestoreScroll);
 });
