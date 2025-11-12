@@ -7,6 +7,8 @@ use Filament\Auth\Http\Responses\Contracts\LogoutResponse as ContractsLogoutResp
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\Entry;
+use Filament\Support\Assets\Js;
+use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\View\Components\ModalComponent;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
@@ -102,5 +104,9 @@ class AppServiceProvider extends ServiceProvider
         });
 
         ModalComponent::closedByClickingAway(false);
+
+        FilamentAsset::register([
+            Js::make('scroll', __DIR__.'/../../resources/js/scroll.js'),
+        ]);
     }
 }
