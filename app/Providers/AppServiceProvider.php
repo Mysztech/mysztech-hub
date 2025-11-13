@@ -4,17 +4,16 @@ namespace App\Providers;
 
 use App\Http\Responses\LogoutResponse;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as ContractsLogoutResponse;
-use Filament\Facades\Filament;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\Entry;
+use Filament\Support\Assets\Js;
+use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\View\Components\ModalComponent;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
-use Filament\View\PanelsRenderHook;
-use Illuminate\Support\HtmlString;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -51,22 +50,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Filament::registerRenderHook(
-            PanelsRenderHook::SCRIPTS_BEFORE,
-            fn () => new HtmlString(html: "
-      <script>
-                    document.addEventListener('DOMContentLoaded', function(){
-                        setTimeout(() => {
-                            const activeSidebarItem = document.querySelector('.fi-sidebar-item-active');
-                            const sidebarWrapper = document.querySelector('.fi-sidebar-nav');
-
-                            sidebarWrapper.style.scrollBehavior = 'smooth';
-
-                            sidebarWrapper.scrollTo(0, activeSidebarItem.offsetTop - 250);
-                        }, 300)
-                    });
-                </script>
-"));
 
         Table::configureUsing(fn (Table $table) => $table->defaultDateDisplayFormat('d/m/Y'));
 
@@ -122,5 +105,8 @@ class AppServiceProvider extends ServiceProvider
 
         ModalComponent::closedByClickingAway(false);
 
+        FilamentAsset::register([
+            Js::make('scroll2', __DIR__.'/../../resources/js/scroll2.js'),
+        ]);
     }
 }
