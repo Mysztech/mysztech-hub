@@ -7,11 +7,12 @@ use App\Observers\FeatureCompanyObserver;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class FeatureCompany extends Pivot
 {
     use HasFactory;
-
+    use KeepsDeletedModels;
 
     protected $table = 'company_feature';
 

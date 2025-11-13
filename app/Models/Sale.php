@@ -11,13 +11,14 @@ use App\Models\OrderOption;
 use App\Models\Outlet;
 use App\Models\Staff;
 use Illuminate\Database\Eloquent\Casts\Attribute;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 
 class Sale extends Model
 {
     use HasFactory;
     use HasUlids;
-
+    use KeepsDeletedModels;
     protected $fillable = [
         'id',
         'staff_id',

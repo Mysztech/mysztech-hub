@@ -6,13 +6,14 @@ use Database\Factories\RoleGroupFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class RoleGroup extends Model
 {
     /** @use HasFactory<RoleGroupFactory> */
     use HasFactory;
     use HasUlids;
-
+    use KeepsDeletedModels;
     protected $fillable = [
         'id',
         'name',

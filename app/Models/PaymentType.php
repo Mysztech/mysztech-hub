@@ -7,12 +7,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class PaymentType extends Model
 {
     use HasFactory;
     use HasUlids;
-
+    use KeepsDeletedModels;
     protected $fillable = [
         'id',
         'name',

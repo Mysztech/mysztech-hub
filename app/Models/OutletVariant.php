@@ -9,7 +9,6 @@ class OutletVariant extends Pivot
 {
     use HasFactory;
 
-
     protected $table = 'outlet_variant';
 
     protected $fillable = [

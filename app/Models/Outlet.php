@@ -12,11 +12,13 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Khsing\World\Models\City;
 use Khsing\World\Models\Country;
 use Khsing\World\Models\Division;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class Outlet extends Model
 {
     use HasFactory;
     use HasUlids;
+    use KeepsDeletedModels;
 
     protected $fillable = [
         'id',

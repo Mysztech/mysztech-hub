@@ -13,13 +13,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Auth;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 // #[ObservedBy(InventoryObserver::class)]
 class Inventory extends Model
 {
     use HasFactory;
     use HasUlids;
-
+    use KeepsDeletedModels;
     protected $fillable = [
         'name',
         'id',

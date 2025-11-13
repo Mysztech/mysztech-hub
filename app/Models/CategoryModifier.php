@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class CategoryModifier extends Pivot
 {
     use HasFactory;
+    use KeepsDeletedModels;
 
 
     protected $table = 'category_modifier';

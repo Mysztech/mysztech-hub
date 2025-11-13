@@ -6,12 +6,13 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class InventoryOutlet extends Model
 {
     use HasFactory;
     use HasUuids;
-
+    use KeepsDeletedModels;
     protected $table = 'inventory_outlet';
 
     protected $fillable = [

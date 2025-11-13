@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 use Spatie\EloquentSortable\Sortable;
 use Spatie\EloquentSortable\SortableTrait;
 
@@ -19,7 +20,7 @@ class ModifierOption extends Model implements Sortable
     use SortableTrait;
     use HasUlids;
     use HasOutletsThroughRelation;
-
+    use KeepsDeletedModels;
     protected $fillable = [
         'id',
         'modifier_id',

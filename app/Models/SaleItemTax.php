@@ -8,12 +8,13 @@ use App\Traits\HasOutletsThroughRelation;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class SaleItemTax extends Pivot
 {
     use HasFactory;
     use HasOutletsThroughRelation;
-
+    use KeepsDeletedModels;
 
     protected $table = 'sale_item_tax';
 

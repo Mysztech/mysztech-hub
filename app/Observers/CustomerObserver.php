@@ -15,4 +15,14 @@ class CustomerObserver
             $customer->company_id = auth()->user()->staff->company_id;
         }
     }
+
+    /**
+     * Handle the Customer "deleting" event.
+     * Delete all related relationships before the customer is deleted.
+     */
+    // public function deleting(Customer $customer): void
+    // {
+    //     // Delete all receipts for this customer
+    //     $customer->receipts()->delete();
+    // }
 }
