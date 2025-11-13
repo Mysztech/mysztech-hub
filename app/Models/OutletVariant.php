@@ -4,12 +4,10 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\Pivot;
-use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class OutletVariant extends Pivot
 {
     use HasFactory;
-    use KeepsDeletedModels;
 
     protected $table = 'outlet_variant';
 

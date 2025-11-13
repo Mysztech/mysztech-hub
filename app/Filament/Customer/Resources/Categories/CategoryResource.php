@@ -30,9 +30,7 @@ class CategoryResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema
-            ->components([
-                
-            ]);
+            ->components([]);
     }
 
     public static function table(Table $table): Table
@@ -45,7 +43,7 @@ class CategoryResource extends Resource
                 TextColumn::make('name')
                     ->grow()
                     ->searchable(),
-                    
+
                 ColorColumn::make('color')
                     ->copyable()
                     ->copyMessage('Color code copied')
@@ -64,9 +62,20 @@ class CategoryResource extends Resource
                             ->default('#ccc'),
                     ]),
                 DeleteAction::make()
+                    ->before(function ($action, $record) {
+                        if ($record->items()->exists()) {
+                            \Filament\Notifications\Notification::make()
+                                ->title('Cannot Delete Category')
+                                ->body('This category still has items assigned. Please remove or reassign them first.')
+                                ->danger()
+                                ->send();
+
+                            $action->halt(); // Stop delete cleanly, keeps modal open but no deletion happens
+                        }
+                    })
                     ->successNotificationTitle('Category deleted')
                     ->requiresConfirmation()
-                    ->modalHeading(fn ($record) => 'Delete ' . $record->name . ' category')
+                    ->modalHeading(fn($record) => 'Delete ' . $record->name . ' category')
                     ->modalIcon('heroicon-o-trash')
                     ->modalDescription('Are you sure you\'d like to delete this category? This cannot be undone.')
                     ->modalSubmitActionLabel('Yes, delete it'),

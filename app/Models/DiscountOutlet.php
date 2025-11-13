@@ -6,12 +6,12 @@ use App\Observers\DiscountOutletObserver;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\Pivot;
-use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
+// use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class DiscountOutlet extends Pivot
 {
     use HasFactory;
-    use KeepsDeletedModels;
+    // use KeepsDeletedModels;
 
     protected $table = 'discount_outlet';
 

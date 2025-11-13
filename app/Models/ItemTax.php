@@ -9,13 +9,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
+// use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class ItemTax extends Pivot
 {
     use HasFactory;
     use HasOutletsThroughRelation;
-    use KeepsDeletedModels;
+    // use KeepsDeletedModels;
     protected $table = 'item_tax';
     protected $fillable = [
         'item_id',

@@ -4,12 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\Pivot;
-use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
+// use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class OutletPaymentType extends Pivot
 {
     use HasFactory;
-    use KeepsDeletedModels;
+    // use KeepsDeletedModels;
 
     protected $table = 'outlet_payment_type';
 

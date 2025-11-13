@@ -4,6 +4,8 @@ namespace App\Observers;
 
 use App\Models\Category;
 use App\Enums\RoleEnum;
+use Illuminate\Validation\ValidationException;
+use Filament\Notifications\Notification;
 
 class CategoryObserver
 {
@@ -23,17 +25,8 @@ class CategoryObserver
      */
     public function deleting(Category $category): void
     {
-        // Delete all items in this category
-        $category->items()->delete();
 
-    //     // // // Delete page items related to this category
-    //     // // $category->pageItems()->delete();
-
-    //     // // Delete sale items related to this category
-    //     // $category->saleItems()->delete();
-
-    //     // // Delete receipt items related to this category
-    //     // $category->receiptItems()->delete();
+     
 
         // Detach many-to-many relationships
         $category->discounts()->detach();
