@@ -23,6 +23,9 @@ class CompanyObserver
      */
     public function deleting(Company $company): void
     {
+        // Delete all cash drawer logs
+        $company->cashDrawerLogs()->delete();
+
         // Delete all outlets
         $company->outlets()->delete();
 

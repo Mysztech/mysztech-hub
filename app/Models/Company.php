@@ -47,6 +47,11 @@ class Company extends Model
         return $this->hasMany(Category::class);
     }
 
+    public function cashDrawerLogs(): HasMany
+    {
+        return $this->hasMany(CashDrawerLog::class);
+    }
+
     public function features(): BelongsToMany
     {
         return $this->belongsToMany(Feature::class)

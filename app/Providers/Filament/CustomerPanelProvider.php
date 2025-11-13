@@ -126,7 +126,7 @@ class CustomerPanelProvider extends PanelProvider
                 AuthUIEnhancerPlugin::make()
                     ->showEmptyPanelOnMobile(false)
                     ->formPanelPosition('right')
-                    ->formPanelWidth('30%')
+                    ->formPanelWidth('50%')
                     ->mobileFormPanelPosition()
                     ->emptyPanelBackgroundImageUrl(asset('images/bg-auth3.png'))
                     ->emptyPanelBackgroundImageOpacity('90%')
