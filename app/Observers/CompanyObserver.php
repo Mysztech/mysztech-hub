@@ -25,10 +25,7 @@ class CompanyObserver
     {
         // Delete all cash drawer logs
         $company->cashDrawerLogs()->delete();
-
-        // Delete all outlets
-        $company->outlets()->delete();
-
+       
         // Delete all staff members
         $company->staffs()->delete();
 
@@ -49,5 +46,9 @@ class CompanyObserver
 
         // Detach many-to-many relationships
         $company->features()->detach();
+
+         // Delete all outlets
+        $company->outlets()->delete();
+
     }
 }
