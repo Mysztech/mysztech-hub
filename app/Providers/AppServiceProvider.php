@@ -106,7 +106,7 @@ class AppServiceProvider extends ServiceProvider
         ModalComponent::closedByClickingAway(false);
 
         FilamentAsset::register([
-            Js::make('scroll2', __DIR__.'/../../resources/js/scroll2.js'),
+            Js::make('scroll', __DIR__.'/../../resources/js/scroll.js'),
         ]);
     }
 }
