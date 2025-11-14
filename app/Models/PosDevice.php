@@ -13,6 +13,7 @@ class PosDevice extends Model
     use HasFactory;
     use HasUlids;
     use KeepsDeletedModels;
+    
     protected $fillable = [
         'id',
         'outlet_id',
