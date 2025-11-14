@@ -72,7 +72,9 @@ class OutletObserver
         $outlet->pages()->delete();
 
         // Delete POS devices
-        $outlet->posDevices()->delete();
+        foreach ($outlet->posDevices as $posDevice) {
+            $posDevice->delete();
+        }
 
         // Delete shifts
         $outlet->shifts()->delete();

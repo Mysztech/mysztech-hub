@@ -47,8 +47,10 @@ class CompanyObserver
         // Detach many-to-many relationships
         $company->features()->detach();
 
-         // Delete all outlets
-        $company->outlets()->delete();
+        // Delete all outlets
+        foreach ($company->outlets as $outlet) {
+            $outlet->delete();
+        }
 
     }
 }
