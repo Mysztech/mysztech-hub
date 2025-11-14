@@ -39,6 +39,15 @@ class InventoryTransactionResource extends Resource
                 TextColumn::make('performed_at')
                     ->label('Date')
                     ->dateTime('M d, Y H:i A')
+                    ->formatStateUsing(function ($state) {
+                        $date = \Carbon\Carbon::parse($state);
+
+                        if ($date->isToday()) {
+                            return 'Today - ' . $date->format('M d, Y H:i A');
+                        }
+
+                        return $date->format('M d, Y H:i A');
+                    })
                     ->sortable()
                     ->alignCenter()
                     ->wrap()
@@ -46,7 +55,7 @@ class InventoryTransactionResource extends Resource
 
                 TextColumn::make('name')
                     ->wrap()
-                    ->formatStateUsing(fn ($state, $record) => $state == null ? $record->inventory->name : $state)
+                    ->formatStateUsing(fn($state, $record) => $state == null ? $record->inventory->name : $state)
                     ->label('Item')
                     ->sortable()
                     ->searchable(),
@@ -92,6 +101,8 @@ class InventoryTransactionResource extends Resource
                             return number_format((float) $state, 3);
                         }
                     })
+                    ->badge()
+                    ->color('success')
                     ->alignCenter(),
                 TextColumn::make('difference_quantity')
                     ->label('Deductions')
@@ -103,6 +114,8 @@ class InventoryTransactionResource extends Resource
 
                         return '—';
                     })
+                    ->badge()
+                    ->color('danger')
                     ->alignCenter(),
                 TextColumn::make('stock_after')
                     ->label('After Stock')
@@ -159,7 +172,7 @@ class InventoryTransactionResource extends Resource
                     ->relationship('performedBy', 'id')
                     ->label('Employee')
                     ->indicator('Employee')
-                    ->getOptionLabelFromRecordUsing(fn ($record) => $record->user->name ?? 'Unknown')
+                    ->getOptionLabelFromRecordUsing(fn($record) => $record->user->name ?? 'Unknown')
                     ->preload()
                     ->searchable(),
                 Filter::make('performed_at')
@@ -178,11 +191,11 @@ class InventoryTransactionResource extends Resource
                         return $query
                             ->when(
                                 $data['performed_from'],
-                                fn (Builder $query, $date): Builder => $query->whereDate('performed_at', '>=', $date),
+                                fn(Builder $query, $date): Builder => $query->whereDate('performed_at', '>=', $date),
                             )
                             ->when(
                                 $data['performed_until'],
-                                fn (Builder $query, $date): Builder => $query->whereDate('performed_at', '<=', $date),
+                                fn(Builder $query, $date): Builder => $query->whereDate('performed_at', '<=', $date),
                             );
                     })
                     ->label('Date Range'),
