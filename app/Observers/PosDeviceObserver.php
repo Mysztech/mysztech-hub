@@ -9,15 +9,15 @@ class PosDeviceObserver
     public function deleting(PosDevice $posDevice): void
     {
 
-        $posDevice->shifts()->delete();
+        $posDevice->shifts()->withoutGlobalScopes()->delete();
 
-        $posDevice->printerSettings()->delete();
+        $posDevice->printerSettings()->withoutGlobalScopes()->delete();
 
-        $posDevice->printingLogs()->delete();
+        $posDevice->printingLogs()->withoutGlobalScopes()->delete();
 
-        $posDevice->cashDrawerLogs()->delete();
+        $posDevice->cashDrawerLogs()->withoutGlobalScopes()->delete();
 
-        $posDevice->errorLogs()->delete();
+        $posDevice->errorLogs()->withoutGlobalScopes()->delete();
 
     }
 }

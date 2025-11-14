@@ -14,8 +14,8 @@ class StaffScope implements Scope
     public function apply(Builder $builder, Model $model): void
     {
         if (auth()->check()) {
-            //check if staff belongs to this company
-            $builder->whereHas('staff', fn($q) => $q->where('company_id', auth()->user()->staff->company_id));
+            // check if staff belongs to this company
+            $builder->whereHas('staff', fn ($q) => $q->where('company_id', auth()->user()->staff->company_id));
         }
     }
 }
