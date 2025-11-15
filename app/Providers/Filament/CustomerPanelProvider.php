@@ -65,7 +65,7 @@ class CustomerPanelProvider extends PanelProvider
                     900 => 'oklch(0.12 0.062 265.45)',
                     950 => 'oklch(0.091 0.048 265.67)',
                 ],
-                'success' => Color::Emerald,
+                'success' => Color::Green,
                 'warning' => Color::Orange,
                 'gray' => [
                     50 => '246, 248, 252',
