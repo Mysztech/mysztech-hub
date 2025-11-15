@@ -30,6 +30,8 @@ class VariantResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-swatch';
 
+    protected static ?int $navigationSort = 30;
+
     private function generateCombinations($arrays, $index = 0)
     {
         // Base case: If the index exceeds the number of arrays, return an empty array

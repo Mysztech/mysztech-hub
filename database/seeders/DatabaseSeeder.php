@@ -42,8 +42,8 @@ class DatabaseSeeder extends Seeder
         // ]);
         // Feature::create([
         //     'id' => 5,
-        //     'name' => 'Table Layout',
-        //     'description' => 'Enable/disable table layout on POS device',
+        //     'name' => 'Layout Management',
+        //     'description' => 'Enable/disable layout management on POS device',
         //     'icon' => 'heroicon-o-squares-2x2',
         // ]);
 
