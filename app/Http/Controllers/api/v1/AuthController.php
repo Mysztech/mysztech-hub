@@ -12,15 +12,13 @@ use App\Models\Staff;
 use App\Models\User;
 use Exception;
 use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
 use Seshac\Otp\Otp;
 
 class AuthController extends Controller
 {
-
     public function validateLicenceKey(Request $request)
     {
         // Validate email and password
@@ -45,7 +43,8 @@ class AuthController extends Controller
             // Return response with user resource model
             return $this->return_api(true, Response::HTTP_OK, null, new LicenseResource($company), null);
         }
-        return $this->return_api(false, Response::HTTP_UNAUTHORIZED, trans("auth.failed"), null, null);
+
+        return $this->return_api(false, Response::HTTP_UNAUTHORIZED, trans('auth.failed'), null, null);
     }
 
     // Verify user email
@@ -54,11 +53,12 @@ class AuthController extends Controller
 
         $user = User::where('email', $request->email)->first();
 
-        if (!$user->hasVerifiedEmail()) {
+        if (! $user->hasVerifiedEmail()) {
             $verify = Otp::validate($user->id, $request->otp);
             if ($verify->status) {
                 // Valid
                 $user->markEmailAsVerified();
+
                 return $this->return_api(true, Response::HTTP_OK, null, null, null);
             } else {
                 // Invalid
@@ -79,6 +79,7 @@ class AuthController extends Controller
 
         try {
             $this->buildEmailVerificationMessage($user);
+
             return $this->return_api(true, Response::HTTP_OK, 'Email verification link sent', null, null);
         } catch (Exception $e) {
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $e->getMessage(), null, null);
@@ -92,7 +93,7 @@ class AuthController extends Controller
         $otp = Otp::generate($user->id);
 
         if ($otp->status) {
-            $data = ['title' => trans("auth.verify_title"), 'email' => $user->email, 'otp' => $otp];
+            $data = ['title' => trans('auth.verify_title'), 'email' => $user->email, 'otp' => $otp];
             // SendEmailVerificationCode::dispatch($data);
         } else {
             return $this->return_api(false, Response::HTTP_UNPROCESSABLE_ENTITY, $otp->message, null, null);
@@ -106,7 +107,7 @@ class AuthController extends Controller
         $validator = Validator::make($request->all(), [
             'email' => 'required|string',
             'password' => 'required|string',
-            'license_key' => 'required|string|exists:companies,license_key'
+            'license_key' => 'required|string|exists:companies,license_key',
         ]);
 
         // Return errors if validation failed
@@ -117,7 +118,7 @@ class AuthController extends Controller
         // If login successfull
         if (Auth::attempt([
             'email' => $validator->validated()['email'],
-            'password' => $validator->validated()['password']
+            'password' => $validator->validated()['password'],
         ], true)) {
             // Get user using auth
             $user = Auth::user();
@@ -125,13 +126,15 @@ class AuthController extends Controller
             // Check if user belongs to the expected company
             if ($user->staff->company->license_key !== $request->license_key) {
                 Auth::logout(); // Log out the user
-                return $this->return_api(false, Response::HTTP_UNAUTHORIZED, trans("auth.failed"), null, null);
+
+                return $this->return_api(false, Response::HTTP_UNAUTHORIZED, trans('auth.failed'), null, null);
             }
 
             // If user email already verified
             // if ($user->hasVerifiedEmail()) {
             // Create access token
             $user->access_token = $user->createToken('auth-token')->plainTextToken;
+
             // Return response with user resource model
             return $this->return_api(true, Response::HTTP_OK, null, new UserResource($user), null);
             // } else {
@@ -144,7 +147,8 @@ class AuthController extends Controller
             //     return $this->return_api(false, Response::HTTP_FORBIDDEN, trans("auth.email_not_verified"), $userTemp, null);
             // }
         }
-        return $this->return_api(false, Response::HTTP_UNAUTHORIZED, trans("auth.failed"), null, null);
+
+        return $this->return_api(false, Response::HTTP_UNAUTHORIZED, trans('auth.failed'), null, null);
     }
 
     public function logout()
@@ -162,14 +166,14 @@ class AuthController extends Controller
         $posDeviceId = $request->header('pos-device-id');
         $posDevice = PosDevice::find($posDeviceId);
 
-        if (!$posDeviceId || !$posDevice) {
+        if (! $posDeviceId || ! $posDevice) {
             return $this->return_api(false, Response::HTTP_UNPROCESSABLE_ENTITY, __('Invalid POS Device ID'), null, null);
         }
 
         $companyId = $posDevice->outlet->company_id;
         // Validation remains the same
         $validator = Validator::make($request->all(), [
-            'pin' => 'required|exists:staff,pin,company_id,' . $companyId,
+            'pin' => 'required|exists:staff,pin,company_id,'.$companyId,
         ]);
 
         if ($validator->fails()) {
@@ -182,7 +186,7 @@ class AuthController extends Controller
             ->whereHas('user')
             ->first();
 
-        if (!$staff->user->can(PermissionEnum::AccessPOS()->value)) {
+        if (! $staff->user->can(PermissionEnum::AccessPOS()->value)) {
             return $this->return_api(false, Response::HTTP_UNAUTHORIZED, __('You do not have permission to access POS device'), null, null);
         }
 
@@ -192,7 +196,7 @@ class AuthController extends Controller
                 $q->where('id', '!=', $posDeviceId);
             })->first();
         if ($currentShift != null) {
-            return $this->return_api(false, Response::HTTP_UNAUTHORIZED, __('You are already clocked in for another shift. Please clock out first before clocking in again.'), null, null);
+            return $this->return_api(false, Response::HTTP_UNAUTHORIZED, __('You are already logged in for another shift. Please close that shift first before logging into this one.'), null, null);
         }
 
         $user = $staff->user;
