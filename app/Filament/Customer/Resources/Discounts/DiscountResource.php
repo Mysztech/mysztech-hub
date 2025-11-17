@@ -40,6 +40,8 @@ class DiscountResource extends Resource
 
     public static $container = null;
 
+    protected static ?int $navigationSort = 50;
+
     public static function form(Schema $schema): Schema
     {
         return $schema

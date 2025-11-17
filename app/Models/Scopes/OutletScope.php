@@ -18,18 +18,18 @@ class OutletScope implements Scope
             $staff = auth()->user()->staff()->withoutGlobalScopes()->first();
 
             if (in_array('outlet_id', $model->getFillable())) {
-                //is belongsTo Outlet
+                // is belongsTo Outlet
                 // Check if from api using guard
                 if (auth()->guard('web')->check()) {
                     $builder->whereIn('outlet_id', $staff?->outlets()->pluck('outlets.id')->toArray() ?? []);
-                } else if (auth()->guard('api')->check()) {
+                } elseif (auth()->guard('api')->check()) {
                     // Get the current shift first to avoid calling relationships on a Builder
                     $currentShift = $staff->currentShift()->first();
 
                     $outletId = [];
 
                     if ($currentShift != null) {
-                        $outletId  = [$currentShift?->outlet_id];
+                        $outletId = [$currentShift?->outlet_id];
                     }
 
                     $builder->whereIn('outlet_id', $outletId);
@@ -41,7 +41,7 @@ class OutletScope implements Scope
                     $builder->whereHas('outlets', function ($q) use ($staff) {
                         $q->whereIn('outlets.id', $staff?->outlets()->pluck('outlets.id')->toArray() ?? []);
                     });
-                } else if (auth()->guard('api')->check()) {
+                } elseif (auth()->guard('api')->check()) {
                     // Get the current shift first to avoid calling relationships on a Builder
                     $currentShift = $staff->currentShift()->first();
                     $builder->whereHas('outlets', function ($q) use ($currentShift) {

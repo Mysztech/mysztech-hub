@@ -57,37 +57,39 @@ class OutletObserver
         $outlet->receiptSetting()?->delete();
 
         // Delete order options
-        $outlet->orderOptions()->delete();
+        $outlet->orderOptions()->withoutGlobalScopes()->delete();
 
         // Delete predefined orders
-        $outlet->predefinedOrders()->delete();
+        $outlet->predefinedOrders()->withoutGlobalScopes()->delete();
 
         // Delete receipts
-        $outlet->receipts()->delete();
+        $outlet->receipts()->withoutGlobalScopes()->delete();
 
         // Delete sales
-        $outlet->sales()->delete();
+        $outlet->sales()->withoutGlobalScopes()->delete();
 
         // Delete pages (which will cascade delete page items)
-        $outlet->pages()->delete();
+        $outlet->pages()->withoutGlobalScopes()->delete();
 
-        // Delete POS devices
-        $outlet->posDevices()->delete();
+        // Delete POS devices (also deletes their shifts)
+        foreach ($outlet->posDevices()->withoutGlobalScopes()->get() as $posDevice) {
+            $posDevice->delete();
+        }
 
-        // Delete shifts
-        $outlet->shifts()->delete();
+        // Delete shifts that belong only to outlet (not to a specific POS device)
+        $outlet->shifts()->withoutGlobalScopes()->whereNull('pos_device_id')->delete();
 
         // Delete timecards
-        $outlet->timecards()->delete();
+        $outlet->timecards()->withoutGlobalScopes()->delete();
 
         // // Delete customers
-        // $outlet->customers()->delete();
+        // $outlet->customers()->withoutGlobalScopes()->delete();
 
         // Delete printer settings
-        $outlet->printerSettings()->delete();
+        $outlet->printerSettings()->withoutGlobalScopes()->delete();
 
         // Delete receipt settings
-        $outlet->receiptSettings()->delete();
+        $outlet->receiptSettings()->withoutGlobalScopes()->delete();
 
         // Detach many-to-many relationships
         $outlet->items()->detach();

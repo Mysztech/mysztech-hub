@@ -20,8 +20,6 @@ class ContactResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static ?string $recordTitleAttribute = '\"subject\"';
-
     public static function form(Schema $schema): Schema
     {
         return ContactForm::configure($schema);

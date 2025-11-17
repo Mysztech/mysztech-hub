@@ -27,6 +27,8 @@ class CategoryResource extends Resource
     protected static string | \UnitEnum | null $navigationGroup = 'Items';
     protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-squares-2x2';
 
+    protected static ?int $navigationSort = 10;
+
     public static function form(Schema $schema): Schema
     {
         return $schema

@@ -24,31 +24,33 @@ class CompanyObserver
     public function deleting(Company $company): void
     {
         // Delete all cash drawer logs
-        $company->cashDrawerLogs()->delete();
+        $company->cashDrawerLogs()->withoutGlobalScopes()->delete();
        
         // Delete all staff members
-        $company->staffs()->delete();
+        $company->staffs()->withoutGlobalScopes()->delete();
 
         // Delete all categories
-        $company->categories()->delete();
+        $company->categories()->withoutGlobalScopes()->delete();
 
         // Delete all role groups
-        $company->roleGroups()->delete();
+        $company->roleGroups()->withoutGlobalScopes()->delete();
 
         // Delete all department printers
-        $company->departmentPrinters()->delete();
+        $company->departmentPrinters()->withoutGlobalScopes()->delete();
 
         // Delete all printing logs
-        $company->printingLogs()->delete();
+        $company->printingLogs()->withoutGlobalScopes()->delete();
 
         // Delete all deleted sale items
-        $company->deletedSaleItems()->delete();
+        $company->deletedSaleItems()->withoutGlobalScopes()->delete();
 
         // Detach many-to-many relationships
         $company->features()->detach();
 
-         // Delete all outlets
-        $company->outlets()->delete();
+        // Delete all outlets (has observer with cascading deletes)
+        foreach ($company->outlets()->withoutGlobalScopes()->get() as $outlet) {
+            $outlet->delete();
+        }
 
     }
 }

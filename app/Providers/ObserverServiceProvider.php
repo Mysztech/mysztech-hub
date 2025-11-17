@@ -11,6 +11,7 @@ use App\Models\Item;
 use App\Models\ItemRepresentation;
 use App\Models\Modifier;
 use App\Models\Outlet;
+use App\Models\PosDevice;
 use App\Models\RoleGroup;
 use App\Models\Staff;
 use App\Models\Variant;
@@ -23,6 +24,7 @@ use App\Observers\ItemObserver;
 use App\Observers\ItemRepresentationObserver;
 use App\Observers\ModifierObserver;
 use App\Observers\OutletObserver;
+use App\Observers\PosDeviceObserver;
 use App\Observers\RoleGroupObserver;
 use App\Observers\StaffObserver;
 use App\Observers\VariantObserver;
@@ -55,5 +57,6 @@ class ObserverServiceProvider extends ServiceProvider
         RoleGroup::observe(RoleGroupObserver::class);
         Staff::observe(StaffObserver::class);
         Variant::observe(VariantObserver::class);
+        PosDevice::observe(PosDeviceObserver::class);
     }
 }
