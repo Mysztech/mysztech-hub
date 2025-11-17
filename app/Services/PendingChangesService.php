@@ -436,12 +436,6 @@ class PendingChangesService extends Controller
             return true;
         }
 
-        // Check if the table name contains the typical pivot table naming pattern
-        $tableName = $model->getTable();
-        if (preg_match('/^.*_.*_.*$/', $tableName) || strpos($tableName, '_pivot_') !== false) {
-            return true;
-        }
-
         return false;
     }
 
