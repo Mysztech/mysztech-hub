@@ -36,12 +36,6 @@ class InventoryTransactionResource extends Resource
                 TextColumn::make('No')
                     ->rowIndex(),
 
-                TextColumn::make('inventory_id')
-                    ->label('Inventory ID')
-                    ->sortable()
-                    ->searchable()
-                    ->wrap(),
-
                 TextColumn::make('performed_at')
                     ->label('Date')
                     ->dateTime('M d, Y H:i A')
@@ -83,6 +77,7 @@ class InventoryTransactionResource extends Resource
                     ->alignCenter()
                     ->formatStateUsing(function ($state, InventoryTransaction $record) {
                         $type = TransactionTypeEnum::from($state)->label;
+
                         return "{$type}";
                     })
                     ->sortable(),
@@ -113,6 +108,7 @@ class InventoryTransactionResource extends Resource
                         if ($record->type === TransactionTypeEnum::Out() || ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity < 0)) {
                             return number_format(abs((float) $state), 3);
                         }
+
                         return '—';
                     })
                     ->alignCenter(),
@@ -148,6 +144,7 @@ class InventoryTransactionResource extends Resource
                             'other' => 'Other',
                             default => $state,
                         };
+
                         return $reasonLabel;
                     })
                     ->alignCenter(),
@@ -164,11 +161,6 @@ class InventoryTransactionResource extends Resource
                     ->sortable()
                     ->alignCenter(),
 
-                TextColumn::make('updated_at')
-                    ->label('Updated')
-                    ->dateTime('M d, Y H:i A')
-                    ->sortable()
-                    ->alignCenter(),
             ])
             ->filters([
 
