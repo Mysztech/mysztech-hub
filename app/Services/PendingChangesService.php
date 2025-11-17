@@ -2,30 +2,31 @@
 
 namespace App\Services;
 
-use ReflectionClass;
-use Exception;
-use Throwable;
-use Illuminate\Database\Eloquent\Relations\Pivot;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Database\Eloquent\Model;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\v1\PendingChangeSyncRequest;
-use Carbon\Carbon;
+use Exception;
 use Filament\Support\Exceptions\Halt;
-use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use ReflectionClass;
+use Throwable;
 
 class PendingChangesService extends Controller
 {
     protected ?string $successMessage = null;
+
     protected ?string $haltMessage = null;
+
     protected array $changes = [];
 
     // Optional: Add hooks support through a callback system
     protected array $beforeProcessCallbacks = [];
+
     protected array $afterProcessCallbacks = [];
 
     /**
@@ -34,6 +35,7 @@ class PendingChangesService extends Controller
     public function setSuccessMessage(?string $message): self
     {
         $this->successMessage = $message;
+
         return $this;
     }
 
@@ -43,6 +45,7 @@ class PendingChangesService extends Controller
     public function setHaltMessage(?string $message): self
     {
         $this->haltMessage = $message;
+
         return $this;
     }
 
@@ -52,6 +55,7 @@ class PendingChangesService extends Controller
     public function beforeProcess(callable $callback): self
     {
         $this->beforeProcessCallbacks[] = $callback;
+
         return $this;
     }
 
@@ -61,6 +65,7 @@ class PendingChangesService extends Controller
     public function afterProcess(callable $callback): self
     {
         $this->afterProcessCallbacks[] = $callback;
+
         return $this;
     }
 
@@ -76,16 +81,12 @@ class PendingChangesService extends Controller
 
     /**
      * Filter out appended attributes from data before saving/updating
-     * 
-     * @param string $modelClass
-     * @param array $data
-     * @return array
      */
     protected function filterAppendedAttributes(string $modelClass, array $data): array
     {
         try {
             // Create a temporary instance to access the appends property
-            $modelInstance = new $modelClass();
+            $modelInstance = new $modelClass;
 
             // Get the appends property using reflection since it's protected
             $appends = [];
@@ -106,7 +107,7 @@ class PendingChangesService extends Controller
             }
         } catch (Exception $e) {
             // If we can't instantiate the model or access appends, just return original data
-            Log::warning("Could not filter appended attributes for model {$modelClass}: " . $e->getMessage());
+            Log::warning("Could not filter appended attributes for model {$modelClass}: ".$e->getMessage());
         }
 
         return $data;
@@ -117,13 +118,12 @@ class PendingChangesService extends Controller
      */
     protected function halt(): void
     {
-        throw new Halt();
+        throw new Halt;
     }
 
     /**
      * Process an array of changes from the mobile app to the server.
      *
-     * @param PendingChangeSyncRequest $request
      * @return JsonResponse
      */
     public function processPendingChanges(PendingChangeSyncRequest $request)
@@ -161,14 +161,15 @@ class PendingChangesService extends Controller
                         // Get the fully qualified model class name
                         $modelClass = $this->getModelClass($modelName);
 
-                        if (!class_exists($modelClass)) {
+                        if (! class_exists($modelClass)) {
                             $errors[] = [
                                 'id' => $id,
                                 'model_name' => $modelName,
                                 'model_id' => $modelId,
                                 'operation' => $operation,
-                                'error' => "Model {$modelName} not found"
+                                'error' => "Model {$modelName} not found",
                             ];
+
                             continue;
                         }
 
@@ -189,7 +190,7 @@ class PendingChangesService extends Controller
                                     'model_name' => $modelName,
                                     'model_id' => $modelId,
                                     'operation' => $operation,
-                                    'error' => "Unknown operation: {$operation}"
+                                    'error' => "Unknown operation: {$operation}",
                                 ];
                                 break;
                         }
@@ -209,7 +210,7 @@ class PendingChangesService extends Controller
                             'model_name' => $change['model_name'] ?? 'unknown',
                             'model_id' => $change['model_id'] ?? 0,
                             'operation' => $change['operation'] ?? 'unknown',
-                            'error' => $e->getMessage()
+                            'error' => $e->getMessage(),
                         ];
                     }
                 }
@@ -217,8 +218,8 @@ class PendingChangesService extends Controller
                 $this->runCallbacks($this->afterProcessCallbacks);
 
                 $message = empty($errors)
-                    ? ($this->successMessage ?? "Successfully processed " . count($processedChanges) . " changes")
-                    : "Processed with some errors";
+                    ? ($this->successMessage ?? 'Successfully processed '.count($processedChanges).' changes')
+                    : 'Processed with some errors';
 
                 return $this->return_api(
                     empty($errors),
@@ -226,7 +227,7 @@ class PendingChangesService extends Controller
                     $message,
                     [
                         'processed' => $processedChanges,
-                        'errors' => $errors
+                        'errors' => $errors,
                     ],
                     null
                 );
@@ -238,16 +239,16 @@ class PendingChangesService extends Controller
                 'model_name' => 'unknown',
                 'model_id' => 0,
                 'operation' => 'unknown',
-                'error' => $this->haltMessage ?? "Operation was halted"
+                'error' => $this->haltMessage ?? 'Operation was halted',
             ];
 
             return $this->return_api(
                 false,
                 Response::HTTP_INTERNAL_SERVER_ERROR,
-                "Process halted",
+                'Process halted',
                 [
                     'processed' => [],
-                    'errors' => [$errorEntry]
+                    'errors' => [$errorEntry],
                 ],
                 null
             );
@@ -258,16 +259,16 @@ class PendingChangesService extends Controller
                 'model_name' => 'unknown',
                 'model_id' => 0,
                 'operation' => 'unknown',
-                'error' => $th->getMessage()
+                'error' => $th->getMessage(),
             ];
 
             return $this->return_api(
                 false,
                 Response::HTTP_INTERNAL_SERVER_ERROR,
-                "An error occurred",
+                'An error occurred',
                 [
                     'processed' => [],
-                    'errors' => [$errorEntry]
+                    'errors' => [$errorEntry],
                 ],
                 null
             );
@@ -282,16 +283,16 @@ class PendingChangesService extends Controller
         }
 
         // Otherwise, assume it's in the App\Models namespace
-        return 'App\\Models\\' . $modelName;
+        return 'App\\Models\\'.$modelName;
     }
 
     /**
      * Hook method to find existing model for create operation
      * Checks if the model has a custom findExistingForCreate method
      *
-     * @param string $modelClass
-     * @param array $data
-     * @param mixed $modelId
+     * @param  string  $modelClass
+     * @param  array  $data
+     * @param  mixed  $modelId
      * @return Model|null
      */
     protected function findExistingModelForCreate($modelClass, $data, $modelId = null)
@@ -313,9 +314,9 @@ class PendingChangesService extends Controller
      * Hook method to find existing model for update operation
      * Checks if the model has a custom findExistingForUpdate method
      *
-     * @param string $modelClass
-     * @param mixed $modelId
-     * @param array $data
+     * @param  string  $modelClass
+     * @param  mixed  $modelId
+     * @param  array  $data
      * @return Model|null
      */
     protected function findExistingModelForUpdate($modelClass, $modelId, $data)
@@ -376,6 +377,7 @@ class PendingChangesService extends Controller
                     // If it exists, update it with all data including extra attributes
                     // This will automatically update the updated_at timestamp if the model uses timestamps
                     $existingModel->update($data);
+
                     return $existingModel;
                 } else {
                     // If it doesn't exist, create it with all data
@@ -401,15 +403,16 @@ class PendingChangesService extends Controller
                     $newData = array_merge(['id' => $modelId], $data);
                     $newModel = new $modelClass($newData);
                     $newModel->save();
+
                     return $newModel;
                 }
             }
         } catch (Exception $e) {
             // Log the error for debugging
-            Log::error("Error in handleCreate: " . $e->getMessage(), [
+            Log::error('Error in handleCreate: '.$e->getMessage(), [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
-                'data' => $data
+                'data' => $data,
             ]);
 
             // Re-throw the exception to be caught by the main try-catch block
@@ -421,7 +424,7 @@ class PendingChangesService extends Controller
     {
         // Check if the model is a pivot model by checking if it extends the Pivot class
         // or has specific pivot model characteristics
-        $model = new $modelClass();
+        $model = new $modelClass;
 
         // Check if it's a direct instance of Pivot
         if ($model instanceof Pivot) {
@@ -430,16 +433,6 @@ class PendingChangesService extends Controller
 
         // Check if it has the isPivot property set to true
         if (property_exists($model, 'isPivot') && $model->isPivot) {
-            return true;
-        }
-
-        // Check if it has a composite primary key (no incrementing ID)
-        if (!$model->incrementing) {
-            return true;
-        }
-
-        // Check if the primary key is null or not 'id'
-        if ($model->getKeyName() === null || $model->getKeyName() !== 'id') {
             return true;
         }
 
@@ -456,10 +449,10 @@ class PendingChangesService extends Controller
     {
         try {
             // Log the input data for debugging
-            Log::debug("handleUpdate input:", [
+            Log::debug('handleUpdate input:', [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
-                'data' => $data
+                'data' => $data,
             ]);
 
             // Filter out appended attributes before processing
@@ -489,33 +482,37 @@ class PendingChangesService extends Controller
 
                     if ($model) {
                         $model->update($data);
+
                         return $model;
                     } else {
                         // Model not found, just ignore it
-                        Log::info("Pivot model not found with the given keys, ignoring update", [
+                        Log::info('Pivot model not found with the given keys, ignoring update', [
                             'modelClass' => $modelClass,
-                            'keys' => $keys
+                            'keys' => $keys,
                         ]);
+
                         return null;
                     }
                 } else {
                     // Invalid model_id format, just ignore it
-                    Log::warning("Invalid model_id format for pivot model, ignoring update", [
+                    Log::warning('Invalid model_id format for pivot model, ignoring update', [
                         'modelClass' => $modelClass,
-                        'modelId' => $modelId
+                        'modelId' => $modelId,
                     ]);
+
                     return null;
                 }
             } else {
                 // For regular models, use hook method to find existing model
                 $model = $this->findExistingModelForUpdate($modelClass, $modelId, $data);
 
-                if (!$model) {
+                if (! $model) {
                     // Model not found, just ignore it
                     Log::info("Model not found with ID: {$modelId}, ignoring update", [
                         'modelClass' => $modelClass,
-                        'modelId' => $modelId
+                        'modelId' => $modelId,
                     ]);
+
                     return null;
                 }
 
@@ -526,18 +523,20 @@ class PendingChangesService extends Controller
                     $model->_originalModel->delete();
                     // Clean up temporary properties
                     unset($model->_originalModel);
+
                     return $model;
                 }
 
                 $model->update($data);
+
                 return $model;
             }
         } catch (Exception $e) {
             // Log the error for debugging
-            Log::error("Error in handleUpdate: " . $e->getMessage(), [
+            Log::error('Error in handleUpdate: '.$e->getMessage(), [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
-                'data' => $data
+                'data' => $data,
             ]);
 
             // Re-throw the exception to be caught by the main try-catch block
@@ -571,7 +570,7 @@ class PendingChangesService extends Controller
                     $model = $query->first();
 
                     // If the model doesn't exist, consider the delete operation successful
-                    if (!$model) {
+                    if (! $model) {
                         return true;
                     }
 
@@ -585,7 +584,7 @@ class PendingChangesService extends Controller
                 // For regular models, find by primary key
                 $model = $modelClass::withoutGlobalScopes()->find($modelId);
 
-                if (!$model) {
+                if (! $model) {
                     // If the model doesn't exist, consider the delete operation successful
                     return true;
                 }
@@ -594,9 +593,9 @@ class PendingChangesService extends Controller
             }
         } catch (Exception $e) {
             // Log the error for debugging
-            Log::error("Error in handleDelete: " . $e->getMessage(), [
+            Log::error('Error in handleDelete: '.$e->getMessage(), [
                 'modelClass' => $modelClass,
-                'modelId' => $modelId
+                'modelId' => $modelId,
             ]);
 
             // Re-throw the exception to be caught by the main try-catch block
@@ -606,7 +605,7 @@ class PendingChangesService extends Controller
 
     protected function decodeNestedJsonFields($data)
     {
-        if (!is_array($data)) {
+        if (! is_array($data)) {
             return $data;
         }
 
