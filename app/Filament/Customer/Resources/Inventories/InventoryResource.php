@@ -162,7 +162,7 @@ class InventoryResource extends Resource
                             'quantity' => $record->current_quantity,
                             'stock_after' => $record->current_quantity,
                             'counted_quantity' => 0.000,
-                            'unit_cost' => $variant[0]['cost'] ?? $item->cost,
+                            'unit_cost' => ($variant[0] ?? null)['cost'] ?? $item->cost,
                             'total_cost' => 0.000,
                             'measurement' => ItemSoldByEnum::from($item->sold_by)->label,
                         ];
