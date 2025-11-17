@@ -215,11 +215,11 @@ class InventoryTransactionResource extends Resource
                     ->limit(50)
                     ->searchable(),
 
-                TextColumn::make('created_at')
-                    ->label('Created')
-                    ->dateTime('M d, Y H:i A')
-                    ->sortable()
-                    ->alignCenter(),
+                // TextColumn::make('created_at')
+                //     ->label('Created')
+                //     ->dateTime('M d, Y H:i A')
+                //     ->sortable()
+                //     ->alignCenter(),
 
             ])
             ->filters([
