@@ -30,6 +30,7 @@
         "malzariey/filament-daterangepicker-filter": "*",
         "owenvoke/blade-fontawesome": "*",
         "pusher/pusher-php-server": "*",
+        "pxlrbt/filament-spotlight": "*",
         "rickdbcn/filament-email": "*",
         "seshac/otp-generator": "*",
         "spatie/eloquent-sortable": "^4.5",
