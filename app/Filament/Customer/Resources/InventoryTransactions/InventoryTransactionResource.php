@@ -36,6 +36,12 @@ class InventoryTransactionResource extends Resource
                 TextColumn::make('No')
                     ->rowIndex(),
 
+                TextColumn::make('inventory_id')
+                    ->label('Inventory ID')
+                    ->sortable()
+                    ->searchable()
+                    ->wrap(),
+
                 TextColumn::make('performed_at')
                     ->label('Date')
                     ->dateTime('M d, Y H:i A')
@@ -64,27 +70,33 @@ class InventoryTransactionResource extends Resource
                     ->wrap()
                     ->alignCenter()
                     ->searchable(),
+
                 TextColumn::make('performedBy.user.name')
                     ->label('Employee')
                     ->sortable()
                     ->alignCenter()
                     ->wrap()
                     ->searchable(),
+
                 TextColumn::make('type')
                     ->label('Transaction Type')
                     ->alignCenter()
                     ->formatStateUsing(function ($state, InventoryTransaction $record) {
-
                         $type = TransactionTypeEnum::from($state)->label;
-
                         return "{$type}";
                     })
                     ->sortable(),
+
+                TextColumn::make('quantity')
+                    ->label('Quantity')
+                    ->alignCenter()
+                    ->numeric(decimalPlaces: 3)
+                    ->sortable(),
+
                 TextColumn::make('counted_quantity')
                     ->label('Additions')
                     ->alignCenter()
                     ->formatStateUsing(function ($state, $record) {
-
                         if ($record->type === TransactionTypeEnum::Adjustment() || $record->type === TransactionTypeEnum::Out()) {
                             return '—';
                         }
@@ -93,6 +105,7 @@ class InventoryTransactionResource extends Resource
                         }
                     })
                     ->alignCenter(),
+
                 TextColumn::make('difference_quantity')
                     ->label('Deductions')
                     ->alignCenter()
@@ -100,16 +113,28 @@ class InventoryTransactionResource extends Resource
                         if ($record->type === TransactionTypeEnum::Out() || ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity < 0)) {
                             return number_format(abs((float) $state), 3);
                         }
-
                         return '—';
                     })
                     ->alignCenter(),
+
+                TextColumn::make('unit_cost')
+                    ->label('Unit Cost')
+                    ->alignCenter()
+                    ->money()
+                    ->sortable(),
+
+                TextColumn::make('total_cost')
+                    ->label('Total Cost')
+                    ->alignCenter()
+                    ->money()
+                    ->sortable(),
+
                 TextColumn::make('stock_after')
                     ->label('After Stock')
                     ->alignCenter()
                     ->numeric(decimalPlaces: 3)
-                    ->sortable()
-                    ->alignCenter(),
+                    ->sortable(),
+
                 TextColumn::make('reason')
                     ->label('Reason')
                     ->alignCenter()
@@ -123,9 +148,26 @@ class InventoryTransactionResource extends Resource
                             'other' => 'Other',
                             default => $state,
                         };
-
                         return $reasonLabel;
                     })
+                    ->alignCenter(),
+
+                TextColumn::make('notes')
+                    ->label('Notes')
+                    ->wrap()
+                    ->limit(50)
+                    ->searchable(),
+
+                TextColumn::make('created_at')
+                    ->label('Created')
+                    ->dateTime('M d, Y H:i A')
+                    ->sortable()
+                    ->alignCenter(),
+
+                TextColumn::make('updated_at')
+                    ->label('Updated')
+                    ->dateTime('M d, Y H:i A')
+                    ->sortable()
                     ->alignCenter(),
             ])
             ->filters([

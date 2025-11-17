@@ -5,7 +5,8 @@
     <div class="border-b border-gray-300 dark:border-gray-700 my-4"></div>
 
     <p class="text-sm text-gray-600 dark:text-gray-300">Order : {{ $record->open_order_name ?? '-' }}</p>
-    <p class="text-sm text-gray-600 dark:text-gray-300">Employee : {{ $record->staff->user->name }}</p>
+    <p class="text-sm text-gray-600 dark:text-gray-300">Cashier : {{ $record->staff->user->name }}</p>
+    <p class="text-sm text-gray-600 dark:text-gray-300">Ordered By : {{ $record->orderedBy->user->name }}</p>
     <p class="text-sm text-gray-600 dark:text-gray-300">POS : {{ $record->pos_device_name ?? '-' }}</p>
     <!-- <p class="text-sm text-gray-600 dark:text-gray-300">Table : {{ $record->table_name ?? '-' }}</p> -->
 
@@ -114,7 +115,7 @@
         <x-filament::button icon="heroicon-m-paper-airplane" wire:click="sendEmail" size="sm" class="w-full">
             Send Receipt
         </x-filament::button>
-        <x-filament::button icon="heroicon-m-document-text" wire:click="sendInvoice" size="sm" color="success" class="w-full">
+        <x-filament::button icon="heroicon-m-document-text text-white" wire:click="sendInvoice" size="sm" color="success" class="w-full">
             Send Invoice
         </x-filament::button>
     </div>
