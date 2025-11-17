@@ -19,7 +19,7 @@ class InventoryObserver
      */
     public function updated(Inventory $inventory): void
     {
-        dd($inventory->transactions()->count());
+       
         if ($inventory->name != $inventory->transactions()->first()->name) {
             dd($inventory->transactions()->first());
             $inventory->transactions()->update(['name' => $inventory->name]);
