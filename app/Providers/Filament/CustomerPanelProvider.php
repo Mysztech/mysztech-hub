@@ -22,6 +22,7 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use pxlrbt\FilamentEnvironmentIndicator\EnvironmentIndicatorPlugin;
 use pxlrbt\FilamentSpotlight\SpotlightPlugin;
 
 class CustomerPanelProvider extends PanelProvider
@@ -137,6 +138,11 @@ class CustomerPanelProvider extends PanelProvider
                 StickyHeaderPlugin::make(),
 
                 SpotlightPlugin::make(),
+
+                EnvironmentIndicatorPlugin::make()
+                    ->visible(true)
+                    ->showDebugModeWarningInProduction()
+                    ->showDebugModeWarning(),
 
             ])
             ->middleware([
