@@ -33,7 +33,7 @@ class ReceiptSettings extends Page implements HasForms
             $this->form->fill($rs->toArray());
         } else {
             $this->form->fill([
-                'outlet_id' => auth()->user()->staff->outlets()->first()->id,
+                'outlet_id' => auth()->user()->staff->outlets()->first()?->id,
             ]);
         }
     }

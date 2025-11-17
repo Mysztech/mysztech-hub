@@ -121,7 +121,7 @@
             <div><strong>Employee:</strong> {{ $receipt->staff->user->name ?? $receipt->staff_name ?? 'N/A' }}</div>
             <div><strong>POS:</strong> {{ $receipt->pos_device_name ?? '-' }}</div>
             @if($receipt->table_name)
-            <div><strong>Table:</strong> {{ $receipt->table_name }}</div>
+            <div> {{ $receipt->table_name }}</div>
             @endif
             @if($receipt->customer_name)
             <div><strong>Customer:</strong> {{ $receipt->customer_name }}</div>

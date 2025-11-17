@@ -2,36 +2,24 @@
 
 namespace App\Filament\Customer\Widgets;
 
-use Filament\Actions\ViewAction;
-use Filament\Support\Enums\Width;
-use Filament\Actions\Action;
-use Throwable;
 use App\Enums\ReceiptStatusEnum;
-use App\Filament\Exports\ReceiptExporter;
-use App\Mail\SendReceipt;
-use App\Mail\SendInvoice;
 use App\Jobs\SendInvoiceWithCleanup;
 use App\Jobs\SendReceiptWithCleanup;
 use App\Models\Customer;
 use App\Models\Receipt;
 use App\Services\PdfGeneratorService;
 use Carbon\Carbon;
+use Filament\Actions\Action;
+use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
-use Filament\Tables;
-use Filament\Tables\Actions\ExportAction;
-use Filament\Tables\Columns\SelectColumn;
-use Filament\Tables\Columns\Summarizers\Count;
+use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\TableWidget as BaseWidget;
-use Filament\Tables\Columns\Summarizers\Sum;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\App;
+use Throwable;
 
 class ReceiptsListTable extends BaseWidget
 {
@@ -97,6 +85,7 @@ class ReceiptsListTable extends BaseWidget
     {
         // Use filters from page
         $filterData = $this->pageFilters ?? [];
+
         return self::generateQuery($filterData);
     }
 
@@ -117,6 +106,7 @@ class ReceiptsListTable extends BaseWidget
                             $this->customerEmail = null;
                         }
                         $this->sendReceipt = $record;
+
                         return
                             view(
                                 'filament.customer.actions.receipt-detail',
@@ -128,7 +118,7 @@ class ReceiptsListTable extends BaseWidget
                     ->label('Cancel Receipt')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
-                    ->visible(fn(Receipt $record) => $record->receipt_status != ReceiptStatusEnum::Cancelled()->value)
+                    ->visible(fn (Receipt $record) => $record->receipt_status != ReceiptStatusEnum::Cancelled()->value)
                     ->action(function (Receipt $record) {
                         $record->update(['receipt_status' => ReceiptStatusEnum::Cancelled()->value]);
                         Notification::make()
@@ -142,7 +132,7 @@ class ReceiptsListTable extends BaseWidget
                     ->modalSubmitActionLabel('Yes, Cancel receipt'),
             ])
             ->query($this->queryData())
-            //->defaultSort('created_at', 'desc')
+            // ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No receipts')
             // ->poll('5s')
             ->columns([
@@ -163,7 +153,19 @@ class ReceiptsListTable extends BaseWidget
 
                 TextColumn::make('staff.user.name')
                     ->searchable()
-                    ->label("Staff")
+                    ->label('Cashier')
+                    ->wrap()
+                    ->toggleable(),
+
+                TextColumn::make('staff.user.name')
+                    ->searchable()
+                    ->label('Cashier')
+                    ->wrap()
+                    ->toggleable(),
+
+                TextColumn::make('orderedBy.user.name')
+                    ->searchable()
+                    ->label('Ordered by')
                     ->wrap()
                     ->toggleable(),
 
@@ -175,11 +177,11 @@ class ReceiptsListTable extends BaseWidget
 
                 TextColumn::make('receipt_status')
                     ->label('Type')
-                    ->formatStateUsing(fn($state) => ReceiptStatusEnum::from($state)->label)
+                    ->formatStateUsing(fn ($state) => ReceiptStatusEnum::from($state)->label)
                     ->toggleable(),
 
                 TextColumn::make('payable_amount')
-                    ->label("Total")
+                    ->label('Total')
                     ->prefix('RM ')
                     ->numeric(
                         decimalPlaces: 2,
@@ -217,7 +219,7 @@ class ReceiptsListTable extends BaseWidget
             } catch (Throwable $th) {
                 Notification::make()
                     ->danger()
-                    ->title('Something went wrong while trying to send receipt. Please contact administrator.' . $th->getMessage())
+                    ->title('Something went wrong while trying to send receipt. Please contact administrator.'.$th->getMessage())
                     ->send();
             }
         } else {
@@ -246,7 +248,7 @@ class ReceiptsListTable extends BaseWidget
             } catch (Throwable $th) {
                 Notification::make()
                     ->danger()
-                    ->title('Something went wrong while trying to send invoice. Please contact administrator.' . $th->getMessage())
+                    ->title('Something went wrong while trying to send invoice. Please contact administrator.'.$th->getMessage())
                     ->send();
             }
         } else {
@@ -260,7 +262,7 @@ class ReceiptsListTable extends BaseWidget
     public function previewInvoice()
     {
         // Generate URL to preview the invoice PDF
-        $url = url('/test-invoice-pdf/' . $this->sendReceipt->id);
+        $url = url('/test-invoice-pdf/'.$this->sendReceipt->id);
 
         // Use JavaScript to open in new tab
         $this->js("window.open('$url', '_blank')");
@@ -269,7 +271,7 @@ class ReceiptsListTable extends BaseWidget
     public function previewReceipt()
     {
         // Generate URL to preview the receipt PDF
-        $url = url('/test-receipt-pdf/' . $this->sendReceipt->id);
+        $url = url('/test-receipt-pdf/'.$this->sendReceipt->id);
 
         // Use JavaScript to open in new tab
         $this->js("window.open('$url', '_blank')");
