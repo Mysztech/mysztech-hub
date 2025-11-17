@@ -2,34 +2,32 @@
 
 namespace App\Filament\Admin\Resources\Companies;
 
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Section;
-use Filament\Forms\Components\Select;
-use Filament\Actions\Action;
-use Filament\Schemas\Components\Utilities\Set;
-use Filament\Actions\EditAction;
-use App\Filament\Admin\Resources\Companies\Pages\ListCompanies;
 use App\Filament\Admin\Resources\Companies\Pages\CreateCompany;
 use App\Filament\Admin\Resources\Companies\Pages\EditCompany;
-use App\Filament\Admin\Resources\CompanyResource\Pages;
+use App\Filament\Admin\Resources\Companies\Pages\ListCompanies;
 use App\Filament\Admin\Resources\Companies\RelationManagers\RoleGroupsRelationManager;
 use App\Filament\Admin\Resources\Companies\RelationManagers\StaffsRelationManager;
 use App\Filament\Components\OtpInput;
 use App\Helper;
 use App\Models\Company;
-use Filament\Forms;
-use Filament\Resources\Resource;
-use Filament\Tables;
-use Filament\Tables\Table;
+use Filament\Actions\Action;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Resources\Resource;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Set;
+use Filament\Schemas\Schema;
+use Filament\Tables;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
 use Illuminate\Support\Facades\Hash;
 
 class CompanyResource extends Resource
 {
     protected static ?string $model = Company::class;
 
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-building-office-2';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-building-office-2';
 
     public static function form(Schema $schema): Schema
     {
@@ -66,7 +64,7 @@ class CompanyResource extends Resource
                             // })
                             ->extraInputAttributes(['class' => 'uppercase'])
                             ->dehydrateStateUsing(fn (?string $state) => $state === null ? $state : strtoupper($state))
-                            
+
                             // ->live(onBlur: false)
                             // ->afterStateUpdated(function (Set $set, $state) {
                             //     // Normalize: keep only letters/numbers, upper-case
@@ -123,8 +121,8 @@ class CompanyResource extends Resource
                             ->confirmed()
                             ->password()
                             ->placeholder('Ex: secret123')
-                            ->dehydrateStateUsing(fn(string $state): string => Hash::make($state))
-                            ->dehydrated(fn(?string $state): bool => filled($state))
+                            ->dehydrateStateUsing(fn (string $state): string => Hash::make($state))
+                            ->dehydrated(fn (?string $state): bool => filled($state))
                             ->revealable(),
 
                         TextInput::make('password_confirmation')
@@ -134,7 +132,6 @@ class CompanyResource extends Resource
 
                         TextInput::make('phone_no')
                             ->placeholder('Ex: 123456')
-                            ->unique('users', 'phone_no', ignoreRecord: true)
                             ->tel(),
 
                         OtpInput::make('pin')
@@ -146,7 +143,7 @@ class CompanyResource extends Resource
                             ->live()
                             ->required()
                             ->label('POS Pin'),
-                    ])
+                    ]),
             ]);
     }
 
@@ -162,7 +159,7 @@ class CompanyResource extends Resource
                 TextColumn::make('created_at')
                     ->date('d M Y'),
                 TextColumn::make('updated_at')
-                    ->date('d M Y')
+                    ->date('d M Y'),
                 // Tables\Columns\TextColumn::make('locale')->searchable(),
             ])
             ->filters([])
