@@ -32,7 +32,7 @@ class InventoryTransactionExporter extends Exporter
                         'adjustment' => 'Stock Adjustment',
                         default => ucfirst($state),
                     };
-                    
+
                     if ($record->reason) {
                         $reasonLabel = match ($record->reason) {
                             'damage' => 'Damage',
@@ -42,9 +42,10 @@ class InventoryTransactionExporter extends Exporter
                             'other' => 'Other',
                             default => $record->reason,
                         };
+
                         return "{$type}({$reasonLabel})";
                     }
-                    
+
                     return $type;
                 }),
             ExportColumn::make('quantity')
@@ -53,6 +54,7 @@ class InventoryTransactionExporter extends Exporter
                     if ($record->type === 'in' || ($record->type === 'adjustment' && $record->difference_quantity > 0)) {
                         return number_format((float) $state, 3);
                     }
+
                     return '';
                 }),
             ExportColumn::make('difference_quantity')
@@ -61,6 +63,7 @@ class InventoryTransactionExporter extends Exporter
                     if ($record->type === 'out' || ($record->type === 'adjustment' && $record->difference_quantity < 0)) {
                         return number_format(abs((float) $state), 3);
                     }
+
                     return '';
                 }),
             ExportColumn::make('counted_quantity')
@@ -76,6 +79,12 @@ class InventoryTransactionExporter extends Exporter
 
     public static function getCompletedNotificationBody(Export $export): string
     {
-        return "Your inventory transaction export has completed and {$export->getRowsCount()} rows exported.";
+        $body = 'Your inventory transaction export has completed and '.number_format($export->successful_rows).' '.str('row')->plural($export->successful_rows).' exported.';
+
+        if ($failedRowsCount = $export->getFailedRowsCount()) {
+            $body .= ' '.number_format($failedRowsCount).' '.str('row')->plural($failedRowsCount).' failed to export.';
+        }
+
+        return $body;
     }
 }
