@@ -93,29 +93,75 @@ class InventoryTransactionResource extends Resource
                     ->label('Additions')
                     ->alignCenter()
                     ->formatStateUsing(function ($state, $record) {
-
-                        if ($record->type === TransactionTypeEnum::Adjustment() || $record->type === TransactionTypeEnum::Out()) {
-                            return '—';
-                        }
+                        // Stock In - show counted_quantity
                         if ($record->type === TransactionTypeEnum::In()) {
                             return number_format((float) $state, 3);
                         }
+
+                        // Stock Adjustment with positive difference - show the positive difference
+                        if ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity > 0) {
+                            return number_format((float) $record->difference_quantity, 3);
+                        }
+
+                        return '—';
                     })
-                    ->badge()
-                    ->color('success')
+                    ->badge(function ($state) {
+                        // Only apply badge if it's not the em dash
+                        return $state !== '—';
+                    })
+                    ->color(function ($state, $record) {
+                        // Only apply color if it's not the em dash
+                        if ($state === '—') {
+                            return null;
+                        }
+
+                        // Green badge for Stock In and positive Stock Adjustment
+                        if (
+                            $record->type === TransactionTypeEnum::In() ||
+                            ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity > 0)
+                        ) {
+                            return 'success';
+                        }
+
+                        return null;
+                    })
                     ->alignCenter(),
                 TextColumn::make('difference_quantity')
                     ->label('Deductions')
                     ->alignCenter()
                     ->formatStateUsing(function ($state, InventoryTransaction $record) {
-                        if ($record->type === TransactionTypeEnum::Out() || ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity < 0)) {
+                        // Stock Out - show absolute value
+                        if ($record->type === TransactionTypeEnum::Out()) {
+                            return number_format(abs((float) $state), 3);
+                        }
+
+                        // Stock Adjustment with negative difference - show absolute value
+                        if ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity < 0) {
                             return number_format(abs((float) $state), 3);
                         }
 
                         return '—';
                     })
-                    ->badge()
-                    ->color('danger')
+                    ->badge(function ($state) {
+                        // Only apply badge if it's not the em dash
+                        return $state !== '—';
+                    })
+                    ->color(function ($state, $record) {
+                        // Only apply color if it's not the em dash
+                        if ($state === '—') {
+                            return null;
+                        }
+
+                        // Red badge for Stock Out and negative Stock Adjustment
+                        if (
+                            $record->type === TransactionTypeEnum::Out() ||
+                            ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity < 0)
+                        ) {
+                            return 'danger';
+                        }
+
+                        return null;
+                    })
                     ->alignCenter(),
                 TextColumn::make('stock_after')
                     ->label('After Stock')

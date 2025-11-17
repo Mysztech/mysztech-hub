@@ -182,7 +182,7 @@ class StockAdjustmentForm
                     case 'adjustment':
                     default:
                         $difference = $parsedQuantity - $currentStock;
-                        $transactionQuantity = $parsedQuantity;
+                        $transactionQuantity = $currentStock;
                         $finalStock = $parsedQuantity;
                         break;
                 }
