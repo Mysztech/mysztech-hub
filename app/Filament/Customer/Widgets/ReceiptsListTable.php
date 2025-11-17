@@ -159,13 +159,13 @@ class ReceiptsListTable extends BaseWidget
 
                 TextColumn::make('staff.user.name')
                     ->searchable()
-                    ->label('Staff')
+                    ->label('Cashier')
                     ->wrap()
                     ->toggleable(),
 
                 TextColumn::make('orderedBy.user.name')
                     ->searchable()
-                    ->label('Staff')
+                    ->label('Ordered by')
                     ->wrap()
                     ->toggleable(),
 

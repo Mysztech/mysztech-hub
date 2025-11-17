@@ -115,7 +115,7 @@
         <x-filament::button icon="heroicon-m-paper-airplane" wire:click="sendEmail" size="sm" class="w-full">
             Send Receipt
         </x-filament::button>
-        <x-filament::button icon="heroicon-m-document-text" wire:click="sendInvoice" size="sm" color="success" class="w-full text-white">
+        <x-filament::button icon="heroicon-m-document-text" wire:click="sendInvoice" size="sm" class="w-full">
             Send Invoice
         </x-filament::button>
     </div>
