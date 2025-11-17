@@ -35,6 +35,7 @@ class CustomerPanelProvider extends PanelProvider
             ->path('')
             ->login(Login::class)
             ->passwordReset()
+            ->globalSearch(false)
             // ->registration(Register::class)
             ->databaseNotifications()
             ->sidebarCollapsibleOnDesktop()
