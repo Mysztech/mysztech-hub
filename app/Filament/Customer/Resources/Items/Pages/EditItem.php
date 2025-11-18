@@ -27,7 +27,7 @@ class EditItem extends EditRecord
                 ->label('Delete item')
                 ->modalDescription('Are you sure you\'d like to delete this item? This cannot be undone.')
                 ->modalSubmitActionLabel('Yes, delete it')
-                ->before(function ($record, $action) {
+                ->using(function ($record) {
                     if ($record->tracking_enabled) {
                         Notification::make()
                             ->danger()
@@ -35,8 +35,9 @@ class EditItem extends EditRecord
                             ->body('This item has tracking enabled. Please disable tracking first before deleting.')
                             ->send();
 
-                        $action->cancel();
+                        return false; // 100% cancels delete in all environments
                     }
+                    return $record->delete();
                 }),
 
             $this->getCancelFormAction(),
