@@ -250,7 +250,7 @@ class ItemResource extends Resource
                             ->schema([
                                 // // Hidden id
                                 Hidden::make('id')
-                                    ->dehydrateStateUsing(fn (?string $state): string => $state ?? Ulid::generate()),
+                                    ->dehydrateStateUsing(fn(?string $state): string => $state ?? Ulid::generate()),
                                 TextInput::make('name')
                                     ->columnSpan(1)
                                     ->required()
@@ -328,7 +328,7 @@ class ItemResource extends Resource
                             ->columnSpan('full')
                             ->compact()
                             ->addAction(
-                                fn ($action) => $action
+                                fn($action) => $action
                                     ->icon('heroicon-o-plus')
                                     ->label('Add variant option'),
                             )
@@ -364,7 +364,7 @@ class ItemResource extends Resource
                             ->hiddenLabel()
                             ->bulkToggleable()
                             ->selectAllAction(
-                                fn ($action) => $action->label('Select all outlets'),
+                                fn($action) => $action->label('Select all outlets'),
                             ),
                     ]),
 
@@ -405,7 +405,7 @@ class ItemResource extends Resource
                             ->searchable()
                             ->descriptions(function ($record, $state) {
                                 $m = Modifier::get();
-                                $outlets = $m->mapWithKeys(fn ($mod) => [$mod->id => $mod->available_in])->toArray();
+                                $outlets = $m->mapWithKeys(fn($mod) => [$mod->id => $mod->available_in])->toArray();
 
                                 return $outlets;
                             })
@@ -415,7 +415,7 @@ class ItemResource extends Resource
                             ->bulkToggleable()
                             ->live()
                             ->selectAllAction(
-                                fn ($action) => $action->label('Select all modifiers'),
+                                fn($action) => $action->label('Select all modifiers'),
                             ),
                     ]),
 
@@ -451,10 +451,10 @@ class ItemResource extends Resource
                         ColorPicker::make('color')
                             ->required()
                             ->default('#ccc')
-                            ->hidden(fn ($get) => $get('use_image') == true),
+                            ->hidden(fn($get) => $get('use_image') == true),
 
                         RadioDeck::make('shape')
-                            ->hidden(fn ($get) => $get('use_image') == true)
+                            ->hidden(fn($get) => $get('use_image') == true)
                             ->required()
                             ->options(ItemShapeEnum::toArray())
                             ->icons([
@@ -474,7 +474,7 @@ class ItemResource extends Resource
 
                         FileUpload::make('image_path')
                             ->required()
-                            ->hidden(fn ($get) => $get('use_image') == false)
+                            ->hidden(fn($get) => $get('use_image') == false)
                             ->label('Image')
                             ->image()
                             ->imageResizeMode('cover')
@@ -483,7 +483,7 @@ class ItemResource extends Resource
                             ->imageResizeTargetHeight('500')
                             ->disk('item')
                             ->downloadable()
-                            ->directory(auth()->user()->staff->company_id.'/item-representation')
+                            ->directory(auth()->user()->staff->company_id . '/item-representation')
                             ->openable()
                             ->visibility('public')
                             ->storeFileNamesIn('image_name')
@@ -566,16 +566,37 @@ class ItemResource extends Resource
                     ->modalIcon('heroicon-o-trash')
                     ->icon('heroicon-o-trash')
                     ->label('Delete items')
-                    ->modalDescription('Are you sure you\'d like to delete these item? This cannot be undone.')
+                    ->modalDescription('Are you sure you\'d like to delete these item? This cannot be undone. Please note that Items with *Tracking Enabled* cannot be deleted. Please disable tracking first ')
                     ->modalSubmitActionLabel('Yes, delete it')
-                    ->before(function ($records) {
+                    ->before(function ($records, $action) {
+
+                        foreach ($records as $record) {
+
+                            //BLOCK if tracking is enabled
+                            if ($record->tracking_enabled) {
+                                Notification::make()
+
+
+                                    ->danger()
+
+                                    ->title('Cannot delete item')
+                                    ->body("Item '{$record->name}' cannot be deleted because tracking is enabled.")
+                                    ->send();
+
+                                $action->cancel();
+                                return;
+                            }
+                        }
+                        //SAFE TO PROCEED — only detach relationships
                         $records->each(function ($record) {
                             $record->outlets()->detach();
                             $record->taxes()->detach();
                             $record->modifiers()->detach();
                             $record->discounts()->detach();
-                            // $record->pageItem()->delete();
-                            $record->itemRepresentation->delete();
+
+                            if ($record->itemRepresentation) {
+                                $record->itemRepresentation->delete();
+                            }
                         });
                     }),
             ]);
