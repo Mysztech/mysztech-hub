@@ -39,6 +39,15 @@ class InventoryTransactionResource extends Resource
                 TextColumn::make('performed_at')
                     ->label('Date')
                     ->dateTime('M d, Y H:i A')
+                    ->formatStateUsing(function ($state) {
+                        $date = \Carbon\Carbon::parse($state);
+
+                        if ($date->isToday()) {
+                            return 'Today - ' . $date->format('M d, Y H:i A');
+                        }
+
+                        return $date->format('M d, Y H:i A');
+                    })
                     ->sortable()
                     ->alignCenter()
                     ->wrap()
@@ -46,7 +55,7 @@ class InventoryTransactionResource extends Resource
 
                 TextColumn::make('name')
                     ->wrap()
-                    ->formatStateUsing(fn ($state, $record) => $state == null ? $record->inventory->name : $state)
+                    ->formatStateUsing(fn($state, $record) => $state == null ? $record->inventory->name : $state)
                     ->label('Item')
                     ->sortable()
                     ->searchable(),
@@ -92,12 +101,37 @@ class InventoryTransactionResource extends Resource
                     ->label('Additions')
                     ->alignCenter()
                     ->formatStateUsing(function ($state, $record) {
-                        if ($record->type === TransactionTypeEnum::Adjustment() || $record->type === TransactionTypeEnum::Out()) {
-                            return '—';
-                        }
+                        // Stock In - show counted_quantity
                         if ($record->type === TransactionTypeEnum::In()) {
                             return number_format((float) $state, 3);
                         }
+
+                        // Stock Adjustment with positive difference - show the positive difference
+                        if ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity > 0) {
+                            return number_format((float) $record->difference_quantity, 3);
+                        }
+
+                        return '—';
+                    })
+                    ->badge(function ($state) {
+                        // Only apply badge if it's not the em dash
+                        return $state !== '—';
+                    })
+                    ->color(function ($state, $record) {
+                        // Only apply color if it's not the em dash
+                        if ($state === '—') {
+                            return null;
+                        }
+
+                        // Green badge for Stock In and positive Stock Adjustment
+                        if (
+                            $record->type === TransactionTypeEnum::In() ||
+                            ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity > 0)
+                        ) {
+                            return 'success';
+                        }
+
+                        return null;
                     })
                     ->alignCenter(),
 
@@ -105,11 +139,37 @@ class InventoryTransactionResource extends Resource
                     ->label('Deductions')
                     ->alignCenter()
                     ->formatStateUsing(function ($state, InventoryTransaction $record) {
-                        if ($record->type === TransactionTypeEnum::Out() || ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity < 0)) {
+                        // Stock Out - show absolute value
+                        if ($record->type === TransactionTypeEnum::Out()) {
+                            return number_format(abs((float) $state), 3);
+                        }
+
+                        // Stock Adjustment with negative difference - show absolute value
+                        if ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity < 0) {
                             return number_format(abs((float) $state), 3);
                         }
 
                         return '—';
+                    })
+                    ->badge(function ($state) {
+                        // Only apply badge if it's not the em dash
+                        return $state !== '—';
+                    })
+                    ->color(function ($state, $record) {
+                        // Only apply color if it's not the em dash
+                        if ($state === '—') {
+                            return null;
+                        }
+
+                        // Red badge for Stock Out and negative Stock Adjustment
+                        if (
+                            $record->type === TransactionTypeEnum::Out() ||
+                            ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity < 0)
+                        ) {
+                            return 'danger';
+                        }
+
+                        return null;
                     })
                     ->alignCenter(),
 
@@ -155,11 +215,11 @@ class InventoryTransactionResource extends Resource
                     ->limit(50)
                     ->searchable(),
 
-                TextColumn::make('created_at')
-                    ->label('Created')
-                    ->dateTime('M d, Y H:i A')
-                    ->sortable()
-                    ->alignCenter(),
+                // TextColumn::make('created_at')
+                //     ->label('Created')
+                //     ->dateTime('M d, Y H:i A')
+                //     ->sortable()
+                //     ->alignCenter(),
 
             ])
             ->filters([
@@ -193,7 +253,7 @@ class InventoryTransactionResource extends Resource
                     ->relationship('performedBy', 'id')
                     ->label('Employee')
                     ->indicator('Employee')
-                    ->getOptionLabelFromRecordUsing(fn ($record) => $record->user->name ?? 'Unknown')
+                    ->getOptionLabelFromRecordUsing(fn($record) => $record->user->name ?? 'Unknown')
                     ->preload()
                     ->searchable(),
                 Filter::make('performed_at')
@@ -212,11 +272,11 @@ class InventoryTransactionResource extends Resource
                         return $query
                             ->when(
                                 $data['performed_from'],
-                                fn (Builder $query, $date): Builder => $query->whereDate('performed_at', '>=', $date),
+                                fn(Builder $query, $date): Builder => $query->whereDate('performed_at', '>=', $date),
                             )
                             ->when(
                                 $data['performed_until'],
-                                fn (Builder $query, $date): Builder => $query->whereDate('performed_at', '<=', $date),
+                                fn(Builder $query, $date): Builder => $query->whereDate('performed_at', '<=', $date),
                             );
                     })
                     ->label('Date Range'),

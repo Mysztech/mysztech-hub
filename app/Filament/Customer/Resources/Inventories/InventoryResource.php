@@ -299,15 +299,17 @@ class InventoryResource extends Resource
                                         if ($type == TransactionTypeEnum::In()->value) {
                                             $set('stock_after', $current + $state);
                                             $totalCost = $unitCost * ($current + $state);
+                                            $set('difference_quantity', $state);
                                         } elseif ($type == TransactionTypeEnum::Out()->value) {
                                             $set('stock_after', $current - $state);
                                             $totalCost = $unitCost * ($current - $state);
+                                            $set('difference_quantity', -$state);
                                         } else {
                                             $set('stock_after', $state);
                                             $totalCost = $unitCost * $state;
+                                            $set('difference_quantity', $state - $current);
                                         }
 
-                                        $set('difference_quantity', $state);
                                         $set('total_cost', number_format($totalCost, 2, '.', ''));
                                     }),
 
