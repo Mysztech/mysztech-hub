@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Enums\RoleEnum;
 use App\Models\RoleGroup;
 
 class RoleGroupObserver
@@ -19,7 +20,13 @@ class RoleGroupObserver
      */
     public function updated(RoleGroup $roleGroup): void
     {
-        $roleGroup->staffs()->touch();
+        $roleGroup->staffs()->each(function ($staff) use ($roleGroup) {
+            $roles = $roleGroup->roles;
+            $user = $staff->user;
+            $user->syncPermissions($roles);
+            $staff->user->assignRole(RoleEnum::Staff()->label);
+            $user->update(['updated_at' => now()]);
+        });
     }
 
     /**
