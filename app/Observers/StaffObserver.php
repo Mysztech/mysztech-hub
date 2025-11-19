@@ -21,27 +21,17 @@ class StaffObserver
     //  * Handle the Staff "deleting" event.
     //  * Delete all related relationships before the staff record is deleted.
     //  */
-    // public function deleting(Staff $staff): void
-    // {
-    //     // Delete related sales
-    //     $staff->sales()->delete();
+    public function deleting(Staff $staff): void
+    {
+   
 
-    //     // Delete related receipts
-    //     $staff->receipts()->delete();
+        // Detach outlets relationship
+        $staff->outlets()->detach();
 
-    //     // Delete related cash managements
-    //     $staff->cashManagements()->delete();
-
-    //     // Delete related timecards
-    //     $staff->timecards()->delete();
-
-    //     // Detach outlets relationship
-    //     $staff->outlets()->detach();
-
-    //     // Note: For shifts where staff is opened_by or closed_by,
-    //     // consider setting those fields to null instead of deleting shifts
-    //     // Uncomment below if you want to clear those references:
-    //     // $staff->shiftsOpened()->update(['opened_by' => null]);
-    //     // $staff->shiftsClosed()->update(['closed_by' => null]);
-    // }
+        // Note: For shifts where staff is opened_by or closed_by,
+        // consider setting those fields to null instead of deleting shifts
+        // Uncomment below if you want to clear those references:
+        $staff->shiftsOpened()->update(['opened_by' => null]);
+        $staff->shiftsClosed()->update(['closed_by' => null]);
+    }
 }
