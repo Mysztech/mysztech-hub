@@ -574,6 +574,9 @@ class ItemResource extends Resource
 
                             //BLOCK if tracking is enabled
                             if ($record->tracking_enabled) {
+
+                                
+                                $action->halt();
                                 Notification::make()
 
 
@@ -583,7 +586,6 @@ class ItemResource extends Resource
                                     ->body("Item '{$record->name}' cannot be deleted because tracking is enabled.")
                                     ->send();
 
-                                $action->halt();
                                 return;
                             }
                         }
