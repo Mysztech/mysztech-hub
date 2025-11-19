@@ -25,9 +25,9 @@ class EditItem extends EditRecord
                 ->modalIcon('heroicon-o-trash')
                 ->icon('heroicon-o-trash')
                 ->label('Delete item')
-                ->modalDescription('Are you sure you\'d like to delete this item? This cannot be undone.')
+                ->modalDescription('Are you sure you\'d like to delete this item? This cannot be undone. Please note that Items with *Tracking Enabled* cannot be deleted. Please disable tracking')
                 ->modalSubmitActionLabel('Yes, delete it')
-                ->using(function ($record) {
+                ->using(function ($record, $action) {
                     if ($record->tracking_enabled) {
                         Notification::make()
                             ->danger()
@@ -35,7 +35,7 @@ class EditItem extends EditRecord
                             ->body('This item has tracking enabled. Please disable tracking first before deleting.')
                             ->send();
 
-                        return false; // 100% cancels delete in all environments
+                        $action->cancel(); // 100% cancels delete in all environments
                     }
                     return $record->delete();
                 }),
