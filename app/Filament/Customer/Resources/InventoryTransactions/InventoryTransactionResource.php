@@ -94,7 +94,7 @@ class InventoryTransactionResource extends Resource
                 TextColumn::make('quantity')
                     ->label('Quantity')
                     ->alignCenter()
-                    ->numeric(decimalPlaces: 3)
+                    ->numeric(decimalPlaces: 2)
                     ->sortable(),
 
                 TextColumn::make('counted_quantity')
@@ -124,10 +124,10 @@ class InventoryTransactionResource extends Resource
                         }
 
                         // Green badge for Stock In and positive Stock Adjustment
-                        if (
-                            $record->type === TransactionTypeEnum::In() ||
+                        if ($record->type === TransactionTypeEnum::In() ||
                             ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity > 0)
-                        ) {
+                        ) 
+                        {
                             return 'success';
                         }
 
@@ -175,20 +175,24 @@ class InventoryTransactionResource extends Resource
 
                 TextColumn::make('unit_cost')
                     ->label('Unit Cost')
+                    ->prefix('RM ')
                     ->alignCenter()
-                    ->money()
+                    // ->money()
+                    ->numeric(decimalPlaces: 2)
                     ->sortable(),
 
                 TextColumn::make('total_cost')
                     ->label('Total Cost')
                     ->alignCenter()
-                    ->money()
+                    ->prefix('RM ')
+                    // ->money()
+                    ->numeric(decimalPlaces: 2)
                     ->sortable(),
 
                 TextColumn::make('stock_after')
                     ->label('After Stock')
                     ->alignCenter()
-                    ->numeric(decimalPlaces: 3)
+                    ->numeric(decimalPlaces: 2)
                     ->sortable(),
 
                 TextColumn::make('reason')

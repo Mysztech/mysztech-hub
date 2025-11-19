@@ -583,7 +583,7 @@ class ItemResource extends Resource
                                     ->body("Item '{$record->name}' cannot be deleted because tracking is enabled.")
                                     ->send();
 
-                                $action->cancel();
+                                $action->halt();
                                 return;
                             }
                         }
