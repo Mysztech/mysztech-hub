@@ -44,7 +44,7 @@ class InventoryResource extends Resource
     {
         return $table
             ->defaultSort('name')
-            ->modifyQueryUsing(fn ($query) => $query->where('is_enabled', true))
+            ->modifyQueryUsing(fn($query) => $query->where('is_enabled', true))
             ->columns([
                 TextColumn::make('no')
                     ->rowIndex(),
@@ -99,7 +99,7 @@ class InventoryResource extends Resource
                     ->label('Stock Details')
                     ->icon('heroicon-o-eye')
                     ->slideOver()
-                    ->modalHeading(fn (Inventory $record) => 'Stock Details - '.$record->name)
+                    ->modalHeading(fn(Inventory $record) => 'Stock Details - ' . $record->name)
                     ->modalDescription('Stock levels across all outlets')
                     ->modalWidth('xl')
                     ->schema([
@@ -116,13 +116,13 @@ class InventoryResource extends Resource
                                                         ->label('Outlet')
                                                         ->hiddenLabel()
                                                         ->columnSpan(1)
-                                                        ->formatStateUsing(fn ($record) => $record->name)
+                                                        ->formatStateUsing(fn($record) => $record->name)
                                                         ->disabled(),
                                                     TextInput::make('current_quantity')
                                                         ->label('Quantity')
                                                         ->hiddenLabel()
                                                         ->columnSpan(1)
-                                                        ->formatStateUsing(fn ($record) => $record->pivot->current_quantity)
+                                                        ->formatStateUsing(fn($record) => $record->pivot->current_quantity)
                                                         ->numeric()
                                                         ->disabled(),
                                                 ]
@@ -148,25 +148,62 @@ class InventoryResource extends Resource
                 Action::make('stockAdjustment')
                     ->label('Adjust Stock')
                     ->icon('heroicon-o-arrow-path-rounded-square')
-                    ->modalHeading(fn (Inventory $record) => 'Stock Adjustment - '.$record->item?->name.($record->variant?->name ? ' ('.$record->variant->name.')' : ''))
+                    ->modalHeading(fn(Inventory $record) => 'Stock Adjustment - ' . $record->item?->name . ($record->variant?->name ? ' (' . $record->variant->name . ')' : ''))
                     ->modalWidth('7xl')
                     ->fillForm(function (Inventory $record) {
-                        $item = Item::where('inventory_id', $record->id)
-                            ->orWhere('variant_option_json', 'like', '%'.$record->id.'%')->first();
-                        $variant = $variant = array_filter($item->variant_option_json ?? [], fn ($u) => $u['inventory_id'] == $record->id);
 
+                        // ---- GET THE ITEM (normal or variant owner) ----
+                        $item = Item::where('inventory_id', $record->id)
+                            ->orWhere('variant_option_json', 'like', '%' . $record->id . '%')
+                            ->first();
+
+                        // If somehow no item found, avoid errors
+                        if (! $item) {
+                            return [
+                                'type' => TransactionTypeEnum::Adjustment()->value,
+                                'company_id' => $record->company_id,
+                                'inventory_id' => $record->id,
+                                'quantity' => $record->current_quantity,
+                                'stock_after' => $record->current_quantity,
+                                'counted_quantity' => 0.000,
+                                'unit_cost' => 0.00,
+                                'total_cost' => 0.00,
+                                'measurement' => 'Item',
+                            ];
+                        }
+
+                        // ---- EXTRACT VARIANT IF THIS INVENTORY BELONGS TO A VARIANT ----
+                        $variantList = array_filter(
+                            $item->variant_option_json ?? [],
+                            fn($u) => ($u['inventory_id'] ?? null) == $record->id
+                        );
+
+                        // Get cost safely from variant if exists
+                        $variantCost = null;
+
+                        if (!empty($variantList)) {
+                            $firstKey = array_key_first($variantList);        // Old or new data safe
+                            $variantCost = $variantList[$firstKey]['cost'] ?? null;
+                        }
+
+                        // Fallback to item base cost
+                        $unitCost = $variantCost ?? $item->cost ?? 0.00;
+
+
+                        // ---- RETURN CLEAN STATE ----
                         return [
-                            'type' => TransactionTypeEnum::Adjustment()->value,
-                            'company_id' => $record->company_id,
-                            'inventory_id' => $record->id,
-                            'quantity' => $record->current_quantity,
-                            'stock_after' => $record->current_quantity,
+                            'type'             => TransactionTypeEnum::Adjustment()->value,
+                            'company_id'       => $record->company_id,
+                            'inventory_id'     => $record->id,
+                            'quantity'         => $record->current_quantity,
+                            'stock_after'      => $record->current_quantity,
                             'counted_quantity' => 0.000,
-                            'unit_cost' => ($variant[0] ?? null)['cost'] ?? $item->cost,
-                            'total_cost' => 0.000,
-                            'measurement' => ItemSoldByEnum::from($item->sold_by)->label,
+                            'unit_cost'        => number_format($unitCost, 2, '.', ''),
+                            'total_cost'       => 0.000,
+                            'measurement'      => ItemSoldByEnum::from($item->sold_by)->label,
                         ];
                     })
+
                     ->schema([
                         Section::make('Stock Details')
                             ->schema([
@@ -179,10 +216,10 @@ class InventoryResource extends Resource
 
                                 TextInput::make('Item Name')
                                     ->disabled()
-                                    ->formatStateUsing(fn (Inventory $record) => $record->name),
+                                    ->formatStateUsing(fn(Inventory $record) => $record->name),
 
                                 Select::make('outlet_id')
-                                    ->options(fn (Inventory $record) => $record->outlets()->get()->pluck('name', 'id'))
+                                    ->options(fn(Inventory $record) => $record->outlets()->get()->pluck('name', 'id'))
                                     ->label('Outlet')
                                     ->searchable()
                                     ->live()
@@ -375,7 +412,7 @@ class InventoryResource extends Resource
                 Action::make('viewTransactions')
                     ->label('History')
                     ->icon('heroicon-o-clock')
-                    ->url(fn (Inventory $record) => route('filament.customer.resources.inventory-transactions.index', ['search' => /* 'item.name=' */ $record->name, 'id' => $record->id]))
+                    ->url(fn(Inventory $record) => route('filament.customer.resources.inventory-transactions.index', ['search' => /* 'item.name=' */ $record->name, 'id' => $record->id]))
                     ->openUrlInNewTab(),
             ]);
     }
