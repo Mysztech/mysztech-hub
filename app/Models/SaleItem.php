@@ -41,6 +41,7 @@ class SaleItem extends Model
         'created_at',
         'updated_at',
         'tax_included_after_discount',
+        'sale_modifier_count',
     ];
 
     protected $casts = [

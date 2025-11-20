@@ -19,6 +19,7 @@ class SaleModifierResource extends BaseResource
             'id' => $this->id,
             'sale_item_id' => $this->sale_item_id,
             'modifier_id' => $this->modifier_id,
+            'sale_modifier_option_count' => $this->sale_modifier_option_count,
             'created_at' =>$this->created_at,
             'updated_at' =>$this->updated_at,
         ];
