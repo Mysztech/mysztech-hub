@@ -3,10 +3,6 @@
 namespace App\Http\Resources\v1;
 
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
-use App\Http\Resources\v1\PredefinedOrderResource;
-use App\Http\Resources\v1\OrderOptionResource;
-use App\Http\Resources\v1\OutletResource;
 
 class SaleResource extends BaseResource
 {
@@ -26,13 +22,14 @@ class SaleResource extends BaseResource
             'predefined_order_id' => $this->predefined_order_id,
             'order_option_id' => $this->order_option_id,
             'outlet_id' => $this->outlet_id,
+            'sale_item_ids_to_print' => $this->sale_item_ids_to_print != null ? json_encode($this->sale_item_ids_to_print) : null,
             'name' => $this->name,
             'remarks' => $this->remarks,
             'total_price' => $this->total_price,
             'sale_item_count' => $this->sale_item_count,
             'charged_at' => $this->charged_at,
-            'created_at' =>$this->created_at,
-            'updated_at' =>$this->updated_at,
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
         ];
     }
 }

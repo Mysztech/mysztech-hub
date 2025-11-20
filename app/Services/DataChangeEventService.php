@@ -135,7 +135,7 @@ class DataChangeEventService
         $shiftIds = [];
 
         // Case : For realtionship with staff
-        if (method_exists($model, 'staff')) {
+        if (method_exists($model, 'staff') && $model->staff_id) {
             $staff = $model->staff()->with('outlets')->get();
             $outlets = $staff->flatMap->outlets->unique('id')->values();
 
@@ -143,7 +143,9 @@ class DataChangeEventService
                 return $this->getActiveShiftsForOutlet($outlet);
             })->values()->all();
 
-            return $shiftIds;
+            if (!empty($shiftIds)) {
+                return $shiftIds;
+            }
         }
 
         // Case 1: Model directly belongs to a shift

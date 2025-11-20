@@ -28,6 +28,7 @@ class Sale extends Model
         'predefined_order_id',
         'order_option_id',
         'outlet_id',
+        'sale_item_ids_to_print',
         'name',
         'remarks',
         'total_price',
@@ -43,6 +44,7 @@ class Sale extends Model
         'created_at' => 'datetime',
         'updated_at' => 'datetime',
         'charged_at' => 'datetime',
+        'sale_item_ids_to_print' => 'array',
     ];
 
     /**
