@@ -227,7 +227,6 @@ class InventoryTransactionResource extends Resource
 
             ])
             ->filters([
-
                 SelectFilter::make('outlet_id')
                     ->native(false)
                     ->relationship('outlet', 'name')
@@ -284,7 +283,9 @@ class InventoryTransactionResource extends Resource
                             );
                     })
                     ->label('Date Range'),
-            ], FiltersLayout::AboveContentCollapsible)
+            ], 
+            // FiltersLayout::AboveContentCollapsible
+            )
             ->defaultSort('performed_at', 'desc')
             ->paginated([10, 25, 50, 100]);
     }
