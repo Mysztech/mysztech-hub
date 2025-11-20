@@ -17,6 +17,7 @@ class SaleItemController extends Controller
     {
         $take = request()->get('take', 10);
         $lastSyncAt = request()->header('last-sync-at');
+        $chargedAt = request()->header('charged-at', true);
 
         try {
 
@@ -24,6 +25,9 @@ class SaleItemController extends Controller
 
             if ($lastSyncAt) {
                 $query->where('updated_at', '>', $lastSyncAt);
+            }
+            if (!$chargedAt || $chargedAt = "false") {
+                $query->whereHas('sale', fn($p0) =>  $p0->whereNull('charged_at'));
             }
 
             $data = $query->whereHas('sale')->paginate($take);
