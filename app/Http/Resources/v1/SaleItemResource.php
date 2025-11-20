@@ -35,6 +35,7 @@ class SaleItemResource extends BaseResource
             'total_after_disc_and_tax' => $this->total_after_disc_and_tax,
             'tax_included_after_discount' => $this->tax_included_after_discount,
             'comments' => $this->comments,
+            'sale_modifier_count' => $this->sale_modifier_count,
             'modifier_json' => $this->modifier_json != null ? json_encode($this->modifier_json) : null,
             'variant_option_json' => $this->variant_option_json != null ? json_encode($this->variant_option_json) : null,
             'created_at' =>$this->created_at,
