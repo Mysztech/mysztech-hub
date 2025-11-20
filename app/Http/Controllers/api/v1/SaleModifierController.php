@@ -17,12 +17,16 @@ class SaleModifierController extends Controller
     {
         $take = request()->get('take', 10);
         $lastSyncAt = request()->header('last-sync-at');
+        $chargedAt = request()->header('charged-at', true);
 
         try {
             $query = SaleModifier::query();
 
             if ($lastSyncAt) {
                 $query->where('updated_at', '>', $lastSyncAt);
+            }
+            if (!$chargedAt || $chargedAt = "false") {
+                $query->whereHas('saleItem',fn($p0) => $p0->whereHas('sale',fn($p0) => $p0->whereNull('charged_at')));
             }
 
             $data = $query->whereHas('saleItem')->whereHas('modifier')->paginate($take);
