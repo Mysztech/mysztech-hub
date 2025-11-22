@@ -36,6 +36,7 @@ class CashManagementController extends Controller
                 null,
                 $this->apiPaginator($data)
             );
+            
         } catch (Throwable $th) {
             // Error handling
             return $this->return_api(
