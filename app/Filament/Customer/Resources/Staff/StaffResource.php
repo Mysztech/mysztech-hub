@@ -31,6 +31,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Facades\Auth;
 
 class StaffResource extends Resource
 {
@@ -61,7 +62,7 @@ class StaffResource extends Resource
                                 // allow edit role only if there are more than one owner in the company
                                 if ($context == 'edit' && $record->roleGroup->name == SystemRoleEnum::Owner()->label) {
                                     $company = $record->company;
-                                    $ownerCount = $company->staffs()->whereHas('roleGroup', fn ($q) => $q->where('name', SystemRoleEnum::Owner()->label))->count();
+                                    $ownerCount = $company->staffs()->whereHas('roleGroup', fn($q) => $q->where('name', SystemRoleEnum::Owner()->label))->count();
                                     if ($ownerCount <= 1) {
                                         return true;
                                     }
@@ -87,7 +88,23 @@ class StaffResource extends Resource
 
                         ComponentsOtpInput::make('pin')
                             ->numberInput(6)
-                            ->unique(column: 'pin', ignoreRecord: true)
+                            ->rules([
+                                function ($record) {
+                                    return function (string $attribute, $value, $fail) use ($record) {
+
+                                        $ignoreId = $record?->id;
+
+                                        $exists = Staff::where('pin', $value)
+                                            ->where('company_id', Auth::user()->staff->company_id)
+                                            ->when($ignoreId, fn($q) => $q->where('id', '!=', $ignoreId))
+                                            ->exists();
+
+                                        if ($exists) {
+                                            $fail('This pin has already been taken.');
+                                        }
+                                    };
+                                },
+                            ])
                             ->validationMessages([
                                 'unique' => 'The pin has already been taken.',
                             ])
@@ -122,15 +139,15 @@ class StaffResource extends Resource
                                     ->columnSpan(2),
                                 TextInput::make('user.email')
                                     ->email()
-                                    ->unique(column: 'email', table: 'users', ignorable: fn ($record, $operation) => $operation == 'edit' ? User::find($record['user_id']) : null)
+                                    ->unique(column: 'email', table: 'users', ignorable: fn($record, $operation) => $operation == 'edit' ? User::find($record['user_id']) : null)
                                     ->placeholder('Ex: email@example.com')
                                     ->columnSpan(2),
                                 TextInput::make('user.phone_no')
                                     ->placeholder('Ex: 0123456789')
                                     ->columnSpan(2),
                                 TextInput::make('user.password')
-                                    ->dehydrated(fn (?string $state): bool => filled($state))
-                                    ->required(fn (string $operation): bool => $operation === 'create')
+                                    ->dehydrated(fn(?string $state): bool => filled($state))
+                                    ->required(fn(string $operation): bool => $operation === 'create')
                                     ->password()
                                     ->revealable()
                                     ->confirmed()
@@ -154,8 +171,8 @@ class StaffResource extends Resource
                                     ->placeholder('Password'),
 
                                 TextInput::make('user.password_confirmation')
-                                    ->dehydrated(fn (?string $state): bool => filled($state))
-                                    ->required(fn (string $operation): bool => $operation === 'create')
+                                    ->dehydrated(fn(?string $state): bool => filled($state))
+                                    ->required(fn(string $operation): bool => $operation === 'create')
                                     ->visible(function (Get $get) {
                                         // Get role group id
                                         $roleGroupId = $get('role_group_id');
@@ -192,7 +209,7 @@ class StaffResource extends Resource
                             ->hiddenLabel()
                             ->relationship(titleAttribute: 'name')
                             ->selectAllAction(
-                                fn (Action $action) => $action->label('Select all outlets'),
+                                fn(Action $action) => $action->label('Select all outlets'),
                             )
                             ->bulkToggleable(),
 
@@ -235,7 +252,7 @@ class StaffResource extends Resource
                 TextColumn::make('roleGroup.name')
                     ->label('Role')
                     ->placeholder('N/A')
-                    ->formatStateUsing(fn (string $state): string => __(ucwords($state)))
+                    ->formatStateUsing(fn(string $state): string => __(ucwords($state)))
                     ->badge(),
 
                 TextColumn::make('currentShift.pos_device_name')
@@ -248,10 +265,10 @@ class StaffResource extends Resource
             ->filters([
                 SelectFilter::make('role_group')
                     ->label('Role')
-                    ->relationship('roleGroup', 'name', fn (Builder $query) => $query->where('name', '!=', RoleEnum::SuperAdmin()->label))
+                    ->relationship('roleGroup', 'name', fn(Builder $query) => $query->where('name', '!=', RoleEnum::SuperAdmin()->label))
                     ->preload()
                     ->native(false)
-                    ->getOptionLabelFromRecordUsing(fn (Model $record) => ucwords($record->name)),
+                    ->getOptionLabelFromRecordUsing(fn(Model $record) => ucwords($record->name)),
             ])
             ->recordActions([
                 EditAction::make(),
@@ -259,7 +276,7 @@ class StaffResource extends Resource
                     ->label('Remove Shift')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
-                    ->visible(fn (Staff $record) => $record->current_shift_id !== null)
+                    ->visible(fn(Staff $record) => $record->current_shift_id !== null)
                     ->action(function (Staff $record) {
                         $record->update(['current_shift_id' => null]);
                         Notification::make()
