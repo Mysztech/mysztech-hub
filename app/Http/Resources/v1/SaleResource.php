@@ -23,6 +23,7 @@ class SaleResource extends BaseResource
             'order_option_id' => $this->order_option_id,
             'outlet_id' => $this->outlet_id,
             'sale_item_ids_to_print' => $this->sale_item_ids_to_print != null ? json_encode($this->sale_item_ids_to_print) : null,
+            'sale_item_ids_to_print_void' => $this->sale_item_ids_to_print_void != null ? json_encode($this->sale_item_ids_to_print_void) : null,
             'name' => $this->name,
             'remarks' => $this->remarks,
             'total_price' => $this->total_price,
