@@ -17,7 +17,7 @@ class SaleController extends Controller
     {
         $take = request()->get('take', 10);
         $lastSyncAt = request()->header('last-sync-at');
-        $chargedAt = request()->header('charged-at', true);
+        // $chargedAt = request()->header('charged-at', true);
 
         try {
             // Start the query
@@ -27,9 +27,11 @@ class SaleController extends Controller
                 $query->where('updated_at', '>', $lastSyncAt);
             }
             
-            if (!$chargedAt  || $chargedAt === "false") {
-                $query->whereNull('charged_at');
-            }
+           $query->whereNull('charged_at');
+
+            // if (!$chargedAt  || $chargedAt === "false") {
+            //     $query->whereNull('charged_at');
+            // }
 
             // Paginate the results
             $data = $query->paginate($take);
