@@ -17,23 +17,45 @@ class SaleModifierController extends Controller
     {
         $take = request()->get('take', 10);
         $lastSyncAt = request()->header('last-sync-at');
-        $chargedAt = request()->header('charged-at', true);
 
         try {
             $query = SaleModifier::query();
 
+            // last-sync filter
             if ($lastSyncAt) {
                 $query->where('updated_at', '>', $lastSyncAt);
             }
-            if (!$chargedAt || $chargedAt = "false") {
-                $query->whereHas('saleItem',fn($p0) => $p0->whereHas('sale',fn($p0) => $p0->whereNull('charged_at')));
-            }
 
-            $data = $query->whereHas('saleItem')->whereHas('modifier')->paginate($take);
+            // Always filter by charged_at = NULL using relation chain:
+            // SaleModifier -> SaleItem -> Sale
+            $query->whereHas('saleItem', function ($saleItemQuery) {
+                $saleItemQuery->whereHas('sale', function ($saleQuery) {
+                    $saleQuery->whereNull('charged_at');
+                });
+            });
 
-            return $this->return_paginated_api(true, Response::HTTP_OK, null, SaleModifierResource::collection($data), null, $this->apiPaginator($data));
+            // Ensure relationships exist
+            $data = $query
+                ->whereHas('saleItem')
+                ->whereHas('modifier')
+                ->paginate($take);
+
+            return $this->return_paginated_api(
+                true,
+                Response::HTTP_OK,
+                null,
+                SaleModifierResource::collection($data),
+                null,
+                $this->apiPaginator($data)
+            );
         } catch (Throwable $th) {
-            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+            return $this->return_api(
+                false,
+                Response::HTTP_INTERNAL_SERVER_ERROR,
+                $th->getMessage(),
+                null,
+                null
+            );
         }
     }
 }
