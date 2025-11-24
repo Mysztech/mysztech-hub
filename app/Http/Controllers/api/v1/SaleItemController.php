@@ -17,19 +17,22 @@ class SaleItemController extends Controller
     {
         $take = request()->get('take', 10);
         $lastSyncAt = request()->header('last-sync-at');
-        $chargedAt = request()->header('charged-at', true);
 
         try {
 
             $query = SaleItem::query();
 
+            // Sync filter
             if ($lastSyncAt) {
                 $query->where('updated_at', '>', $lastSyncAt);
             }
-            if (!$chargedAt || $chargedAt = "false") {
-                $query->whereHas('sale', fn($p0) =>  $p0->whereNull('charged_at'));
-            }
 
+            // ALWAYS: Return only items whose parent sale has charged_at = null
+            $query->whereHas('sale', function ($q) {
+                $q->whereNull('charged_at');
+            });
+
+            // Ensure Sale exists
             $data = $query->whereHas('sale')->paginate($take);
 
             return $this->return_paginated_api(true, Response::HTTP_OK, null, SaleItemResource::collection($data), null, $this->apiPaginator($data));
