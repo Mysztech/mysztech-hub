@@ -26,10 +26,10 @@ final class TaxOptionEnum extends Enum
     protected static function values(): array
     {
         return [
-            'ToAllItems' => 3,
-            'ToSelectedItems' => 4,
-            'ToSelectedCategories' => 5,
-            'DontApply' => 6,
+            'ToAllItems' => 1,
+            'ToSelectedItems' => 2,
+            'ToSelectedCategories' => 3,
+            'DontApply' => 4,
         ];
     }
 }
