@@ -11,10 +11,10 @@
             <div>
                 <h4 class="text-white font-semibold mb-4">Product</h4>
                 <ul class="space-y-2 text-sm">
-                    <li><a href="#features" class="hover:text-white transition">Features</a></li>
-                    <li><a href="#how-it-works" class="hover:text-white transition">How It Works</a></li>
-                    <li><a href="#faq" class="hover:text-white transition">FAQ</a></li>
-                    <li><a href="#" class="hover:text-white transition">Pricing</a></li>
+                    <li><a href="/#features" class="hover:text-white transition">Features</a></li>
+                    <li><a href="/#how-it-works" class="hover:text-white transition">How It Works</a></li>
+                    <li><a href="/#faq" class="hover:text-white transition">FAQ</a></li>
+                    <li><a href="/#contact" class="hover:text-white transition">Pricing</a></li>
                 </ul>
             </div>
             
