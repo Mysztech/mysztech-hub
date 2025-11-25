@@ -24,20 +24,9 @@ class InventoryTransactionController extends Controller
         // $outletId = request()->get('outlet', null);
 
         try {
-            // Initialize the query
-            $query = InventoryTransaction::query();
 
-            // // Apply filter if outletId is provided
-            // if ($outletId) {
-            //     $query->whereHas('outlets', fn($q) => $q->where('outlets.id', $outletId));
-            // }
-
-            if ($lastSyncAt) {
-                $query->where('updated_at', '>', $lastSyncAt);
-            }
-
-            // Paginate the results
-            $data = $query->paginate($take);
+            // Paginate the results (empty result)
+            $data = InventoryTransaction::whereRaw('1 = 0')->paginate($take);
 
             // Return paginated response using ApiPaginatorTrait and DiscountResource
             return $this->return_paginated_api(
