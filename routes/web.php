@@ -13,10 +13,13 @@ Route::get('/', function () {
     return view('landing.index');
 })->middleware('guest');
 
+Route::get('/privacy-policy', function () {
+    return view('landing.privacy-policy');
+})->name('privacy-policy');
+
 Route::redirect('laravel/login', '/login')->name('login');
 
 Route::post('/contact', [ContactController::class, 'submit'])->name('contact.submit');
-
 
 // to access file payment attachment
 Route::get('/img/receipt/serve/{fileName}', [FileAccessController::class, 'receiptServe']);

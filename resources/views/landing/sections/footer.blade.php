@@ -33,7 +33,7 @@
             <div>
                 <h4 class="text-white font-semibold mb-4">Legal</h4>
                 <ul class="space-y-2 text-sm">
-                    <li><a href="#" class="hover:text-white transition">Privacy Policy</a></li>
+                    <li><a href="{{ route('privacy-policy') }}" class="hover:text-white transition">Privacy Policy</a></li>
                     <li><a href="#" class="hover:text-white transition">Terms of Service</a></li>
                     <li><a href="#" class="hover:text-white transition">Cookie Policy</a></li>
                     <li><a href="#" class="hover:text-white transition">Security</a></li>
