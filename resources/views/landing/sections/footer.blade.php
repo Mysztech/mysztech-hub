@@ -11,10 +11,10 @@
             <div>
                 <h4 class="text-white font-semibold mb-4">Product</h4>
                 <ul class="space-y-2 text-sm">
-                    <li><a href="#features" class="hover:text-white transition">Features</a></li>
-                    <li><a href="#how-it-works" class="hover:text-white transition">How It Works</a></li>
-                    <li><a href="#faq" class="hover:text-white transition">FAQ</a></li>
-                    <li><a href="#" class="hover:text-white transition">Pricing</a></li>
+                    <li><a href="/#features" class="hover:text-white transition">Features</a></li>
+                    <li><a href="/#how-it-works" class="hover:text-white transition">How It Works</a></li>
+                    <li><a href="/#faq" class="hover:text-white transition">FAQ</a></li>
+                    <li><a href="/#contact" class="hover:text-white transition">Pricing</a></li>
                 </ul>
             </div>
             
@@ -33,7 +33,7 @@
             <div>
                 <h4 class="text-white font-semibold mb-4">Legal</h4>
                 <ul class="space-y-2 text-sm">
-                    <li><a href="#" class="hover:text-white transition">Privacy Policy</a></li>
+                    <li><a href="{{ route('privacy-policy') }}" class="hover:text-white transition">Privacy Policy</a></li>
                     <li><a href="#" class="hover:text-white transition">Terms of Service</a></li>
                     <li><a href="#" class="hover:text-white transition">Cookie Policy</a></li>
                     <li><a href="#" class="hover:text-white transition">Security</a></li>

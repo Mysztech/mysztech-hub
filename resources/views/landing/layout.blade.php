@@ -58,7 +58,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', function() {
-        const navLinks = document.querySelectorAll('a[href^="#"]');
+        const navLinks = document.querySelectorAll('a[href*="#"]');
         
         navLinks.forEach(link => {
             link.addEventListener('click', function(e) {
@@ -66,7 +66,9 @@
                 
                 if (href === '#') return;
                 
-                const target = document.querySelector(href);
+                // Extract the hash part from both formats (#section or /#section)
+                const hashPart = href.includes('/#') ? href.split('/#')[1] : href.replace('#', '');
+                const target = document.getElementById(hashPart);
                 
                 if (target) {
                     e.preventDefault();
@@ -76,14 +78,14 @@
                         block: 'start'
                     });
                     
-                    window.history.pushState(null, null, href);
+                    window.history.pushState(null, null, `#${hashPart}`);
                 }
             });
         });
 
         function updateActiveLink() {
             const sections = document.querySelectorAll('[id]');
-            const navLinks = document.querySelectorAll('a[href^="#"]');
+            const navLinks = document.querySelectorAll('a[href*="#"]');
             
             let current = '';
             sections.forEach(section => {
@@ -97,7 +99,8 @@
                 link.classList.remove('text-gray-900', 'dark:text-white', 'font-semibold');
                 link.classList.add('text-gray-600', 'dark:text-gray-400');
                 
-                if (link.getAttribute('href') === `#${current}`) {
+                const href = link.getAttribute('href');
+                if (href === `#${current}` || href === `/#${current}`) {
                     link.classList.remove('text-gray-600', 'dark:text-gray-400');
                     link.classList.add('text-gray-900', 'dark:text-white', 'font-semibold');
                 }
