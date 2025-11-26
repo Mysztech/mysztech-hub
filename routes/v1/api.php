@@ -7,6 +7,7 @@ use App\Http\Controllers\api\v1\CategoryController;
 use App\Http\Controllers\api\v1\CategoryDiscountController;
 use App\Http\Controllers\api\v1\CategoryTaxController;
 use App\Http\Controllers\api\v1\CustomerController;
+use App\Http\Controllers\api\v1\DeletedModelController;
 use App\Http\Controllers\api\v1\DiscountController;
 use App\Http\Controllers\api\v1\DiscountItemController;
 use App\Http\Controllers\api\v1\EmailController;
@@ -112,6 +113,9 @@ Route::prefix('v1')->group(function () {
 
         // Customers
         Route::get('customers/list', [CustomerController::class, 'list'])->name('listCustomers');
+
+        //Deleted Models
+        Route::get('/deleted-models', [DeletedModelController::class, 'list']);
 
         // Discounts and Discount Items
         Route::get('discounts/list', [DiscountController::class, 'list'])->name('listDiscounts');
