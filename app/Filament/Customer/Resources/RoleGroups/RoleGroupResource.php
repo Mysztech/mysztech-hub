@@ -66,7 +66,7 @@ class RoleGroupResource extends Resource
                             ]),
                     ]),
 
-                Section::make('Back Office')->schema(array_map(function ($perm) {
+                Section::make('MANAGEMENT HUB')->schema(array_map(function ($perm) {
                     if ($perm != PermissionEnum::AccessBackOffice()) {
                         return Toggle::make($perm)->label(PermissionEnum::from($perm)->label)
                             ->disabled(fn ($get) => ! $get(PermissionEnum::AccessBackOffice()));
@@ -85,7 +85,7 @@ class RoleGroupResource extends Resource
                     })
                     ->columnSpan(1),
 
-                Section::make('POS Device')->schema(array_map(function ($perm) {
+                Section::make('POS APP')->schema(array_map(function ($perm) {
                     if ($perm != PermissionEnum::AccessPOS()) {
                         return Toggle::make($perm)->label(PermissionEnum::from($perm)->label)
                             ->disabled(fn ($get) => ! $get(PermissionEnum::AccessPOS()));
