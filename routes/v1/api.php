@@ -115,7 +115,7 @@ Route::prefix('v1')->group(function () {
         Route::get('customers/list', [CustomerController::class, 'list'])->name('listCustomers');
 
         //Deleted Models
-        Route::get('/deleted-models', [DeletedModelController::class, 'list']);
+        Route::get('/deleted-models/list', [DeletedModelController::class, 'list']);
 
         // Discounts and Discount Items
         Route::get('discounts/list', [DiscountController::class, 'list'])->name('listDiscounts');
