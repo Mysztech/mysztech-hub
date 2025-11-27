@@ -18,7 +18,6 @@ class DeletedModelResource extends BaseResource
             'id' => $this->id,
             'model' => class_basename($this->model),
             'model_id' => $this->values['id'] ?? null,
-            'item_representation_id' => $this->values['item_representation_id'] ?? null,
             // 'values' => $this->values,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
