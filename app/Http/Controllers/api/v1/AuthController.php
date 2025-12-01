@@ -196,7 +196,7 @@ class AuthController extends Controller
                 $q->where('id', '!=', $posDeviceId);
             })->first();
         if ($currentShift != null) {
-            return $this->return_api(false, Response::HTTP_UNAUTHORIZED, __('You are already logged in for another shift. Please close that shift first before logging into this one.'), null, null);
+            return $this->return_api(false, Response::HTTP_UNAUTHORIZED, __('This staff already logged in on another device or outlet.'), null, null);
         }
 
         $user = $staff->user;
