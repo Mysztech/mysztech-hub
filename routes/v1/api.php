@@ -28,6 +28,7 @@ use App\Http\Controllers\api\v1\PendingChangesController;
 use App\Http\Controllers\api\v1\PosDeviceController;
 use App\Http\Controllers\api\v1\PredefinedOrderController;
 use App\Http\Controllers\api\v1\PrinterSettingController;
+use App\Http\Controllers\api\v1\PrintReceiptCacheController;
 use App\Http\Controllers\api\v1\ReceiptController;
 use App\Http\Controllers\api\v1\ReceiptItemController;
 use App\Http\Controllers\api\v1\ReceiptSettingsController;
@@ -161,6 +162,7 @@ Route::prefix('v1')->group(function () {
 
         // Printer Settings and Department Printers
         Route::get('printer-settings/list', [PrinterSettingController::class, 'list'])->name('listPrinterSettings');
+        Route::get('print-receipt-cache/list', [PrintReceiptCacheController::class, 'list'])->name('listPrintReceiptCache');
         Route::get('department-printers/list', [DepartmentPrinterController::class, 'list'])->name('listDepartmentPrinters');
 
         // Receipts, Receipt Items, and Receipt Settings
