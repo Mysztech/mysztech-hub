@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Customer\Resources\v1\PrintReceiptCache;
+namespace App\Filament\Customer\Resources\PrintReceiptCache;
 
 use App\Models\PosDevice;
 use Illuminate\Http\Request;
@@ -21,5 +21,5 @@ class PrintReceiptCacheResource extends JsonResource
             'updated_at' => $this->updated_at,
         ];
     }
-    
+
 }
