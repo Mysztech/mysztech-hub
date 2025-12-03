@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Resources\v1;
+namespace App\Filament\Customer\Resources\v1\PrintReceiptCache;
 
 use App\Models\PosDevice;
 use Illuminate\Http\Request;
