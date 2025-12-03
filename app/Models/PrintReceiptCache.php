@@ -13,7 +13,7 @@ class PrintReceiptCache extends Model
     protected $table = 'print_receipt_cache';
 
     protected $fillable = [
-        // 'id',
+        'id',
         'sale_id',
         'outlet_id',
         'shift_id',
