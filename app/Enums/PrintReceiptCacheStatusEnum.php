@@ -17,6 +17,7 @@ final class PrintReceiptCacheStatusEnum extends Enum
             'Success' => '1',
             'Pending' => '2',
             'Failed'  => '3',
+            'Canceled' => '4',
         ];
     }
 
@@ -26,6 +27,7 @@ final class PrintReceiptCacheStatusEnum extends Enum
             'Success' => 'Success',
             'Pending' => 'Pending',
             'Failed'  => 'Failed',
+            'Canceled' => 'Canceled',
         ];
     }
 }
