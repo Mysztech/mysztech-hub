@@ -52,6 +52,7 @@ use App\Http\Controllers\api\v1\FeatureController;
 use App\Http\Controllers\api\v1\FeatureCompanyController;
 use App\Http\Controllers\api\v1\InventoryOutletController;
 use App\Http\Controllers\api\v1\InventoryTransactionController;
+use App\Http\Controllers\api\v1\ItemOutletController;
 use App\Http\Controllers\api\v1\OrderOptionTaxController;
 use App\Http\Controllers\api\v1\OutletPaymentTypeController;
 use App\Http\Controllers\api\v1\OutletTaxController;
@@ -139,6 +140,7 @@ Route::prefix('v1')->group(function () {
         Route::get('item-representations/list', [ItemRepresentationController::class, 'list'])->name('listItemRepresentations');
         Route::get('item-taxes/list', [ItemTaxController::class, 'list'])->name('listItemTaxes');
         Route::get('item-modifiers/list', [ItemModifierController::class, 'list'])->name('listItemModifiers');
+        Route::get('item-outlet/list', [ItemOutletController::class, 'list'])->name('listItemOutlet'); 
 
         // Modifiers and Modifier Options
         Route::get('modifiers/list', [ModifierController::class, 'list'])->name('listModifiers');
