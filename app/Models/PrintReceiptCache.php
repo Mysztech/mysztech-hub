@@ -30,6 +30,7 @@ class PrintReceiptCache extends Model
         'created_at',
         'printed_at',
         'updated_at',
+        'pos_device_id',
     ];
 
     protected $casts = [
