@@ -48,4 +48,9 @@ class EditTax extends EditRecord
 
         return $data;
     }
+    protected function mutateFormDataBeforeCreate(array $data): array
+    {
+        dd($data);
+        return $data;
+    }
 }
