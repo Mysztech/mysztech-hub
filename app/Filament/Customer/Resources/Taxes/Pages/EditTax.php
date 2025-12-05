@@ -45,12 +45,8 @@ class EditTax extends EditRecord
         if (!$isOrderOptionChecked) {
             $this->record->orderOptions()->detach();
         }
-
-        return $data;
-    }
-    protected function mutateFormDataBeforeCreate(array $data): array
-    {
         dd($data);
         return $data;
     }
+
 }
