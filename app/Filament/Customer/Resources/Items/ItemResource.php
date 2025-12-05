@@ -83,10 +83,13 @@ class ItemResource extends Resource
 
                                 // auto set associate modifiers
                                 $mods = $get('modifier_options');
-                                $catMods = Category::find($state)->modifiers()->pluck('modifiers.id')->toArray();
-                                $mods = array_merge($mods, $catMods);
-                                $mods = array_values(array_unique($mods));
-                                $set('modifier_options', $mods);
+                                $category = Category::find($state);
+                                if ($category) {
+                                    $catMods = $category->modifiers()->pluck('modifiers.id')->toArray();
+                                    $mods = array_merge($mods, $catMods);
+                                    $mods = array_values(array_unique($mods));
+                                    $set('modifier_options', $mods);
+                                }
                             })
                             ->live()
                             ->native(false),

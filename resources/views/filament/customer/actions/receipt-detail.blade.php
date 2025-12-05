@@ -112,7 +112,7 @@
     </x-filament::input.wrapper>
 
     <div class="grid grid-cols-2 gap-2">
-        <x-filament::button icon="heroicon-m-paper-airplane" wire:click="sendEmail" size="sm" class="w-full">
+        <x-filament::button icon="heroicon-m-paper-airplane"  wire:click="sendEmail" color="success" size="sm" class="text-white w-full">
             Send Receipt
         </x-filament::button>
         <x-filament::button icon="heroicon-m-document-text" wire:click="sendInvoice" size="sm" class="w-full">

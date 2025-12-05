@@ -45,7 +45,8 @@ class EditTax extends EditRecord
         if (!$isOrderOptionChecked) {
             $this->record->orderOptions()->detach();
         }
-
+        // dd($data);
         return $data;
     }
+
 }

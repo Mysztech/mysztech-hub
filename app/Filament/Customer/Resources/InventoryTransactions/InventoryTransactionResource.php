@@ -39,6 +39,7 @@ class InventoryTransactionResource extends Resource
                 TextColumn::make('performed_at')
                     ->label('Date')
                     ->dateTime('M d, Y H:i A')
+                    ->toggleable()
                     ->formatStateUsing(function ($state) {
                         $date = \Carbon\Carbon::parse($state);
 
@@ -58,32 +59,37 @@ class InventoryTransactionResource extends Resource
                     ->formatStateUsing(fn($state, $record) => $state == null ? $record->inventory->name : $state)
                     ->label('Item')
                     ->sortable()
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(),
 
                 TextColumn::make('supplier.name')
                     ->label('Supplier')
                     ->sortable()
                     ->wrap()
                     ->alignCenter()
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(),
 
                 TextColumn::make('outlet.name')
                     ->label('Outlet')
                     ->sortable()
                     ->wrap()
                     ->alignCenter()
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(),
 
                 TextColumn::make('performedBy.user.name')
                     ->label('Employee')
                     ->sortable()
                     ->alignCenter()
                     ->wrap()
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(),
 
                 TextColumn::make('type')
                     ->label('Transaction Type')
                     ->alignCenter()
+                    ->toggleable()
                     ->formatStateUsing(function ($state, InventoryTransaction $record) {
                         $type = TransactionTypeEnum::from($state)->label;
 
@@ -95,11 +101,13 @@ class InventoryTransactionResource extends Resource
                     ->label('Quantity')
                     ->alignCenter()
                     ->numeric(decimalPlaces: 2)
+                    ->toggleable()
                     ->sortable(),
 
                 TextColumn::make('counted_quantity')
                     ->label('Additions')
                     ->alignCenter()
+                    ->toggleable()
                     ->formatStateUsing(function ($state, $record) {
                         // Stock In - show counted_quantity
                         if ($record->type === TransactionTypeEnum::In()) {
@@ -138,6 +146,7 @@ class InventoryTransactionResource extends Resource
                 TextColumn::make('difference_quantity')
                     ->label('Deductions')
                     ->alignCenter()
+                    ->toggleable()
                     ->formatStateUsing(function ($state, InventoryTransaction $record) {
                         // Stock Out - show absolute value
                         if ($record->type === TransactionTypeEnum::Out()) {
@@ -179,11 +188,13 @@ class InventoryTransactionResource extends Resource
                     ->alignCenter()
                     // ->money()
                     ->numeric(decimalPlaces: 2)
+                    ->toggleable()
                     ->sortable(),
 
                 TextColumn::make('total_cost')
                     ->label('Total Cost')
                     ->alignCenter()
+                    ->toggleable()
                     ->prefix('RM ')
                     // ->money()
                     ->numeric(decimalPlaces: 2)
@@ -193,11 +204,13 @@ class InventoryTransactionResource extends Resource
                     ->label('After Stock')
                     ->alignCenter()
                     ->numeric(decimalPlaces: 2)
+                    ->toggleable()
                     ->sortable(),
 
                 TextColumn::make('reason')
                     ->label('Reason')
                     ->alignCenter()
+                    ->toggleable()
                     ->wrap()
                     ->formatStateUsing(function ($state) {
                         $reasonLabel = match ($state) {
@@ -216,6 +229,7 @@ class InventoryTransactionResource extends Resource
                 TextColumn::make('notes')
                     ->label('Notes')
                     ->wrap()
+                    ->toggleable()
                     ->limit(50)
                     ->searchable(),
 
