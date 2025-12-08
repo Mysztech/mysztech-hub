@@ -3,12 +3,13 @@
 namespace App\Models;
 
 use App\Enums\PrintReceiptCacheStatusEnum;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class PrintReceiptCache extends Model
 {
-    use HasFactory;
+    use HasFactory, HasUlids;
 
     protected $table = 'print_receipt_cache';
 
