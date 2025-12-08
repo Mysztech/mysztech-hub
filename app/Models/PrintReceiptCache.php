@@ -37,7 +37,7 @@ class PrintReceiptCache extends Model
         'order_number' => 'integer',
         'printed_attempts' => 'integer',
         'print_data' => 'array',
-        'status' => PrintReceiptCacheStatusEnum::class,
+        // 'status' => PrintReceiptCacheStatusEnum::class,
         'created_at' => 'datetime',
         'printed_at' => 'datetime',
         'updated_at' => 'datetime',

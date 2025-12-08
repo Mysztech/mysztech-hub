@@ -2,15 +2,14 @@
 
 namespace App\Http\Controllers\api\v1;
 
-use Throwable;
 use App\ApiPaginatorTrait;
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Response;
-use App\Models\PrintReceiptCache;
-use App\Http\Resources\v1\PrintReceiptCacheResource;
-use App\Models\Outlet;
-use App\Models\PosDevice;
 use App\Enums\PrintReceiptCacheStatusEnum;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\v1\PrintReceiptCacheResource;
+use App\Models\PosDevice;
+use App\Models\PrintReceiptCache;
+use Illuminate\Http\Response;
+use Throwable;
 
 class PrintReceiptCacheController extends Controller
 {
@@ -20,10 +19,10 @@ class PrintReceiptCacheController extends Controller
     {
         // Headers
         $posDeviceId = request()->header('pos-device-id');
-        $lastSyncAt  = request()->header('last-sync-at');
+        $lastSyncAt = request()->header('last-sync-at');
 
         // Validate POS Device ID
-        if (!$posDeviceId) {
+        if (! $posDeviceId) {
             return $this->return_api(
                 false,
                 Response::HTTP_UNPROCESSABLE_ENTITY,
@@ -38,21 +37,21 @@ class PrintReceiptCacheController extends Controller
         try {
             // get pos model from pos device id
             $posDevice = PosDevice::find($posDeviceId);
-            if (!$posDevice || !$posDevice->isActive()) {
+            if (! $posDevice || ! $posDevice->isActive()) {
                 throw new \Exception(__('POS Device not found'));
             }
-            
-            if (!$posDevice->outlet) {
+
+            if (! $posDevice->outlet) {
                 throw new \Exception(__('Outlet not found'));
             }
-            
+
             $outlet = $posDevice->outlet;
 
             // Build query for print cache
             $query = PrintReceiptCache::where('outlet_id', $outlet->id)
                 ->whereIn('status', [
                     PrintReceiptCacheStatusEnum::Pending()->value,
-                    PrintReceiptCacheStatusEnum::Failed()->value
+                    PrintReceiptCacheStatusEnum::Failed()->value,
                 ])
                 ->orderByDesc('updated_at');
 

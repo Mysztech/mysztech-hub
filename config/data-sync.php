@@ -97,6 +97,6 @@ return [
     */
     'resource_mapping' => [
         // Example: \App\Models\User::class => \App\Http\Resources\v1\CustomUserResource::class,
-        \App\Models\PrinterSetting::class => \App\Http\Resources\v1\PrinterSettingResource::class,
+        // \App\Models\PrinterSetting::class => \App\Http\Resources\v1\PrinterSettingResource::class,
     ],
 ];
