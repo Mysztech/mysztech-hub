@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\PrintReceiptCacheStatusEnum;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use App\Enums\PrintReceiptCacheStatusEnum;
 
 class PrintReceiptCache extends Model
 {
@@ -42,6 +42,31 @@ class PrintReceiptCache extends Model
         'printed_at' => 'datetime',
         'updated_at' => 'datetime',
     ];
+
+    public function sale()
+    {
+        return $this->belongsTo(Sale::class, 'sale_id', 'id');
+    }
+
+    public function outlet()
+    {
+        return $this->belongsTo(Outlet::class, 'outlet_id', 'id');
+    }
+
+    public function shift()
+    {
+        return $this->belongsTo(Shift::class, 'shift_id', 'id');
+    }
+
+    public function departmentPrinter()
+    {
+        return $this->belongsTo(DepartmentPrinter::class, 'department_printer_id', 'id');
+    }
+
+    public function printerSetting()
+    {
+        return $this->belongsTo(PrinterSetting::class, 'printer_setting_id', 'id');
+    }
 
     public function posDevice()
     {

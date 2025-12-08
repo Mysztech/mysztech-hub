@@ -68,6 +68,9 @@ return [
         \App\Models\PrinterSetting::class => [
             \App\Models\Scopes\OutletScope::class,
         ],
+        \App\Models\PrintReceiptCache::class => [
+            \App\Models\Scopes\OutletScope::class,
+        ],
         \App\Models\PredefinedOrder::class => [
             \App\Models\Scopes\OutletScope::class,
         ],
