@@ -17,7 +17,8 @@ class OutletScope implements Scope
             // Get the staff record for the authenticated user
             $staff = auth()->user()->staff()->withoutGlobalScopes()->first();
 
-            if (in_array('outlet_id', $model->getFillable())) {
+            // Check if the model has a outlet relationship
+            if (method_exists($model, 'outlet')) {
                 // is belongsTo Outlet
                 // Check if from api using guard
                 if (auth()->guard('web')->check()) {
