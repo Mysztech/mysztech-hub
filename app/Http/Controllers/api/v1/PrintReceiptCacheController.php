@@ -24,7 +24,8 @@ class PrintReceiptCacheController extends Controller
             $query = PrintReceiptCache::whereIn('status', [
                     PrintReceiptCacheStatusEnum::Pending()->value,
                     // PrintReceiptCacheStatusEnum::Failed()->value,
-                ]);
+                ])
+                ->whereNotNull('print_data');
 
             if ($lastSyncAt) {
                 $query->where('updated_at', '>', $lastSyncAt);
