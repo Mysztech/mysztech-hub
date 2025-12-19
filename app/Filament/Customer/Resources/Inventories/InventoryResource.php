@@ -209,7 +209,7 @@ class InventoryResource extends Resource
                             ->schema([
                                 Select::make('type')
                                     ->label('Adjustment Type')
-                                    ->live()
+                                    ->live(onBlur: true)
                                     ->native(false)
                                     ->options(TransactionTypeEnum::toArray())
                                     ->required(),
@@ -316,7 +316,7 @@ class InventoryResource extends Resource
                                             return 'Counted Quantity';
                                         }
                                     })
-                                    ->live()
+                                    ->live(onBlur: true)
                                     ->default(0.000)
                                     ->numeric()
                                     ->required()
