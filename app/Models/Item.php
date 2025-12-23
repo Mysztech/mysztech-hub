@@ -379,8 +379,32 @@ class Item extends Model
                 }
             }
 
-            Inventory::whereIn('id', $inventoryIds)
-                ->update(['is_enabled' => true]);
+            // Re-enable existing inventories and update their cost/price
+            if ($hasVariants) {
+                // Update each variant's inventory with its cost/price
+                foreach ($this->variant_option_json as $variant) {
+                    if (!empty($variant['inventory_id'])) {
+                        Inventory::where('id', $variant['inventory_id'])
+                            ->update([
+                                'is_enabled' => true,
+                                'last_cost' => $variant['cost'] ?? 0,
+                                'average_cost' => $variant['cost'] ?? 0,
+                                'selling_price' => $variant['price'] ?? 0,
+                                'category_id' => $this->category_id,
+                            ]);
+                    }
+                }
+            } else {
+                // Update single inventory with item's cost/price
+                Inventory::whereIn('id', $inventoryIds)
+                    ->update([
+                        'is_enabled' => true,
+                        'last_cost' => $this->cost ?? 0,
+                        'average_cost' => $this->cost ?? 0,
+                        'selling_price' => $this->price ?? 0,
+                        'category_id' => $this->category_id,
+                    ]);
+            }
         }
     }
 }

@@ -201,7 +201,13 @@ class ListItems extends ListRecords
                     ->send();
             }
 
+            // Delete the uploaded file after processing to save storage
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($filePath);
+
         } catch (\Exception $e) {
+            // Delete the file even if import fails
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($filePath);
+            
             Notification::make()
                 ->title('Import Error')
                 ->body($e->getMessage())

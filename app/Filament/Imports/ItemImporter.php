@@ -202,16 +202,30 @@ class ItemImporter
         $companyId = $staff->company_id;
         $firstRow = $itemRows[0];
 
-        // Check for existing item by SKU or barcode
+        // Check for existing item by SKU, barcode, or name
         $existingItem = null;
         $sku = trim($firstRow['sku'] ?? '');
         $barcode = trim($firstRow['barcode'] ?? '');
 
+        // First try to match by SKU (most specific)
         if (!empty($sku)) {
-            $existingItem = Item::where('sku', $sku)->first();
+            $existingItem = Item::where('sku', $sku)
+                ->whereHas('outlets', fn($q) => $q->where('company_id', $companyId))
+                ->first();
         }
+        
+        // Then try to match by barcode
         if (!$existingItem && !empty($barcode)) {
-            $existingItem = Item::where('barcode', $barcode)->first();
+            $existingItem = Item::where('barcode', $barcode)
+                ->whereHas('outlets', fn($q) => $q->where('company_id', $companyId))
+                ->first();
+        }
+        
+        // Finally, try to match by item name (same company)
+        if (!$existingItem) {
+            $existingItem = Item::where('name', $itemName)
+                ->whereHas('outlets', fn($q) => $q->where('company_id', $companyId))
+                ->first();
         }
 
         // Handle category

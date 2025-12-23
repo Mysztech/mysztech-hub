@@ -241,21 +241,6 @@ class InventoryTransactionResource extends Resource
 
             ])
             ->filters([
-                SelectFilter::make('outlet_id')
-                    ->native(false)
-                    ->relationship('outlet', 'name')
-                    ->label('Outlet')
-                    ->preload(),
-                // SelectFilter::make('item_id')
-                //     ->native(false)
-                //     ->relationship('item', 'name')
-                //     ->label('Product')
-                //     ->preload(),
-                SelectFilter::make('supplier_id')
-                    ->native(false)
-                    ->relationship('supplier', 'name')
-                    ->label('Supplier')
-                    ->preload(),
                 SelectFilter::make('type')
                     ->native(false)
                     ->options([
@@ -265,6 +250,31 @@ class InventoryTransactionResource extends Resource
                     ])
                     ->label('Transaction Type'),
 
+                SelectFilter::make('reason')
+                    ->native(false)
+                    ->options([
+                        'Stock Count' => 'Stock Count',
+                        'Receiving Item' => 'Receiving Item',
+                        'Damage' => 'Damage',
+                        'Lost' => 'Lost',
+                        'Return' => 'Return',
+                        'Expired' => 'Expired',
+                        'Internal Use' => 'Internal Use',
+                    ])
+                    ->label('Reason'),
+
+                SelectFilter::make('outlet_id')
+                    ->native(false)
+                    ->relationship('outlet', 'name')
+                    ->label('Outlet')
+                    ->preload(),
+
+                SelectFilter::make('supplier_id')
+                    ->native(false)
+                    ->relationship('supplier', 'name')
+                    ->label('Supplier')
+                    ->preload(),
+
                 SelectFilter::make('performed_by_id')
                     ->native(false)
                     ->relationship('performedBy', 'id')
@@ -273,8 +283,8 @@ class InventoryTransactionResource extends Resource
                     ->getOptionLabelFromRecordUsing(fn($record) => $record->user->name ?? 'Unknown')
                     ->preload()
                     ->searchable(),
+
                 Filter::make('performed_at')
-                    // ->columnSpanFull()
                     ->columnSpan(2)
                     ->schema([
                         Grid::make(2)
@@ -297,9 +307,8 @@ class InventoryTransactionResource extends Resource
                             );
                     })
                     ->label('Date Range'),
-            ], 
-            // FiltersLayout::AboveContentCollapsible
-            )
+            ])
+            ->filtersFormColumns(2)
             ->defaultSort('performed_at', 'desc')
             ->paginated([10, 25, 50, 100]);
     }

@@ -178,6 +178,17 @@ class ReceiptsListTable extends BaseWidget
                 TextColumn::make('receipt_status')
                     ->label('Type')
                     ->formatStateUsing(fn ($state) => ReceiptStatusEnum::from($state)->label)
+                    ->searchable(query: function ($query, string $search) {
+                        // Search through enum labels and match to values
+                        $matchingValues = collect(ReceiptStatusEnum::cases())
+                            ->filter(fn ($case) => str_contains(strtolower($case->label), strtolower($search)))
+                            ->map(fn ($case) => $case->value)
+                            ->toArray();
+                        
+                        if (!empty($matchingValues)) {
+                            $query->whereIn('receipt_status', $matchingValues);
+                        }
+                    })
                     ->toggleable(),
 
                 TextColumn::make('payable_amount')

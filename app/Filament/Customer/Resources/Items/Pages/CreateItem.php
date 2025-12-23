@@ -36,6 +36,12 @@ class CreateItem extends CreateRecord
     protected function afterCreate(): void
     {
         $trackingEnabled = $this->record->tracking_enabled ?? false;
+        
+        // Only create inventory if tracking is enabled
+        if (!$trackingEnabled) {
+            return;
+        }
+        
         $item = $this->record;
         $staff = Auth::user()?->staff;
         $companyId = $staff?->company_id;
@@ -54,7 +60,7 @@ class CreateItem extends CreateRecord
         // Check if item has variants
         $hasVariants = !empty($item->variant_option_json);
 
-        DB::transaction(function () use ($item, $outletIds, $companyId, $staff, $trackingEnabled, $hasVariants) {
+        DB::transaction(function () use ($item, $outletIds, $companyId, $staff, $hasVariants) {
 
             if ($hasVariants) {
 

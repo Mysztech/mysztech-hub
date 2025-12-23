@@ -74,7 +74,10 @@ class ImportResource extends Resource
                     ->badge()
                     ->getStateUsing(function ($record) {
                         if ($record->completed_at) {
-                            $failedCount = $record->failedRows()->count();
+                            // Only count actual errors (validation_error contains "ERROR:")
+                            $failedCount = $record->failedRows()
+                                ->where('validation_error', 'LIKE', '%ERROR:%')
+                                ->count();
                             if ($failedCount > 0 && $record->successful_rows === 0) {
                                 return 'Failed';
                             }
@@ -138,7 +141,7 @@ class ImportResource extends Resource
                     ->badge()
                     ->color(fn($state) => $state > 0 ? 'danger' : 'gray')
                     ->sortable()
-                    ->getStateUsing(fn($record) => $record->failedRows()->count()),
+                    ->getStateUsing(fn($record) => $record->failedRows()->where('validation_error', 'LIKE', '%ERROR:%')->count()),
 
                 TextColumn::make('completed_at')
                     ->label('Completed')

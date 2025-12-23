@@ -155,7 +155,12 @@ class ViewImport extends ViewRecord
                                     ->label('Failed')
                                     ->badge()
                                     ->color(fn($state) => $state > 0 ? 'danger' : 'gray')
-                                    ->getStateUsing(fn($record) => $record->failedRows()->count()),
+                                    ->getStateUsing(function ($record) {
+                                        // Only count actual errors (validation_error contains "ERROR:")
+                                        return $record->failedRows()
+                                            ->where('validation_error', 'LIKE', '%ERROR:%')
+                                            ->count();
+                                    }),
 
                                 TextEntry::make('success_rate')
                                     ->label('Success Rate')
@@ -167,8 +172,9 @@ class ViewImport extends ViewRecord
                                         return 'danger';
                                     })
                                     ->getStateUsing(function ($record) {
-                                        if ($record->total_rows == 0) return '0%';
-                                        $rate = ($record->successful_rows / $record->total_rows) * 100;
+                                        // Use processed_rows as denominator (not total_rows)
+                                        if ($record->processed_rows == 0) return '0%';
+                                        $rate = ($record->successful_rows / $record->processed_rows) * 100;
                                         return number_format($rate, 1) . '%';
                                     }),
                             ]),
@@ -179,15 +185,16 @@ class ViewImport extends ViewRecord
                         TextEntry::make('import_log')
                             ->label('')
                             ->getStateUsing(function ($record) {
-                                $rows = $record->failedRows()->limit(20)->get();
+                                $rows = $record->failedRows()->get();
 
                                 if ($rows->isEmpty()) {
                                     return '<div class="p-4 bg-gray-50 border border-gray-200 rounded-lg text-gray-600">No import activity logged.</div>';
                                 }
 
-                                $output = '<div class="space-y-3">';
+                                // Scrollable container with max height
+                                $output = '<div class="max-h-96 overflow-y-auto space-y-3 pr-2">';
                                 $count = $record->failedRows()->count();
-                                $output .= '<div class="text-sm text-gray-600 mb-4">Showing ' . min(20, $count) . ' of ' . $count . ' entries:</div>';
+                                
 
                                 foreach ($rows as $row) {
                                     $data = is_array($row->data) ? $row->data : json_decode($row->data, true);
@@ -255,11 +262,7 @@ class ViewImport extends ViewRecord
                                     $output .= '</div></div></div>';
                                 }
 
-                                if ($count > 20) {
-                                    $output .= '<div class="text-sm text-gray-600 p-3 bg-gray-50 border border-gray-200 rounded-lg mt-2">';
-                                    $output .= '... and ' . ($count - 20) . ' more entries.';
-                                    $output .= '</div>';
-                                }
+                            
 
                                 $output .= '</div>';
                                 return $output;
