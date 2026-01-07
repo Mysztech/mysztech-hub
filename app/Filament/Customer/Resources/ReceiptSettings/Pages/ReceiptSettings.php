@@ -28,7 +28,7 @@ class ReceiptSettings extends Page implements HasForms
 
     public function mount(): void
     {
-        $rs = ReceiptSetting::whereNotNull('emailed_logo')->first();
+        $rs = auth()->user()->staff->outlets()->whereHas('receiptSetting')->first()?->receiptSetting;
         if ($rs) {
             $this->form->fill($rs->toArray());
         } else {
@@ -85,7 +85,7 @@ class ReceiptSettings extends Page implements HasForms
                             ->openable()
                             ->visibility('public')
                             ->storeFileNamesIn('printed_logo_name')
-                            ->directory(auth()->user()->staff->company_id.'/receipt-setting')
+                            ->directory(auth()->user()->staff->company_id . '/receipt-setting')
                             ->hint('Allowed file: jpg, jpeg, png'),
 
                         FileUpload::make('emailed_logo')
@@ -103,7 +103,7 @@ class ReceiptSettings extends Page implements HasForms
                             ->openable()
                             ->visibility('public')
                             ->storeFileNamesIn('emailed_logo_name')
-                            ->directory(auth()->user()->staff->company_id.'/receipt-setting')
+                            ->directory(auth()->user()->staff->company_id . '/receipt-setting')
                             ->hint('Allowed file: jpg, jpeg, png')
                             ->key('emailed_logo'),
 
@@ -113,7 +113,7 @@ class ReceiptSettings extends Page implements HasForms
                             ->label('Header')
                             ->minLength(2)
                             ->maxLength(500)
-                            ->hint(fn ($state, $component) => strlen($state).'/'.$component->getMaxLength())
+                            ->hint(fn($state, $component) => strlen($state) . '/' . $component->getMaxLength())
                             ->placeholder('Receipt Header')
                             ->autosize()
                             ->live(),
@@ -124,7 +124,7 @@ class ReceiptSettings extends Page implements HasForms
                             ->required()
                             ->minLength(2)
                             ->maxLength(500)
-                            ->hint(fn ($state, $component) => strlen($state).'/'.$component->getMaxLength())
+                            ->hint(fn($state, $component) => strlen($state) . '/' . $component->getMaxLength())
                             ->placeholder('Receipt Footer')
                             ->autosize()
                             ->live(),
