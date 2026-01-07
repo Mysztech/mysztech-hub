@@ -101,32 +101,40 @@
         {{-- Logo from Receipt Settings --}}
         @if(!empty($receiptSetting?->emailed_logo))
             @php
-                // Try to use base64 for PDF compatibility (works in both local and production)
-                $logoPath = Storage::disk('receipt')->path($receiptSetting->emailed_logo);
                 $logoData = null;
                 $logoMime = 'image/png';
                 
-                if (file_exists($logoPath)) {
-                    $logoData = base64_encode(file_get_contents($logoPath));
-                    $logoMime = mime_content_type($logoPath);
-                } else {
-                    // Fallback to URL if file path doesn't exist (e.g., cloud storage)
-                    $logoUrl = Storage::disk('receipt')->url($receiptSetting->emailed_logo);
+                try {
+                    // First try local file path
+                    $logoPath = Storage::disk('receipt')->path($receiptSetting->emailed_logo);
+                    
+                    if (file_exists($logoPath) && is_readable($logoPath)) {
+                        $logoData = base64_encode(file_get_contents($logoPath));
+                        $logoMime = mime_content_type($logoPath);
+                    } else {
+                        // Fallback: fetch from URL and convert to base64 (for cloud storage)
+                        $logoUrl = Storage::disk('receipt')->url($receiptSetting->emailed_logo);
+                        $imageContent = @file_get_contents($logoUrl);
+                        
+                        if ($imageContent !== false) {
+                            $logoData = base64_encode($imageContent);
+                            // Detect mime type from content
+                            $finfo = new finfo(FILEINFO_MIME_TYPE);
+                            $logoMime = $finfo->buffer($imageContent);
+                        }
+                    }
+                } catch (\Exception $e) {
+                    // Silently fail - logo won't show but receipt will still render
                 }
             @endphp
+            @if($logoData)
             <div style="text-align: center; margin-bottom: 10px;">
-                @if($logoData)
-                    <img src="data:{{ $logoMime }};base64,{{ $logoData }}" 
-                        width="100" 
-                        alt="Business Logo"
-                        style="max-height: 80px; object-fit: contain;">
-                @elseif(isset($logoUrl))
-                    <img src="{{ $logoUrl }}" 
-                        width="100" 
-                        alt="Business Logo"
-                        style="max-height: 80px; object-fit: contain;">
-                @endif
+                <img src="data:{{ $logoMime }};base64,{{ $logoData }}" 
+                    width="100" 
+                    alt="Business Logo"
+                    style="max-height: 80px; object-fit: contain;">
             </div>
+            @endif
         @endif
         <div class="header">
             <div class="outlet-name">{{ $receipt->outlet->name ?? 'POS System' }}</div>
