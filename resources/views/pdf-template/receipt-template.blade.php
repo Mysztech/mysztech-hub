@@ -98,21 +98,35 @@
         <div style="text-align: center; margin-bottom: 10px;">
             <img src="https://dummyimage.com/600x400/000/fff" width="100" alt="Placeholder Image">
         </div> -->
-        {{-- Logo from Receipt Settings (Base64 for PDF compatibility) --}}
+        {{-- Logo from Receipt Settings --}}
         @if(!empty($receiptSetting?->emailed_logo))
             @php
+                // Try to use base64 for PDF compatibility (works in both local and production)
                 $logoPath = Storage::disk('receipt')->path($receiptSetting->emailed_logo);
-                $logoData = file_exists($logoPath) ? base64_encode(file_get_contents($logoPath)) : null;
-                $logoMime = file_exists($logoPath) ? mime_content_type($logoPath) : 'image/png';
+                $logoData = null;
+                $logoMime = 'image/png';
+                
+                if (file_exists($logoPath)) {
+                    $logoData = base64_encode(file_get_contents($logoPath));
+                    $logoMime = mime_content_type($logoPath);
+                } else {
+                    // Fallback to URL if file path doesn't exist (e.g., cloud storage)
+                    $logoUrl = Storage::disk('receipt')->url($receiptSetting->emailed_logo);
+                }
             @endphp
-            @if($logoData)
             <div style="text-align: center; margin-bottom: 10px;">
-                <img src="data:{{ $logoMime }};base64,{{ $logoData }}" 
-                    width="100" 
-                    alt="Business Logo"
-                    style="max-height: 80px; object-fit: contain;">
+                @if($logoData)
+                    <img src="data:{{ $logoMime }};base64,{{ $logoData }}" 
+                        width="100" 
+                        alt="Business Logo"
+                        style="max-height: 80px; object-fit: contain;">
+                @elseif(isset($logoUrl))
+                    <img src="{{ $logoUrl }}" 
+                        width="100" 
+                        alt="Business Logo"
+                        style="max-height: 80px; object-fit: contain;">
+                @endif
             </div>
-            @endif
         @endif
         <div class="header">
             <div class="outlet-name">{{ $receipt->outlet->name ?? 'POS System' }}</div>
