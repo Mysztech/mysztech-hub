@@ -102,13 +102,31 @@
         @if(!empty($receiptSetting?->emailed_logo))
             @php
                 $logoUrl = Storage::disk('receipt')->url($receiptSetting->emailed_logo);
+                $logoData = null;
+                $logoMime = 'image/png';
+                
+                try {
+                    // Fetch image content from URL and convert to base64
+                    $imageContent = @file_get_contents($logoUrl);
+                    
+                    if ($imageContent !== false) {
+                        $logoData = base64_encode($imageContent);
+                        // Detect mime type from content
+                        $finfo = new finfo(FILEINFO_MIME_TYPE);
+                        $logoMime = $finfo->buffer($imageContent);
+                    }
+                } catch (\Exception $e) {
+                    // Silently fail
+                }
             @endphp
+            @if($logoData)
             <div style="text-align: center; margin-bottom: 10px;">
-                <img src="{{ $logoUrl }}" 
+                <img src="data:{{ $logoMime }};base64,{{ $logoData }}" 
                     width="100" 
                     alt="Business Logo"
                     style="max-height: 80px; object-fit: contain;">
             </div>
+            @endif
         @endif
         <div class="header">
             <div class="outlet-name">{{ $receipt->outlet->name ?? 'POS System' }}</div>
