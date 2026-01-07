@@ -22,7 +22,8 @@ Route::redirect('laravel/login', '/login')->name('login');
 Route::post('/contact', [ContactController::class, 'submit'])->name('contact.submit');
 
 // to access file payment attachment
-Route::get('/img/receipt/serve/{fileName}', [FileAccessController::class, 'receiptServe']);
+Route::get('/img/receipt/serve/{path}', [FileAccessController::class, 'receiptServe'])->where('path', '.*');
+//Route::get('/img/receipt/serve/{fileName}', [FileAccessController::class, 'receiptServe']);
 Route::get('/img/item-rep/serve/{fileName}', [FileAccessController::class, 'itemRep']);
 Route::get('/img/slideshow/serve/{fileName}', [FileAccessController::class, 'slideShowServe']);
 
