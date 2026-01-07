@@ -139,24 +139,22 @@
                 }
             @endphp
             
-            {{-- Debug info (remove in production) --}}
-            @if(config('app.debug'))
-            <div style="background: #f0f0f0; padding: 10px; margin-bottom: 10px; font-size: 10px;">
-                <strong>Debug Info:</strong><br>
-                Logo Field: {{ $receiptSetting->emailed_logo }}<br>
-                @foreach($debugInfo as $key => $value)
-                    {{ $key }}: {{ is_bool($value) ? ($value ? 'true' : 'false') : $value }}<br>
-                @endforeach
-            </div>
-            @endif
-            
             @if($logoData)
-            <div style="text-align: center; margin-bottom: 10px;">
-                <img src="data:{{ $logoMime }};base64,{{ $logoData }}" 
-                    width="100" 
-                    alt="Business Logo"
-                    style="max-height: 80px; object-fit: contain;">
-            </div>
+                <div style="text-align: center; margin-bottom: 10px;">
+                    <img src="data:{{ $logoMime }};base64,{{ $logoData }}" 
+                        width="100" 
+                        alt="Business Logo"
+                        style="max-height: 80px; object-fit: contain;">
+                </div>
+            @else
+                {{-- Show debug info when logo fails to load --}}
+                <div style="background: #ffe6e6; padding: 10px; margin-bottom: 10px; font-size: 9px; border: 1px solid #ff0000;">
+                    <strong>⚠ Logo Failed to Load</strong><br>
+                    <strong>Logo Field:</strong> {{ $receiptSetting->emailed_logo ?? 'NULL' }}<br>
+                    @foreach($debugInfo as $key => $value)
+                        <strong>{{ $key }}:</strong> {{ is_bool($value) ? ($value ? 'YES' : 'NO') : ($value ?? 'NULL') }}<br>
+                    @endforeach
+                </div>
             @endif
         @endif
         <div class="header">
