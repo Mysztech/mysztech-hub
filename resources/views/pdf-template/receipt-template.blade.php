@@ -101,61 +101,14 @@
         {{-- Logo from Receipt Settings --}}
         @if(!empty($receiptSetting?->emailed_logo))
             @php
-                $logoData = null;
-                $logoMime = 'image/png';
-                $debugInfo = [];
-                
-                try {
-                    // First try local file path
-                    $logoPath = Storage::disk('receipt')->path($receiptSetting->emailed_logo);
-                    $debugInfo['logoPath'] = $logoPath;
-                    $debugInfo['fileExists'] = file_exists($logoPath);
-                    $debugInfo['isReadable'] = is_readable($logoPath);
-                    
-                    if (file_exists($logoPath) && is_readable($logoPath)) {
-                        $logoData = base64_encode(file_get_contents($logoPath));
-                        $logoMime = mime_content_type($logoPath);
-                        $debugInfo['method'] = 'local_file';
-                    } else {
-                        // Fallback: fetch from URL and convert to base64 (for cloud storage)
-                        $logoUrl = Storage::disk('receipt')->url($receiptSetting->emailed_logo);
-                        $debugInfo['logoUrl'] = $logoUrl;
-                        
-                        $imageContent = @file_get_contents($logoUrl);
-                        $debugInfo['urlFetchSuccess'] = ($imageContent !== false);
-                        
-                        if ($imageContent !== false) {
-                            $logoData = base64_encode($imageContent);
-                            // Detect mime type from content
-                            $finfo = new finfo(FILEINFO_MIME_TYPE);
-                            $logoMime = $finfo->buffer($imageContent);
-                            $debugInfo['method'] = 'url_fetch';
-                        }
-                    }
-                    
-                    $debugInfo['logoDataLength'] = $logoData ? strlen($logoData) : 0;
-                } catch (\Exception $e) {
-                    $debugInfo['error'] = $e->getMessage();
-                }
+                $logoUrl = Storage::disk('receipt')->url($receiptSetting->emailed_logo);
             @endphp
-            
-            @if($logoData)
-                <div style="text-align: center; margin-bottom: 10px;">
-                    <img src="data:{{ $logoMime }};base64,{{ $logoData }}" 
-                        width="100" 
-                        alt="Business Logo"
-                        style="max-height: 80px; object-fit: contain;">
-                </div>
-            @else
-                {{-- Show debug info when logo fails to load --}}
-                <div style="background: #ffe6e6; padding: 10px; margin-bottom: 10px; font-size: 9px; border: 1px solid #ff0000;">
-                    <strong>⚠ Logo Failed to Load</strong><br>
-                    <strong>Logo Field:</strong> {{ $receiptSetting->emailed_logo ?? 'NULL' }}<br>
-                    @foreach($debugInfo as $key => $value)
-                        <strong>{{ $key }}:</strong> {{ is_bool($value) ? ($value ? 'YES' : 'NO') : ($value ?? 'NULL') }}<br>
-                    @endforeach
-                </div>
-            @endif
+            <div style="text-align: center; margin-bottom: 10px;">
+                <img src="{{ $logoUrl }}" 
+                    width="100" 
+                    alt="Business Logo"
+                    style="max-height: 80px; object-fit: contain;">
+            </div>
         @endif
         <div class="header">
             <div class="outlet-name">{{ $receipt->outlet->name ?? 'POS System' }}</div>
