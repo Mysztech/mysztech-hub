@@ -103,30 +103,53 @@
             @php
                 $logoData = null;
                 $logoMime = 'image/png';
+                $debugInfo = [];
                 
                 try {
                     // First try local file path
                     $logoPath = Storage::disk('receipt')->path($receiptSetting->emailed_logo);
+                    $debugInfo['logoPath'] = $logoPath;
+                    $debugInfo['fileExists'] = file_exists($logoPath);
+                    $debugInfo['isReadable'] = is_readable($logoPath);
                     
                     if (file_exists($logoPath) && is_readable($logoPath)) {
                         $logoData = base64_encode(file_get_contents($logoPath));
                         $logoMime = mime_content_type($logoPath);
+                        $debugInfo['method'] = 'local_file';
                     } else {
                         // Fallback: fetch from URL and convert to base64 (for cloud storage)
                         $logoUrl = Storage::disk('receipt')->url($receiptSetting->emailed_logo);
+                        $debugInfo['logoUrl'] = $logoUrl;
+                        
                         $imageContent = @file_get_contents($logoUrl);
+                        $debugInfo['urlFetchSuccess'] = ($imageContent !== false);
                         
                         if ($imageContent !== false) {
                             $logoData = base64_encode($imageContent);
                             // Detect mime type from content
                             $finfo = new finfo(FILEINFO_MIME_TYPE);
                             $logoMime = $finfo->buffer($imageContent);
+                            $debugInfo['method'] = 'url_fetch';
                         }
                     }
+                    
+                    $debugInfo['logoDataLength'] = $logoData ? strlen($logoData) : 0;
                 } catch (\Exception $e) {
-                    // Silently fail - logo won't show but receipt will still render
+                    $debugInfo['error'] = $e->getMessage();
                 }
             @endphp
+            
+            {{-- Debug info (remove in production) --}}
+            @if(config('app.debug'))
+            <div style="background: #f0f0f0; padding: 10px; margin-bottom: 10px; font-size: 10px;">
+                <strong>Debug Info:</strong><br>
+                Logo Field: {{ $receiptSetting->emailed_logo }}<br>
+                @foreach($debugInfo as $key => $value)
+                    {{ $key }}: {{ is_bool($value) ? ($value ? 'true' : 'false') : $value }}<br>
+                @endforeach
+            </div>
+            @endif
+            
             @if($logoData)
             <div style="text-align: center; margin-bottom: 10px;">
                 <img src="data:{{ $logoMime }};base64,{{ $logoData }}" 
