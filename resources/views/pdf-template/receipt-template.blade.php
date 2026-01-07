@@ -98,21 +98,17 @@
         <div style="text-align: center; margin-bottom: 10px;">
             <img src="https://dummyimage.com/600x400/000/fff" width="100" alt="Placeholder Image">
         </div> -->
-        {{-- Logo from Receipt Settings (Base64 for PDF compatibility) --}}
+        {{-- Logo from Receipt Settings --}}
         @if(!empty($receiptSetting?->emailed_logo))
             @php
-                $logoPath = Storage::disk('receipt')->path($receiptSetting->emailed_logo);
-                $logoData = file_exists($logoPath) ? base64_encode(file_get_contents($logoPath)) : null;
-                $logoMime = file_exists($logoPath) ? mime_content_type($logoPath) : 'image/png';
+                $logoUrl = Storage::disk('receipt')->url($receiptSetting->emailed_logo);
             @endphp
-            @if($logoData)
             <div style="text-align: center; margin-bottom: 10px;">
-                <img src="data:{{ $logoMime }};base64,{{ $logoData }}" 
+                <img src="{{ $logoUrl }}" 
                     width="100" 
                     alt="Business Logo"
                     style="max-height: 80px; object-fit: contain;">
             </div>
-            @endif
         @endif
         <div class="header">
             <div class="outlet-name">{{ $receipt->outlet->name ?? 'POS System' }}</div>
