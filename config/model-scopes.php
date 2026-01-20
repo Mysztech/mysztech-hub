@@ -46,6 +46,10 @@ return [
             \App\Models\Scopes\CompanyScope::class,
         ],
 
+         \App\Models\PosDevice::class => [
+            \App\Models\Scopes\CompanyScope::class,
+        ],
+
         // Outlet scoped models
         \App\Models\Tax::class => [
             \App\Models\Scopes\OutletScope::class,
@@ -74,9 +78,7 @@ return [
         \App\Models\PredefinedOrder::class => [
             \App\Models\Scopes\OutletScope::class,
         ],
-        \App\Models\PosDevice::class => [
-            \App\Models\Scopes\CompanyScope::class,
-        ],
+       
         \App\Models\PaymentType::class => [
             \App\Models\Scopes\OutletScope::class,
         ],

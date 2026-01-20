@@ -19,7 +19,6 @@ class SlideshowController extends Controller
     {
         $take = request()->get('take', 10);
         $lastSyncAt = request()->header('last-sync-at');
-        // $outletId = request()->get('outlet', null); // Get the outlet_id parameter
 
         try {
             // Start the query
