@@ -8,6 +8,7 @@ use Spatie\Enum\Laravel\Enum;
  * @method static self Success()
  * @method static self Pending()
  * @method static self Failed()
+ * @method static self Canceled()
  */
 final class PrintReceiptCacheStatusEnum extends Enum
 {
@@ -18,6 +19,7 @@ final class PrintReceiptCacheStatusEnum extends Enum
             'Pending' => '2',
             'Failed'  => '3',
             'Canceled' => '4',
+            'Processing' => '5',
         ];
     }
 
@@ -28,6 +30,7 @@ final class PrintReceiptCacheStatusEnum extends Enum
             'Pending' => 'Pending',
             'Failed'  => 'Failed',
             'Canceled' => 'Canceled',
+            'Processing' => 'Processing',
         ];
     }
 }

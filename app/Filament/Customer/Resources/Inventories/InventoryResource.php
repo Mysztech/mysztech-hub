@@ -64,12 +64,24 @@ class InventoryResource extends Resource
                     ->alignCenter()
                     ->sortable(),
 
-                // TextColumn::make('average_cost')
-                //     ->prefix('RM ')
-                //     ->label('Avg. Cost')
-                //     ->numeric()
-                //     ->alignCenter()
-                //     ->sortable(),
+                TextColumn::make('last_cost')
+                    ->prefix('RM ')
+                    ->label('Cost/Item')
+                    ->numeric(decimalPlaces: 2)
+                    ->alignCenter()
+                    ->sortable(),
+
+                TextColumn::make('item_value')
+                    ->label('Item Value')
+                    ->prefix('RM ')
+                    ->numeric(decimalPlaces: 2)
+                    ->alignCenter()
+                    ->getStateUsing(fn ($record) => $record->current_quantity * ($record->last_cost ?? 0))
+                    ->sortable(query: function ($query, string $direction) {
+                        return $query->orderByRaw('current_quantity * COALESCE(last_cost, 0) ' . $direction);
+                    }),
+
+
 
                 TextColumn::make('selling_price')
                     ->prefix('RM ')
@@ -92,6 +104,8 @@ class InventoryResource extends Resource
                     ->label('Category')
                     ->preload()
                     ->native(false),
+
+
 
             ])
             ->recordActions([
@@ -209,7 +223,7 @@ class InventoryResource extends Resource
                             ->schema([
                                 Select::make('type')
                                     ->label('Adjustment Type')
-                                    ->live()
+                                    ->live(onBlur: true)
                                     ->native(false)
                                     ->options(TransactionTypeEnum::toArray())
                                     ->required(),
@@ -316,7 +330,7 @@ class InventoryResource extends Resource
                                             return 'Counted Quantity';
                                         }
                                     })
-                                    ->live()
+                                    ->live(onBlur: true)
                                     ->default(0.000)
                                     ->numeric()
                                     ->required()
@@ -335,15 +349,16 @@ class InventoryResource extends Resource
 
                                         if ($type == TransactionTypeEnum::In()->value) {
                                             $set('stock_after', $current + $state);
-                                            $totalCost = $unitCost * ($current + $state);
+                                            $totalCost = $unitCost * $state; // Cost of added quantity
                                             $set('difference_quantity', $state);
                                         } elseif ($type == TransactionTypeEnum::Out()->value) {
                                             $set('stock_after', $current - $state);
-                                            $totalCost = $unitCost * ($current - $state);
+                                            $totalCost = $unitCost * $state; // Cost of removed quantity
                                             $set('difference_quantity', -$state);
                                         } else {
                                             $set('stock_after', $state);
-                                            $totalCost = $unitCost * $state;
+                                            $differenceQty = abs($state - $current);
+                                            $totalCost = $unitCost * $differenceQty; // Cost of the difference
                                             $set('difference_quantity', $state - $current);
                                         }
 
@@ -363,9 +378,22 @@ class InventoryResource extends Resource
                                     ->live()
                                     ->numeric()
                                     ->afterStateUpdated(function (callable $set, callable $get, $state) {
-                                        $current = $get('stock_after') ?? 0;
+                                        $type = $get('type');
+                                        $current = $get('quantity') ?? 0;
+                                        $countedQty = $get('counted_quantity') ?? 0;
+                                        
+                                        // Calculate total cost based on the quantity being added/removed
+                                        if ($type == TransactionTypeEnum::In()->value) {
+                                            $totalCost = $state * $countedQty;
+                                        } elseif ($type == TransactionTypeEnum::Out()->value) {
+                                            $totalCost = $state * $countedQty;
+                                        } else {
+                                            $stockAfter = $get('stock_after') ?? 0;
+                                            $differenceQty = abs($stockAfter - $current);
+                                            $totalCost = $state * $differenceQty;
+                                        }
 
-                                        $set('total_cost', number_format($current * $state, 2, '.', ''));
+                                        $set('total_cost', number_format($totalCost, 2, '.', ''));
                                     }),
 
                                 TextInput::make('total_cost')

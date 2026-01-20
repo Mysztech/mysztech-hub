@@ -23,7 +23,6 @@ use Filament\Tables\Table;
 class CategoryResource extends Resource
 {
     protected static ?string $model = Category::class;
-
     protected static string | \UnitEnum | null $navigationGroup = 'Items';
     protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-squares-2x2';
 

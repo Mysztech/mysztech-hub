@@ -538,9 +538,16 @@ class ItemResource extends Resource
                             $record->enableTracking();
                         } else {
                             $inventoryIds = array_column($record->variant_option_json ?? [], 'inventory_id');
-                            $inventoryIds[] = $record->inventory_id ?? null;
-                            Inventory::whereIn('id', $inventoryIds)
-                                ->update(['is_enabled' => false]);
+                            if ($record->inventory_id) {
+                                $inventoryIds[] = $record->inventory_id;
+                            }
+                            // Filter out null/empty values
+                            $inventoryIds = array_filter($inventoryIds);
+                            
+                            if (!empty($inventoryIds)) {
+                                Inventory::whereIn('id', $inventoryIds)
+                                    ->update(['is_enabled' => false]);
+                            }
                         }
 
                         Notification::make()

@@ -196,15 +196,16 @@ class ListInventories extends ListRecords
 
                                     if ($type == TransactionTypeEnum::In()->value) {
                                         $set('stock_after', $current + $state);
-                                        $totalCost = $unitCost * ($current + $state);
+                                        $totalCost = $unitCost * $state; // Cost of added quantity
                                         $set('difference_quantity', $state);
                                     } elseif ($type == TransactionTypeEnum::Out()->value) {
                                         $set('stock_after', $current - $state);
-                                        $totalCost = $unitCost * ($current - $state);
+                                        $totalCost = $unitCost * $state; // Cost of removed quantity
                                         $set('difference_quantity', -$state);
                                     } else {
                                         $set('stock_after', $state);
-                                        $totalCost = $unitCost * $state;
+                                        $differenceQty = abs($state - $current);
+                                        $totalCost = $unitCost * $differenceQty; // Cost of the difference
                                         $set('difference_quantity', $state - $current);
                                     }
 
@@ -224,9 +225,22 @@ class ListInventories extends ListRecords
                                 ->live()
                                 ->numeric()
                                 ->afterStateUpdated(function (callable $set, callable $get, $state) {
-                                    $current = $get('stock_after') ?? 0;
+                                    $type = $get('type');
+                                    $current = $get('quantity') ?? 0;
+                                    $countedQty = $get('counted_quantity') ?? 0;
+                                    
+                                    // Calculate total cost based on the quantity being added/removed
+                                    if ($type == TransactionTypeEnum::In()->value) {
+                                        $totalCost = $state * $countedQty;
+                                    } elseif ($type == TransactionTypeEnum::Out()->value) {
+                                        $totalCost = $state * $countedQty;
+                                    } else {
+                                        $stockAfter = $get('stock_after') ?? 0;
+                                        $differenceQty = abs($stockAfter - $current);
+                                        $totalCost = $state * $differenceQty;
+                                    }
 
-                                    $set('total_cost', number_format($current * $state, 2, '.', ''));
+                                    $set('total_cost', number_format($totalCost, 2, '.', ''));
                                 }),
 
                             TextInput::make('total_cost')

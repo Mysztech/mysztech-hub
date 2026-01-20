@@ -273,7 +273,7 @@ class SalesByEmployee extends Page implements HasForms, HasTable
                     )->default(0),
 
                 TextColumn::make('receipts_count')
-                    ->label('Total receipt')->toggleable()->default(0),
+                    ->label('Total Receipt')->toggleable()->default(0),
             ])
             ->recordActions([
                 // ...

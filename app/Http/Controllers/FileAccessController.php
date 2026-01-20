@@ -7,11 +7,21 @@ use Illuminate\Support\Facades\Storage;
 
 class FileAccessController extends Controller
 {
-    public function receiptServe($fileName)
+    public function receiptServe($path)
+    {
+    $filepath = Storage::disk("receipt")->path($path);
+    
+    if (!file_exists($filepath)) {
+        abort(404);
+    }
+    
+    return response()->file($filepath);
+    }
+    /* public function receiptServe($fileName)
     {
         $filepath = Storage::disk("receipt")->path($fileName);
         return response()->file($filepath);
-    }
+    } */
 
     public function slideshowServe($fileName)
     {

@@ -83,10 +83,17 @@ class EditItem extends EditRecord
             // Use the resource helper to manage inventory based on tracking state
             $item->enableTracking($this->originalVariantOptionJson);
         } else {
-            $inventoryIds =  array_column($item->variant_option_json ?? [], 'inventory_id');
-            $inventoryIds[] = $item->inventory_id ?? null;
-            Inventory::whereIn('id', $inventoryIds)
-                ->update(['is_enabled' => false]);
+            $inventoryIds = array_column($item->variant_option_json ?? [], 'inventory_id');
+            if ($item->inventory_id) {
+                $inventoryIds[] = $item->inventory_id;
+            }
+            // Filter out null/empty values
+            $inventoryIds = array_filter($inventoryIds);
+            
+            if (!empty($inventoryIds)) {
+                Inventory::whereIn('id', $inventoryIds)
+                    ->update(['is_enabled' => false]);
+            }
         }
     }
 }

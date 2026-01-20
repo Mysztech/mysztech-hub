@@ -67,6 +67,10 @@
         <p>Discounts</p>
         <p>RM{{ number_format($record->sales_summary_json['discounts'] ?? 0, 2) }}</p>
     </div>
+    <div class="flex justify-between text-sm text-gray-600 dark:text-gray-300">
+        <p>Adjusments</p>
+        <p>RM{{ number_format($record->sales_summary_json['adjustment'] ?? 0, 2) }}</p>
+    </div>
     <div class="flex justify-between text-sm font-bold">
         <p><b>Net sales</b></p>
         <p><b>RM{{ number_format($record->sales_summary_json['net_sales'] ?? 0, 2) }}</b></p>
@@ -74,10 +78,6 @@
     <div class="flex justify-between text-sm text-gray-600 dark:text-gray-300">
         <p>Taxes</p>
         <p>RM{{ number_format($record->sales_summary_json['taxes'] ?? 0, 2) }}</p>
-    </div>
-    <div class="flex justify-between text-sm text-gray-600 dark:text-gray-300">
-        <p>Adjusments</p>
-        <p>RM{{ number_format($record->sales_summary_json['adjustment'] ?? 0, 2) }}</p>
     </div>
     <div class="flex justify-between text-sm text-gray-600 dark:text-gray-300">
         <p>Rounding</p>
