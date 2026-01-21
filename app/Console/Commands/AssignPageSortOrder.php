@@ -46,7 +46,7 @@ class AssignPageSortOrder extends Command
         $pagesByOutlet = $pages->groupBy('outlet_id');
 
         foreach ($pagesByOutlet as $outletId => $outletPages) {
-            $sortOrder = 1;
+            $sortOrder = 0;
             foreach ($outletPages as $page) {
                 $page->sort = $sortOrder;
                 $page->save();
