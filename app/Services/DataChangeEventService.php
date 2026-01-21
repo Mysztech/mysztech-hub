@@ -69,6 +69,9 @@ class DataChangeEventService
                 'model' => $modelDataForEvent,
             ];
 
+            // Check payload size and optimize if needed (8KB limit for Pusher)
+            $eventData = $this->optimizePayloadSize($eventData, $model);
+
             // Dispatch the event
             DataChangeOnServer::dispatch($shiftId, $eventData);
         }
@@ -235,5 +238,32 @@ class DataChangeEventService
         }
 
         return $shiftIds;
+    }
+
+    /**
+     * Optimize payload size for Pusher (8KB limit)
+     *
+     * @param  array  $eventData  The event data to optimize
+     * @param  Model  $model  The original model for reference
+     * @return array Optimized event data
+     */
+    private function optimizePayloadSize(array $eventData, Model $model): array
+    {
+        // Calculate serialized size (in bytes)
+        $serializedData = json_encode($eventData);
+        $sizeInBytes = strlen($serializedData);
+        $sizeLimit = 8 * 1024; // 8KB in bytes
+
+        // If payload is within limit, return as is
+        if ($sizeInBytes <= $sizeLimit) {
+            return $eventData;
+        }
+
+        // Payload exceeds 8KB - replace model with null and add fetchUsingAPI flag
+        $eventData['model'] = null;
+        $eventData['id'] = $model->id ?? null;
+        $eventData['fetchUsingAPI'] = true;
+
+        return $eventData;
     }
 }

@@ -2,35 +2,30 @@
 
 namespace App\Http\Controllers\api\v1;
 
-use Throwable;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\PermissionResource;
 use Illuminate\Http\Response;
 use Spatie\Permission\Models\Permission;
+use Throwable;
 
 class PermissionController extends Controller
 {
-
     public function list()
     {
 
         try {
 
-            // Get all permissions
-            $perms = auth()->user()->getPermissionNames()->toArray();
-            $perms = array_filter($perms, function ($perm) {
-                return str_starts_with($perm, 'pos::');
-            });
-            //fix array keys
-            $perms = array_values($perms);
+            // Get POS permission names using the accessor
+            $permissionNames = auth()->user()->pos_permissions;
+
+            // Get full permission objects
+            $perms = Permission::whereIn('name', $permissionNames)->get();
 
             return $this->return_api(
                 true,
                 Response::HTTP_OK,
                 null,
-                [
-                    'permissions' => $perms,
-                    'user_id' => auth()->id()
-                ],
+                PermissionResource::collection($perms),
                 null
             );
         } catch (Throwable $th) {
@@ -47,22 +42,15 @@ class PermissionController extends Controller
 
     public function all()
     {
-
         try {
-
             // Get all permissions
-            $perms = Permission::pluck('name')->toArray();
-            $perms = array_filter($perms, function ($perm) {
-                return str_starts_with($perm, 'pos::');
-            });
-            //fix array keys
-            $perms = array_values($perms);
+            $perms = Permission::where('name', 'like', 'pos::%')->get();
 
             return $this->return_api(
                 true,
                 Response::HTTP_OK,
                 null,
-                $perms,
+                PermissionResource::collection($perms),
                 null
             );
         } catch (Throwable $th) {

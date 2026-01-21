@@ -1,0 +1,55 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        // Disable foreign key checks
+        Schema::disableForeignKeyConstraints();
+
+        // Get all tables
+        $tables = DB::select("SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'");
+
+        foreach ($tables as $table) {
+            $tableName = $table->TABLE_NAME;
+
+            // Get all foreign keys for this table
+            $foreignKeys = DB::select("
+                SELECT CONSTRAINT_NAME 
+                FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS 
+                WHERE TABLE_SCHEMA = DATABASE() 
+                AND TABLE_NAME = ? 
+                AND CONSTRAINT_TYPE = 'FOREIGN KEY'
+            ", [$tableName]);
+
+            // Drop each foreign key
+            if (! empty($foreignKeys)) {
+                Schema::table($tableName, function (Blueprint $table) use ($foreignKeys) {
+                    foreach ($foreignKeys as $foreignKey) {
+                        $table->dropForeign($foreignKey->CONSTRAINT_NAME);
+                    }
+                });
+            }
+        }
+
+        // Re-enable foreign key checks
+        Schema::enableForeignKeyConstraints();
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        // This migration cannot be reversed as we don't store the original foreign key definitions
+        // You would need to restore foreign keys from your original migration files
+    }
+};
