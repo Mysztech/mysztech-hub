@@ -569,9 +569,7 @@ class PendingChangesService extends Controller
                     $model = $query->first();
 
                     if ($model) {
-                        // Final safety check: remove any reserved attributes
-                        $safeData = array_diff_key($data, array_flip(['_originalModel', '_shouldDelete']));
-                        $model->update($safeData);
+                        $model->update($data);
 
                         return $model;
                     } else {
@@ -606,22 +604,7 @@ class PendingChangesService extends Controller
                     return null;
                 }
 
-                // Handle special case for models with conflict resolution
-                if (isset($model->_originalModel) && $model->_originalModel->_shouldDelete) {
-                    // Update the conflicting model and delete the original
-                    // Final safety check: remove any reserved attributes
-                    $safeData = array_diff_key($data, array_flip(['_originalModel', '_shouldDelete']));
-                    $model->update($safeData);
-                    $model->_originalModel->delete();
-                    // Clean up temporary properties
-                    unset($model->_originalModel);
-
-                    return $model;
-                }
-
-                // Final safety check: remove any reserved attributes
-                $safeData = array_diff_key($data, array_flip(['_originalModel', '_shouldDelete']));
-                $model->update($safeData);
+                $model->update($data);
 
                 return $model;
             }

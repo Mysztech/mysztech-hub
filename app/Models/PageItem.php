@@ -34,18 +34,10 @@ class PageItem extends Model
 
     /**
      * Custom finder for create operation
-     * Checks for unique combination of page_id and sort
+     * Just find by ID if provided
      */
     public static function findExistingForCreate($data, $modelId = null)
     {
-        if (isset($data['page_id']) && isset($data['sort'])) {
-            return static::withoutGlobalScopes()
-                ->where('page_id', $data['page_id'])
-                ->where('sort', $data['sort'])
-                ->first();
-        }
-
-        // Fallback to default behavior if page_id or sort is missing
         if ($modelId !== null) {
             return static::withoutGlobalScopes()->where('id', $modelId)->first();
         }
@@ -55,42 +47,10 @@ class PageItem extends Model
 
     /**
      * Custom finder for update operation
-     * Handles unique combination of page_id and sort with conflict resolution
+     * Just find by ID
      */
     public static function findExistingForUpdate($modelId, $data)
     {
-        // First try to find by ID
-        $model = static::withoutGlobalScopes()->find($modelId);
-
-        if ($model) {
-            // Check if updating would create a duplicate page_id + sort combination
-            if (isset($data['page_id']) && isset($data['sort'])) {
-                $conflictingModel = static::withoutGlobalScopes()
-                    ->where('page_id', $data['page_id'])
-                    ->where('sort', $data['sort'])
-                    ->where('id', '!=', $modelId)
-                    ->first();
-
-                if ($conflictingModel) {
-                    // Return the conflicting model and mark the original for deletion
-                    // We'll handle this in the update logic
-                    $model->_shouldDelete = true;
-                    $conflictingModel->_originalModel = $model;
-                    return $conflictingModel;
-                }
-            }
-
-            return $model;
-        } else {
-            // Model not found by ID, try to find by page_id and sort if available
-            if (isset($data['page_id']) && isset($data['sort'])) {
-                return static::withoutGlobalScopes()
-                    ->where('page_id', $data['page_id'])
-                    ->where('sort', $data['sort'])
-                    ->first();
-            }
-        }
-
-        return null;
+        return static::withoutGlobalScopes()->find($modelId);
     }
 }
