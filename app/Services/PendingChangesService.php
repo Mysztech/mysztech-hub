@@ -114,6 +114,72 @@ class PendingChangesService extends Controller
     }
 
     /**
+     * Sanitize data by removing columns that don't exist in the model/database
+     * Only keeps columns that are fillable or exist in the database table
+     */
+    protected function sanitizeData(string $modelClass, array $data): array
+    {
+        try {
+            $modelInstance = new $modelClass;
+
+            // Get fillable attributes
+            $fillable = $modelInstance->getFillable();
+
+            // If fillable is empty, the model might use guarded instead
+            // In that case, get actual table columns from the database
+            if (empty($fillable)) {
+                $guarded = $modelInstance->getGuarded();
+
+                // Get table name
+                $tableName = $modelInstance->getTable();
+
+                // Get all columns from the table
+                $columns = DB::getSchemaBuilder()->getColumnListing($tableName);
+
+                // If using guarded, filter out guarded columns
+                if ($guarded !== ['*']) {
+                    $allowedColumns = array_diff($columns, $guarded);
+                } else {
+                    // If guarded is ['*'], only allow the primary key and timestamps
+                    $allowedColumns = [
+                        $modelInstance->getKeyName(),
+                        $modelInstance::CREATED_AT,
+                        $modelInstance::UPDATED_AT,
+                    ];
+                }
+            } else {
+                // Use fillable attributes
+                $allowedColumns = $fillable;
+
+                // Also allow primary key and timestamps if they're in the data
+                $allowedColumns[] = $modelInstance->getKeyName();
+                if ($modelInstance->timestamps) {
+                    $allowedColumns[] = $modelInstance::CREATED_AT;
+                    $allowedColumns[] = $modelInstance::UPDATED_AT;
+                }
+            }
+
+            // Filter data to only include allowed columns
+            $sanitizedData = [];
+            foreach ($data as $key => $value) {
+                if (in_array($key, $allowedColumns)) {
+                    $sanitizedData[$key] = $value;
+                } else {
+                    Log::debug("Filtered out column '{$key}' from {$modelClass} as it doesn't exist or isn't fillable");
+                }
+            }
+
+            return $sanitizedData;
+
+        } catch (Exception $e) {
+            // If we can't sanitize, log warning and return original data
+            Log::warning("Could not sanitize data for model {$modelClass}: ".$e->getMessage());
+
+            return $data;
+        }
+    }
+
+    /**
      * Halts the processing of pending changes
      */
     protected function halt(): void
@@ -336,6 +402,9 @@ class PendingChangesService extends Controller
             // Filter out appended attributes before processing
             $data = $this->filterAppendedAttributes($modelClass, $data);
 
+            // Sanitize data to only include columns that exist in the database/model
+            $data = $this->sanitizeData($modelClass, $data);
+
             if ($this->isPivotModel($modelClass)) {
                 // For pivot models, we need to check if a record with the same composite keys already exists
                 $query = $modelClass::withoutGlobalScopes();
@@ -451,6 +520,9 @@ class PendingChangesService extends Controller
 
             // Filter out appended attributes before processing
             $data = $this->filterAppendedAttributes($modelClass, $data);
+
+            // Sanitize data to only include columns that exist in the database/model
+            $data = $this->sanitizeData($modelClass, $data);
 
             if ($this->isPivotModel($modelClass)) {
                 // For pivot models, we need to find the record using the composite keys
