@@ -17,7 +17,7 @@ class PermissionResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'description' => PermissionEnum::tryFrom($this->name)?->description,
+            'description' => PermissionEnum::tryFrom($this->name)?->label,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];
