@@ -18,6 +18,7 @@ class PageResource extends BaseResource
             'id' => $this->id,
             'outlet_id' => $this->outlet_id,
             'page_name' => $this->page_name,
+            'sort' => $this->sort,
             'created_at' =>$this->created_at,
             'updated_at' =>$this->updated_at,
         ];

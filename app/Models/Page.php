@@ -17,6 +17,7 @@ class Page extends Model
         'id',
         'outlet_id',
         'page_name',
+        'sort',
         'created_at',
         'updated_at'
     ];
