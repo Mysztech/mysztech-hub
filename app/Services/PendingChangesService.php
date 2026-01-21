@@ -120,6 +120,15 @@ class PendingChangesService extends Controller
     protected function sanitizeData(string $modelClass, array $data): array
     {
         try {
+            // First, remove reserved/temporary attributes that should never be saved
+            $reservedAttributes = ['_originalModel', '_shouldDelete'];
+            foreach ($reservedAttributes as $reserved) {
+                if (array_key_exists($reserved, $data)) {
+                    unset($data[$reserved]);
+                    Log::debug("Filtered out reserved attribute '{$reserved}' from data");
+                }
+            }
+
             $modelInstance = new $modelClass;
 
             // Get fillable attributes
@@ -511,6 +520,14 @@ class PendingChangesService extends Controller
     protected function handleUpdate($modelClass, $modelId, $data)
     {
         try {
+            // FIRST: Remove reserved attributes immediately
+            $reservedAttributes = ['_originalModel', '_shouldDelete'];
+            foreach ($reservedAttributes as $reserved) {
+                if (isset($data[$reserved])) {
+                    unset($data[$reserved]);
+                }
+            }
+
             // Log the input data for debugging
             Log::debug('handleUpdate input:', [
                 'modelClass' => $modelClass,
@@ -523,6 +540,11 @@ class PendingChangesService extends Controller
 
             // Sanitize data to only include columns that exist in the database/model
             $data = $this->sanitizeData($modelClass, $data);
+
+            // Log sanitized data
+            Log::debug('handleUpdate after sanitization:', [
+                'data' => $data,
+            ]);
 
             if ($this->isPivotModel($modelClass)) {
                 // For pivot models, we need to find the record using the composite keys
@@ -547,7 +569,9 @@ class PendingChangesService extends Controller
                     $model = $query->first();
 
                     if ($model) {
-                        $model->update($data);
+                        // Final safety check: remove any reserved attributes
+                        $safeData = array_diff_key($data, array_flip(['_originalModel', '_shouldDelete']));
+                        $model->update($safeData);
 
                         return $model;
                     } else {
@@ -585,7 +609,9 @@ class PendingChangesService extends Controller
                 // Handle special case for models with conflict resolution
                 if (isset($model->_originalModel) && $model->_originalModel->_shouldDelete) {
                     // Update the conflicting model and delete the original
-                    $model->update($data);
+                    // Final safety check: remove any reserved attributes
+                    $safeData = array_diff_key($data, array_flip(['_originalModel', '_shouldDelete']));
+                    $model->update($safeData);
                     $model->_originalModel->delete();
                     // Clean up temporary properties
                     unset($model->_originalModel);
@@ -593,7 +619,9 @@ class PendingChangesService extends Controller
                     return $model;
                 }
 
-                $model->update($data);
+                // Final safety check: remove any reserved attributes
+                $safeData = array_diff_key($data, array_flip(['_originalModel', '_shouldDelete']));
+                $model->update($safeData);
 
                 return $model;
             }
