@@ -15,6 +15,71 @@ class PermissionController extends Controller
 
         try {
 
+            // Get all permissions
+            $perms = auth()->user()->getPermissionNames()->toArray();
+            $perms = array_filter($perms, function ($perm) {
+                return str_starts_with($perm, 'pos::');
+            });
+            // fix array keys
+            $perms = array_values($perms);
+
+            return $this->return_api(
+                true,
+                Response::HTTP_OK,
+                null,
+                [
+                    'permissions' => $perms,
+                    'user_id' => auth()->id(),
+                ],
+                null
+            );
+        } catch (Throwable $th) {
+            // Error handling
+            return $this->return_api(
+                false,
+                Response::HTTP_INTERNAL_SERVER_ERROR,
+                $th->getMessage(),
+                null,
+                null
+            );
+        }
+    }
+
+    public function all()
+    {
+        try {
+            // Get all permissions
+            $perms = Permission::pluck('name')->toArray();
+            $perms = array_filter($perms, function ($perm) {
+                return str_starts_with($perm, 'pos::');
+            });
+            // fix array keys
+            $perms = array_values($perms);
+
+            return $this->return_api(
+                true,
+                Response::HTTP_OK,
+                null,
+                $perms,
+                null
+            );
+        } catch (Throwable $th) {
+            // Error handling
+            return $this->return_api(
+                false,
+                Response::HTTP_INTERNAL_SERVER_ERROR,
+                $th->getMessage(),
+                null,
+                null
+            );
+        }
+    }
+
+    public function list2()
+    {
+
+        try {
+
             // Get POS permission names using the accessor
             $permissionNames = auth()->user()->pos_permissions;
 
@@ -40,7 +105,7 @@ class PermissionController extends Controller
         }
     }
 
-    public function all()
+    public function all2()
     {
         try {
             // Get all permissions

@@ -185,6 +185,8 @@ Route::prefix('v1')->group(function () {
         Route::get('users/list', [UserController::class, 'list'])->name('listUsers');
         Route::get('permissions/list', [PermissionController::class, 'list'])->name('listPermissions');
         Route::get('permissions/all', [PermissionController::class, 'all'])->name('allPermissions');
+        Route::get('permissions/list2', [PermissionController::class, 'list2'])->name('listPermissions2');
+        Route::get('permissions/all2', [PermissionController::class, 'all2'])->name('allPermissions2');
 
         // Taxes
         Route::get('taxes/list', [TaxController::class, 'list'])->name('listTaxes');
