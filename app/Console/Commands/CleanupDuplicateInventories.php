@@ -18,68 +18,63 @@ class CleanupDuplicateInventories extends Command
 
         $this->info('Finding duplicate inventory entries...');
 
-        // Find all duplicate names grouped by company_id
-        $duplicates = DB::table('inventories')
-            ->select('name', 'company_id', DB::raw('COUNT(*) as count'))
-            ->groupBy('name', 'company_id')
-            ->having(DB::raw('COUNT(*)'), '>', 1)
-            ->get();
+        // Find all inventory IDs that are duplicates and not the latest
+        // We use a subquery to find the IDs to delete
+        $idsToDelete = Inventory::whereIn('id', function ($query) {
+            $query->select('i.id')
+                ->from('inventories as i')
+                ->joinSub(
+                    DB::table('inventories')
+                        ->select('name', 'company_id', DB::raw('MAX(created_at) as latest_created_at'))
+                        ->groupBy('name', 'company_id')
+                        ->having(DB::raw('COUNT(*)'), '>', 1),
+                    'duplicates',
+                    function ($join) {
+                        $join->on('i.name', '=', 'duplicates.name')
+                            ->on('i.company_id', '=', 'duplicates.company_id');
+                    }
+                )
+                ->where('i.created_at', '<', DB::raw('duplicates.latest_created_at'));
+        })->get();
 
-        if ($duplicates->isEmpty()) {
+        if ($idsToDelete->isEmpty()) {
             $this->info('No duplicate inventory names found.');
             return self::SUCCESS;
         }
 
-        $this->info("Found {$duplicates->count()} groups of duplicates");
+        $this->info("Found {$idsToDelete->count()} duplicate entries to delete");
         $this->newLine();
 
         $totalDeleted = 0;
 
-        foreach ($duplicates as $duplicate) {
-            $name = $duplicate->name;
-            $companyId = $duplicate->company_id;
-            $count = $duplicate->count;
+        foreach ($idsToDelete as $inventory) {
+            $this->info("Processing: '{$inventory->name}' (ID: {$inventory->id}, Created: {$inventory->created_at})");
 
-            $this->info("Processing: '{$name}' (Company ID: {$companyId}, Count: {$count})");
-
-            // Get all inventories with this name and company_id, ordered by created_at desc
-            $inventoriesToDelete = Inventory::where('name', $name)
-                ->where('company_id', $companyId)
-                ->orderBy('created_at', 'desc')
-                ->skip(1) // Skip the first (latest) one
-                ->get();
-
-            $deleteCount = $inventoriesToDelete->count();
+            $deleteCount = 1;
             $totalDeleted += $deleteCount;
 
             if ($dryRun) {
-                $this->line("  [DRY RUN] Would delete {$deleteCount} entries:");
-                foreach ($inventoriesToDelete as $inventory) {
-                    $this->line("    - ID: {$inventory->id}, Created: {$inventory->created_at}");
-                }
+                $this->line("  [DRY RUN] Would delete this entry:");
+                $this->line("    - ID: {$inventory->id}, Name: {$inventory->name}, Created: {$inventory->created_at}");
             } else {
                 // Delete related data before deleting inventory
-                foreach ($inventoriesToDelete as $inventory) {
-                    // Delete inventory transactions
-                    $transactionCount = $inventory->transactions()->count();
-                    if ($transactionCount > 0) {
-                        $this->line("  Deleting {$transactionCount} inventory transactions for ID: {$inventory->id}");
-                        $inventory->transactions()->delete();
-                    }
-
-                    // Delete inventory-outlet relationships
-                    $outletCount = $inventory->outlets()->count();
-                    if ($outletCount > 0) {
-                        $this->line("  Detaching {$outletCount} outlets for ID: {$inventory->id}");
-                        $inventory->outlets()->detach();
-                    }
-
-                    // Delete the inventory record
-                    $inventory->delete();
-                    $this->line("  Deleted inventory ID: {$inventory->id}");
+                // Delete inventory transactions
+                $transactionCount = $inventory->transactions()->count();
+                if ($transactionCount > 0) {
+                    $this->line("  Deleting {$transactionCount} inventory transactions");
+                    $inventory->transactions()->delete();
                 }
 
-                $this->line("  ✓ Deleted {$deleteCount} entries");
+                // Delete inventory-outlet relationships
+                $outletCount = $inventory->outlets()->count();
+                if ($outletCount > 0) {
+                    $this->line("  Detaching {$outletCount} outlets");
+                    $inventory->outlets()->detach();
+                }
+
+                // Delete the inventory record
+                $inventory->delete();
+                $this->line("  ✓ Deleted inventory ID: {$inventory->id}");
             }
 
             $this->newLine();
