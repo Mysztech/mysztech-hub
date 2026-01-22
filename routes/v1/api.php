@@ -8,26 +8,38 @@ use App\Http\Controllers\api\v1\CategoryDiscountController;
 use App\Http\Controllers\api\v1\CategoryTaxController;
 use App\Http\Controllers\api\v1\CustomerController;
 use App\Http\Controllers\api\v1\DeletedModelController;
+use App\Http\Controllers\api\v1\DepartmentPrinterController;
 use App\Http\Controllers\api\v1\DiscountController;
 use App\Http\Controllers\api\v1\DiscountItemController;
+use App\Http\Controllers\api\v1\DiscountOutletController;
 use App\Http\Controllers\api\v1\EmailController;
+use App\Http\Controllers\api\v1\FeatureCompanyController;
+use App\Http\Controllers\api\v1\FeatureController;
 use App\Http\Controllers\api\v1\ForgotPasswordController;
 use App\Http\Controllers\api\v1\InventoryController;
+use App\Http\Controllers\api\v1\InventoryOutletController;
+use App\Http\Controllers\api\v1\InventoryTransactionController;
 use App\Http\Controllers\api\v1\ItemController;
 use App\Http\Controllers\api\v1\ItemModifierController;
+use App\Http\Controllers\api\v1\ItemOutletController;
 use App\Http\Controllers\api\v1\ItemRepresentationController;
 use App\Http\Controllers\api\v1\ItemTaxController;
 use App\Http\Controllers\api\v1\ModifierController;
 use App\Http\Controllers\api\v1\ModifierOptionController;
 use App\Http\Controllers\api\v1\OrderOptionController;
+use App\Http\Controllers\api\v1\OrderOptionTaxController;
 use App\Http\Controllers\api\v1\OutletController;
+use App\Http\Controllers\api\v1\OutletPaymentTypeController;
+use App\Http\Controllers\api\v1\OutletTaxController;
 use App\Http\Controllers\api\v1\PageController;
 use App\Http\Controllers\api\v1\PageItemController;
 use App\Http\Controllers\api\v1\PaymentTypeController;
 use App\Http\Controllers\api\v1\PendingChangesController;
+use App\Http\Controllers\api\v1\PermissionController;
 use App\Http\Controllers\api\v1\PosDeviceController;
 use App\Http\Controllers\api\v1\PredefinedOrderController;
 use App\Http\Controllers\api\v1\PrinterSettingController;
+use App\Http\Controllers\api\v1\PrintingLogController;
 use App\Http\Controllers\api\v1\PrintReceiptCacheController;
 use App\Http\Controllers\api\v1\ReceiptController;
 use App\Http\Controllers\api\v1\ReceiptItemController;
@@ -42,35 +54,21 @@ use App\Http\Controllers\api\v1\SlideshowController;
 use App\Http\Controllers\api\v1\StaffController;
 use App\Http\Controllers\api\v1\SupplierController;
 use App\Http\Controllers\api\v1\SyncCheckController;
+use App\Http\Controllers\api\v1\TableController;
+use App\Http\Controllers\api\v1\TableSectionController;
 use App\Http\Controllers\api\v1\TaxController;
 use App\Http\Controllers\api\v1\TimecardController;
 use App\Http\Controllers\api\v1\UserController;
 use App\Http\Controllers\api\v1\VariantOptionController;
-use App\Http\Controllers\api\v1\DepartmentPrinterController;
-use App\Http\Controllers\api\v1\DiscountOutletController;
-use App\Http\Controllers\api\v1\FeatureController;
-use App\Http\Controllers\api\v1\FeatureCompanyController;
-use App\Http\Controllers\api\v1\InventoryOutletController;
-use App\Http\Controllers\api\v1\InventoryTransactionController;
-use App\Http\Controllers\api\v1\ItemOutletController;
-use App\Http\Controllers\api\v1\OrderOptionTaxController;
-use App\Http\Controllers\api\v1\OutletPaymentTypeController;
-use App\Http\Controllers\api\v1\OutletTaxController;
-use App\Http\Controllers\api\v1\PermissionController;
-use App\Http\Controllers\api\v1\PrintingLogController;
-use App\Http\Controllers\api\v1\TableController;
-use App\Http\Controllers\api\v1\TableSectionController;
+use App\Http\Controllers\api\v1\WorldCityController;
 use App\Http\Controllers\api\v1\WorldCountryController;
 use App\Http\Controllers\api\v1\WorldDivisionController;
-use App\Http\Controllers\api\v1\WorldCityController;
-use App\Models\CategoryDiscount;
-use App\Models\InventoryOutlet;
 use Illuminate\Support\Facades\Route;
 
 // Only authorize developer can use this API by providing the API key using X-Authorization key in the header
 // middleware('auth.apikey')->
 Route::prefix('v1')->group(function () {
-    //Route::group(function () {
+    // Route::group(function () {
     // Email verification
     Route::prefix('email')->name('email.')->group(function () {
         // Verify email
@@ -99,7 +97,7 @@ Route::prefix('v1')->group(function () {
     });
 
     // Protected routes
-    Route::middleware("auth:sanctum")->group(function () {
+    Route::middleware('auth:sanctum')->group(function () {
         // To logout
         Route::get('logout', [AuthController::class, 'logout']);
 
@@ -116,7 +114,7 @@ Route::prefix('v1')->group(function () {
         // Customers
         Route::get('customers/list', [CustomerController::class, 'list'])->name('listCustomers');
 
-        //Deleted Models
+        // Deleted Models
         Route::get('/deleted-models/list', [DeletedModelController::class, 'list']);
 
         // Discounts and Discount Items
@@ -140,7 +138,7 @@ Route::prefix('v1')->group(function () {
         Route::get('item-representations/list', [ItemRepresentationController::class, 'list'])->name('listItemRepresentations');
         Route::get('item-taxes/list', [ItemTaxController::class, 'list'])->name('listItemTaxes');
         Route::get('item-modifiers/list', [ItemModifierController::class, 'list'])->name('listItemModifiers');
-        Route::get('item-outlet/list', [ItemOutletController::class, 'list'])->name('listItemOutlet'); 
+        Route::get('item-outlet/list', [ItemOutletController::class, 'list'])->name('listItemOutlet');
 
         // Modifiers and Modifier Options
         Route::get('modifiers/list', [ModifierController::class, 'list'])->name('listModifiers');
@@ -214,7 +212,7 @@ Route::prefix('v1')->group(function () {
         Route::get('features/list', [FeatureController::class, 'list'])->name('listFeatures');
         Route::get('feature-companies/list', [FeatureCompanyController::class, 'list'])->name('listFeatureCompanies');
 
-        //Logs
+        // Logs
         // Route::post('logs/printing/insert', [PrintingLogController::class, 'insert'])->name('insertPrintingLog');
         // Route::post('logs/cash-drawer/insert', [CashDrawerLogController::class, 'insert'])->name('insertCashDrawerLog');
 
