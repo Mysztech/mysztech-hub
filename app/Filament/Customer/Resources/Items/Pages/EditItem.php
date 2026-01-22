@@ -80,6 +80,7 @@ class EditItem extends EditRecord
         $item = $this->record;
         $currentTrackingState = $item->tracking_enabled;
         if ($currentTrackingState) {
+            // dd($this->originalVariantOptionJson);
             // Use the resource helper to manage inventory based on tracking state
             $item->enableTracking($this->originalVariantOptionJson);
         } else {
@@ -89,7 +90,7 @@ class EditItem extends EditRecord
             }
             // Filter out null/empty values
             $inventoryIds = array_filter($inventoryIds);
-            
+
             if (!empty($inventoryIds)) {
                 Inventory::whereIn('id', $inventoryIds)
                     ->update(['is_enabled' => false]);

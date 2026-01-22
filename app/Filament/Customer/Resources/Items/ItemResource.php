@@ -254,6 +254,8 @@ class ItemResource extends Resource
                                 // // Hidden id
                                 Hidden::make('id')
                                     ->dehydrateStateUsing(fn(?string $state): string => $state ?? Ulid::generate()),
+                                Hidden::make('inventory_id')
+                                    ->dehydrateStateUsing(fn(?string $state): ?string => $state ?? null),
                                 TextInput::make('name')
                                     ->columnSpan(1)
                                     ->required()
@@ -543,7 +545,7 @@ class ItemResource extends Resource
                             }
                             // Filter out null/empty values
                             $inventoryIds = array_filter($inventoryIds);
-                            
+
                             if (!empty($inventoryIds)) {
                                 Inventory::whereIn('id', $inventoryIds)
                                     ->update(['is_enabled' => false]);
@@ -585,7 +587,7 @@ class ItemResource extends Resource
                             //BLOCK if tracking is enabled
                             if ($record->tracking_enabled) {
 
-                                
+
                                 $action->halt();
                                 Notification::make()
 
