@@ -24,16 +24,12 @@ class OutletScope implements Scope
                 if (auth()->guard('web')->check()) {
                     $builder->whereIn('outlet_id', $staff?->outlets()->pluck('outlets.id')->toArray() ?? []);
                 } elseif (auth()->guard('api')->check()) {
-                    // Get the current shift first to avoid calling relationships on a Builder
-                    $currentShift = $staff->currentShift()->first();
+                    // Use outlet-id from header
+                    $outletIdFromHeader = request()->header('outlet-id');
 
-                    $outletId = [];
-
-                    if ($currentShift != null) {
-                        $outletId = [$currentShift?->outlet_id];
+                    if ($outletIdFromHeader) {
+                        $builder->where('outlet_id', $outletIdFromHeader);
                     }
-
-                    $builder->whereIn('outlet_id', $outletId);
                 }
             } else {
                 if (auth()->guard('web')->check()) {
@@ -43,11 +39,14 @@ class OutletScope implements Scope
                         $q->whereIn('outlets.id', $staff?->outlets()->pluck('outlets.id')->toArray() ?? []);
                     });
                 } elseif (auth()->guard('api')->check()) {
-                    // Get the current shift first to avoid calling relationships on a Builder
-                    $currentShift = $staff->currentShift()->first();
-                    $builder->whereHas('outlets', function ($q) use ($currentShift) {
-                        $q->where('outlets.id', $currentShift?->outlet_id);
-                    });
+                    // Use outlet-id from header
+                    $outletIdFromHeader = request()->header('outlet-id');
+
+                    if ($outletIdFromHeader) {
+                        $builder->whereHas('outlets', function ($q) use ($outletIdFromHeader) {
+                            $q->where('outlets.id', $outletIdFromHeader);
+                        });
+                    }
                 }
             }
         }
