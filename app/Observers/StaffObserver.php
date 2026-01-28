@@ -5,6 +5,7 @@ namespace App\Observers;
 use App\Models\Staff;
 use App\Enums\RoleEnum;
 use App\Enums\PermissionEnum;
+use App\Events\StaffRoleChanged;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
@@ -31,6 +32,7 @@ class StaffObserver
         // Check if role_group_id has changed
         if ($staff->isDirty('role_group_id') && Auth::check()) {
             $currentUser = Auth::user();
+            // dd('updating');
 
             // Only process if the updated staff is the current logged-in user
             if ($currentUser->staff_id === $staff->id) {
@@ -44,21 +46,23 @@ class StaffObserver
     /**
      * Handle the Staff "updated" event.
      * Redirect user if role changed and send notification.
+     * Also broadcast to other users if their role was changed by someone else.
      */
     public function updated(Staff $staff): void
     {
-        // Check if role_group_id was changed and it's for the current logged-in user
-        if (Auth::check() && Auth::user()->staff_id === $staff->id) {
-            if ($staff->wasChanged('role_group_id')) {
-                $newRoleGroup = $staff->roleGroup;
-                $newRoleGroupId = $staff->role_group_id;
+        if ($staff->wasChanged('role_group_id')) {
+            $newRoleGroup = $staff->roleGroup;
+            $newRoleGroupId = $staff->role_group_id;
+            $currentUser = Auth::user();
 
+            // Case 1: User changed their own role
+            if ($currentUser && $currentUser->staff_id === $staff->id) {
                 // Send Filament notification
                 Notification::make()
                     ->title('Your role has been changed')
                     ->body('Your role has been updated to: ' . $newRoleGroup->name)
                     ->success()
-                    ->sendToDatabase(Auth::user());
+                    ->sendToDatabase($currentUser);
 
                 // Check current route and determine if redirect is needed
                 $currentRoute = request()->route()?->getName();
@@ -70,6 +74,29 @@ class StaffObserver
 
                     // Store redirect URL in session to be handled after response
                     session()->put('pending_redirect', $redirectUrl);
+                }
+            }
+            // Case 2: Another user changed this staff's role
+            else if ($staff->user) {
+                // Send notification to the affected user
+                Notification::make()
+                    ->title('Your role has been changed')
+                    ->body('Your role has been updated to: ' . $newRoleGroup->name)
+                    ->info()
+                    ->sendToDatabase($staff->user);
+
+                // Broadcast the event to notify the user in real-time
+                event(new StaffRoleChanged($staff, $newRoleGroup->name, $staff->user));
+
+                // Also store pending redirect for this user if they're currently logged in
+                if ($currentUser && $currentUser->id === $staff->user_id) {
+                    $allowedRoutes = $this->getAllowedRoutesForRole($newRoleGroupId);
+                    $currentRoute = request()->route()?->getName();
+
+                    if ($currentRoute && !in_array($currentRoute, $allowedRoutes)) {
+                        $redirectUrl = route($allowedRoutes[0] ?? 'filament.customer.pages.sales-summary');
+                        session()->put('pending_redirect', $redirectUrl);
+                    }
                 }
             }
         }
