@@ -1,4 +1,3 @@
-
 let sidebarScrollTop = 0;
 
 function getSidebar() {
@@ -10,7 +9,6 @@ function saveSidebarScroll() {
     if (sidebar) {
         sidebarScrollTop = sidebar.scrollTop;
         sessionStorage.setItem('sidebarScrollTop', sidebarScrollTop);
-        console.log('Saved scroll:', sidebarScrollTop);
     }
 }
 
@@ -23,14 +21,13 @@ function restoreSidebarScroll() {
     const sidebar = getSidebar();
     if (sidebar && sidebarScrollTop > 0) {
         sidebar.scrollTop = sidebarScrollTop;
-        console.log('Restored scroll:', sidebarScrollTop);
     }
 }
 
-document.addEventListener('livewire:navigate', saveSidebarScroll);
+// Save earlier in the navigation cycle
+document.addEventListener('livewire:navigating', saveSidebarScroll);
 
+// Restore with single requestAnimationFrame instead of double
 document.addEventListener('livewire:navigated', () => {
-    requestAnimationFrame(() => {
-        requestAnimationFrame(restoreSidebarScroll);
-    });
+    requestAnimationFrame(restoreSidebarScroll);
 });

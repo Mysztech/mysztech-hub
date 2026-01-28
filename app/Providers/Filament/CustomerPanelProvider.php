@@ -24,9 +24,21 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use pxlrbt\FilamentEnvironmentIndicator\EnvironmentIndicatorPlugin;
 use pxlrbt\FilamentSpotlight\SpotlightPlugin;
+use Filament\Support\Facades\FilamentView;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Support\Facades\Blade;
 
 class CustomerPanelProvider extends PanelProvider
 {
+
+    public function boot(): void
+    {
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::BODY_START,
+            fn(): string => Blade::render('<div data-user-id="{{ auth()->id() }}"></div>'),
+        );
+    }
+
     public function panel(Panel $panel): Panel
     {
         return $panel
