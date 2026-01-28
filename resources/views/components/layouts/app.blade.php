@@ -25,6 +25,9 @@
 
     @filamentScripts
     @vite('resources/js/app.js')
+
+    <!-- Role change listener (production fallback) -->
+    <script src="{{ asset('js/app/role-change-listener.js') }}"></script>
 </body>
 
 </html>

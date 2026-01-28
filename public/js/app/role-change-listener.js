@@ -1,69 +1,91 @@
 /**
  * Listen for staff role changes via broadcasting
  * This script should be included in your Filament layout or app.blade.php
+ * CommonJS version for production compatibility
  */
 
-import Echo from 'laravel-echo';
-import Pusher from 'pusher-js';
+(function () {
+    'use strict';
 
-// Initialize Echo with Pusher (or your preferred broadcaster)
-window.Pusher = Pusher;
+    // Wait for Echo to be available globally (from Laravel Echo package)
+    function initializeRoleChangeListener() {
+        console.log('Initializing role change listener');
 
-const echo = new Echo({
-    broadcaster: 'pusher',
-    key: import.meta.env.VITE_PUSHER_APP_KEY,
-    cluster: import.meta.env.VITE_PUSHER_APP_CLUSTER,
-    encrypted: true,
-});
+        // Check if Echo is available
+        if (typeof window.Echo === 'undefined') {
+            console.warn('Laravel Echo not loaded. Make sure laravel-echo is included.');
+            return;
+        }
 
-/**
- * Listen for role change broadcasts
- */
-export function listenForRoleChanges() {
-    // Get current user ID from the DOM or window object
-    const userId = document.querySelector('[data-user-id]')?.dataset.userId ||
-        window.currentUserId;
+        /**
+         * Listen for role change broadcasts
+         */
+        function listenForRoleChanges() {
+            console.log('Listening for role change events');
 
-    if (!userId) {
-        console.warn('User ID not found for broadcasting');
-        return;
-    }
+            // Get current user ID from the DOM or window object
+            const userId = document.querySelector('[data-user-id]')?.dataset.userId ||
+                window.currentUserId;
 
-    // Listen on the private channel for this user
-    echo.private(`user.${userId}`)
-        .listen('staff.role-changed', (data) => {
-            console.log('Role change notification received:', data);
-
-            // Show browser notification if available
-            if ('Notification' in window && Notification.permission === 'granted') {
-                new Notification('Role Changed', {
-                    body: data.message,
-                    icon: '/images/notification-icon.png',
-                });
+            if (!userId) {
+                console.warn('User ID not found for broadcasting');
+                return;
             }
 
-            // Show toast notification using your app's notification system
-            showNotification({
-                title: 'Your role has been changed',
-                message: data.message,
-                type: 'info',
-            });
+            console.log('Setting up private channel for user:', userId);
 
-            // Redirect after a short delay to allow notification to be seen
-            setTimeout(() => {
-                window.location.reload();
-            }, 2000);
-        });
-}
+            // Listen on the private channel for this user
+            window.Echo.private(`user.${userId}`)
+                .listen('staff.role-changed', (data) => {
+                    console.log('Role change notification received:', data);
 
-/**
- * Show a notification using your app's notification system
- * Adjust this based on your actual notification implementation
- */
-function showNotification({ title, message, type = 'info' }) {
-    // This will integrate with your existing notification system
-    console.log(`[${type}] ${title}: ${message}`);
-}
+                    // Show browser notification if available
+                    if ('Notification' in window && Notification.permission === 'granted') {
+                        new Notification('Role Changed', {
+                            body: data.message,
+                            icon: '/images/notification-icon.png',
+                        });
+                    }
 
-// Initialize on page load
-document.addEventListener('DOMContentLoaded', listenForRoleChanges);
+                    // Show toast notification using your app's notification system
+                    showNotification({
+                        title: 'Your role has been changed',
+                        message: data.message,
+                        type: 'info',
+                    });
+
+                    // Redirect after a short delay to allow notification to be seen
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 2000);
+                });
+        }
+
+        /**
+         * Show a notification using your app's notification system
+         * Adjust this based on your actual notification implementation
+         */
+        function showNotification({ title, message, type = 'info' }) {
+            // This will integrate with your existing notification system
+            console.log(`[${type}] ${title}: ${message}`);
+        }
+
+        // Initialize listener when DOM is ready
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', listenForRoleChanges);
+        } else {
+            listenForRoleChanges();
+        }
+    }
+
+    // Initialize when document is ready
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initializeRoleChangeListener);
+    } else {
+        initializeRoleChangeListener();
+    }
+
+    // Expose to window for manual initialization if needed
+    window.initializeRoleChangeListener = initializeRoleChangeListener;
+})();
+

@@ -27,6 +27,8 @@ use pxlrbt\FilamentSpotlight\SpotlightPlugin;
 use Filament\Support\Facades\FilamentView;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Facades\Blade;
+use Filament\Support\Assets\Js;
+use Filament\Support\Facades\FilamentAsset;
 
 class CustomerPanelProvider extends PanelProvider
 {
@@ -37,6 +39,10 @@ class CustomerPanelProvider extends PanelProvider
             PanelsRenderHook::BODY_START,
             fn(): string => Blade::render('<div data-user-id="{{ auth()->id() }}"></div>'),
         );
+
+        FilamentAsset::register([
+            Js::make('role-change-listener', __DIR__ . '/../../../resources/js/listeners/roleChangeListener.js'),
+        ]);
     }
 
     public function panel(Panel $panel): Panel
