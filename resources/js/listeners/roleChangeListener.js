@@ -10,6 +10,7 @@ import Pusher from 'pusher-js';
 window.Pusher = Pusher;
 
 export function initializeRoleChangeListener() {
+    console.log('Initializing role change listener');
     // Only initialize if broadcasting is configured
     if (!import.meta.env.VITE_PUSHER_APP_KEY) {
         console.warn('Broadcasting not configured. Set VITE_PUSHER_APP_KEY in .env');
@@ -27,6 +28,7 @@ export function initializeRoleChangeListener() {
      * Listen for role change broadcasts
      */
     function listenForRoleChanges() {
+        console.log('Listening for role change events');
         // Get current user ID from the DOM or window object
         const userId = document.querySelector('[data-user-id]')?.dataset.userId ||
             window.currentUserId;
