@@ -25,7 +25,7 @@
         }
 
         // Initialize Echo
-        window.Echo = new window.Echo({
+        window.Echo = new Echo({
             broadcaster: 'pusher',
             key: document.querySelector('meta[name="pusher-app-key"]')?.content ||
                 window.VITE_PUSHER_APP_KEY ||
