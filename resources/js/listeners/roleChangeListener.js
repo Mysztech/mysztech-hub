@@ -8,6 +8,39 @@
     'use strict';
 
     /**
+     * Initialize Laravel Echo for broadcasting
+     */
+    function initializeEcho() {
+        if (window.Echo) {
+            console.log('Echo already initialized');
+            return;
+        }
+
+        console.log('Initializing Laravel Echo');
+
+        // Make sure pusher-js is available
+        if (typeof Pusher === 'undefined') {
+            console.warn('Pusher not loaded. Make sure pusher-js is included in your layout.');
+            return;
+        }
+
+        // Initialize Echo
+        window.Echo = new window.Echo({
+            broadcaster: 'pusher',
+            key: document.querySelector('meta[name="pusher-app-key"]')?.content ||
+                window.VITE_PUSHER_APP_KEY ||
+                'your-pusher-key',
+            cluster: document.querySelector('meta[name="pusher-app-cluster"]')?.content ||
+                window.VITE_PUSHER_APP_CLUSTER ||
+                'mt1',
+            forceTLS: true,
+            enableLogging: true,
+        });
+
+        console.log('Laravel Echo initialized successfully');
+    }
+
+    /**
      * Show a notification using your app's notification system
      * Adjust this based on your actual notification implementation
      */
@@ -63,6 +96,9 @@
     // Wait for Echo to be available globally (from Laravel Echo package)
     function initializeRoleChangeListener() {
         console.log('Initializing role change listener');
+
+        // Initialize Echo first
+        initializeEcho();
 
         // Retry logic - wait up to 2 seconds for Echo to load
         let attempts = 0;
