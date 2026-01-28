@@ -1,9 +1,10 @@
 /**
  * Listen for staff role changes via broadcasting
  * This script should be included in your Filament layout or app.blade.php
+ * CommonJS/ES6 compatible
  */
 
-export function initializeRoleChangeListener() {
+function initializeRoleChangeListener() {
     console.log('Initializing role change listener');
 
     // Retry logic - wait up to 2 seconds for Echo to load
@@ -81,9 +82,21 @@ export function initializeRoleChangeListener() {
     }
 }
 
-// Auto-initialize if this script is loaded directly
+// Expose to window for manual initialization
 if (typeof window !== 'undefined') {
     window.initializeRoleChangeListener = initializeRoleChangeListener;
 }
+
+// CommonJS export
+if (typeof module !== 'undefined' && module.exports) {
+    module.exports = initializeRoleChangeListener;
+}
+
+// ES6 named export
+export { initializeRoleChangeListener };
+
+// Default export for both CommonJS and ES6
+export default initializeRoleChangeListener;
+
 
 
