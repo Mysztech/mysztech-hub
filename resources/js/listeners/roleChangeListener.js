@@ -1,35 +1,23 @@
 /**
  * Listen for staff role changes via broadcasting
  * This script should be included in your Filament layout or app.blade.php
- * CommonJS/ES6 compatible
+ * CommonJS version for production compatibility
  */
 
-function initializeRoleChangeListener() {
-    console.log('Initializing role change listener');
-
-    // Retry logic - wait up to 2 seconds for Echo to load
-    let attempts = 0;
-    const maxAttempts = 20;
-
-    const checkEcho = setInterval(() => {
-        attempts++;
-
-        if (window.Echo) {
-            clearInterval(checkEcho);
-            console.log('Echo found, setting up listeners');
-            listenForRoleChanges();
-            return;
-        }
-
-        if (attempts >= maxAttempts) {
-            clearInterval(checkEcho);
-            console.warn('Laravel Echo not loaded after 2 seconds. Broadcasting may not work. Make sure laravel-echo and pusher-js are loaded.');
-            return;
-        }
-    }, 100);
+(function () {
+    'use strict';
 
     /**
-     * Listen for role change broadcasts
+     * Show a notification using your app's notification system
+     * Adjust this based on your actual notification implementation
+     */
+    function showNotification({ title, message, type = 'info' }) {
+        // This will integrate with your existing notification system
+        console.log(`[${type}] ${title}: ${message}`);
+    }
+
+    /**
+     * Set up the role change listener on the private channel
      */
     function listenForRoleChanges() {
         console.log('Listening for role change events');
@@ -72,31 +60,40 @@ function initializeRoleChangeListener() {
             });
     }
 
-    /**
-     * Show a notification using your app's notification system
-     * Adjust this based on your actual notification implementation
-     */
-    function showNotification({ title, message, type = 'info' }) {
-        // This will integrate with your existing notification system
-        console.log(`[${type}] ${title}: ${message}`);
+    // Wait for Echo to be available globally (from Laravel Echo package)
+    function initializeRoleChangeListener() {
+        console.log('Initializing role change listener');
+
+        // Retry logic - wait up to 2 seconds for Echo to load
+        let attempts = 0;
+        const maxAttempts = 20;
+
+        const checkEcho = setInterval(() => {
+            attempts++;
+
+            if (window.Echo) {
+                clearInterval(checkEcho);
+                console.log('Echo found, setting up listeners');
+                listenForRoleChanges();
+                return;
+            }
+
+            if (attempts >= maxAttempts) {
+                clearInterval(checkEcho);
+                console.warn('Laravel Echo not loaded after 2 seconds. Broadcasting may not work. Make sure laravel-echo and pusher-js are loaded.');
+                return;
+            }
+        }, 100);
     }
-}
 
-// Expose to window for manual initialization
-if (typeof window !== 'undefined') {
+    // Initialize when document is ready
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initializeRoleChangeListener);
+    } else {
+        initializeRoleChangeListener();
+    }
+
+    // Expose to window for manual initialization if needed
     window.initializeRoleChangeListener = initializeRoleChangeListener;
-}
-
-// CommonJS export
-if (typeof module !== 'undefined' && module.exports) {
-    module.exports = initializeRoleChangeListener;
-}
-
-// ES6 named export
-export { initializeRoleChangeListener };
-
-// Default export for both CommonJS and ES6
-export default initializeRoleChangeListener;
-
-
+})();
 
