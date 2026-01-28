@@ -1,60 +1,22 @@
 /**
  * Listen for staff role changes via broadcasting
  * This script should be included in your Filament layout or app.blade.php
- * CommonJS version for production compatibility
  */
 
-(function () {
-    'use strict';
-
-    /**
-     * Initialize Laravel Echo for broadcasting
-     */
-    function initializeEcho() {
-        if (window.Echo) {
-            console.log('Echo already initialized');
-            return;
-        }
-
-        console.log('Initializing Laravel Echo');
-
-        // Make sure pusher-js is available
-        if (typeof Pusher === 'undefined') {
-            console.warn('Pusher not loaded. Make sure pusher-js is included in your layout.');
-            return;
-        }
-
-        // Initialize Echo
-        window.Echo = new Echo({
-            broadcaster: 'pusher',
-            key: document.querySelector('meta[name="pusher-app-key"]')?.content ||
-                window.VITE_PUSHER_APP_KEY ||
-                'your-pusher-key',
-            cluster: document.querySelector('meta[name="pusher-app-cluster"]')?.content ||
-                window.VITE_PUSHER_APP_CLUSTER ||
-                'mt1',
-            forceTLS: true,
-            enableLogging: true,
-        });
-
-        console.log('Laravel Echo initialized successfully');
+export function initializeRoleChangeListener() {
+    console.log('Initializing role change listener');
+    // Only initialize if broadcasting is configured
+    if (!import.meta.env.VITE_PUSHER_APP_KEY) {
+        console.warn('Broadcasting not configured. Set VITE_PUSHER_APP_KEY in .env');
+        return;
     }
 
-    /**
-     * Show a notification using your app's notification system
-     * Adjust this based on your actual notification implementation
-     */
-    function showNotification({ title, message, type = 'info' }) {
-        // This will integrate with your existing notification system
-        console.log(`[${type}] ${title}: ${message}`);
-    }
+    const echo = window.Echo;
 
     /**
-     * Set up the role change listener on the private channel
+     * Listen for role change broadcasts
      */
     function listenForRoleChanges() {
-        console.log('Listening for role change events');
-
         // Get current user ID from the DOM or window object
         const userId = document.querySelector('[data-user-id]')?.dataset.userId ||
             window.currentUserId;
@@ -64,10 +26,8 @@
             return;
         }
 
-        console.log('Setting up private channel for user:', userId);
-
         // Listen on the private channel for this user
-        window.Echo.private(`user.${userId}`)
+        echo.private(`user.${userId}`)
             .listen('staff.role-changed', (data) => {
                 console.log('Role change notification received:', data);
 
@@ -93,43 +53,24 @@
             });
     }
 
-    // Wait for Echo to be available globally (from Laravel Echo package)
-    function initializeRoleChangeListener() {
-        console.log('Initializing role change listener');
-
-        // Initialize Echo first
-        initializeEcho();
-
-        // Retry logic - wait up to 2 seconds for Echo to load
-        let attempts = 0;
-        const maxAttempts = 20;
-
-        const checkEcho = setInterval(() => {
-            attempts++;
-
-            if (window.Echo) {
-                clearInterval(checkEcho);
-                console.log('Echo found, setting up listeners');
-                listenForRoleChanges();
-                return;
-            }
-
-            if (attempts >= maxAttempts) {
-                clearInterval(checkEcho);
-                console.warn('Laravel Echo not loaded after 2 seconds. Broadcasting may not work. Make sure laravel-echo and pusher-js are loaded.');
-                return;
-            }
-        }, 100);
+    /**
+     * Show a notification using your app's notification system
+     * Adjust this based on your actual notification implementation
+     */
+    function showNotification({ title, message, type = 'info' }) {
+        // This will integrate with your existing notification system
+        console.log(`[${type}] ${title}: ${message}`);
     }
 
-    // Initialize when document is ready
+    // Initialize listener when DOM is ready
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initializeRoleChangeListener);
+        document.addEventListener('DOMContentLoaded', listenForRoleChanges);
     } else {
-        initializeRoleChangeListener();
+        listenForRoleChanges();
     }
+}
 
-    // Expose to window for manual initialization if needed
+// Auto-initialize if this script is loaded directly
+if (typeof window !== 'undefined') {
     window.initializeRoleChangeListener = initializeRoleChangeListener;
-})();
-
+}

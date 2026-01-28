@@ -15,3 +15,7 @@ Broadcast::channel('shift-{shiftId}', function (User $user, $shiftId) {
 Broadcast::private('user.{userId}', function (User $user, $userId) {
     return (int) $user->id === (int) $userId;
 });
+
+Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
+    return (int) $user->id === (int) $id;
+});

@@ -35,15 +35,6 @@ class CustomerPanelProvider extends PanelProvider
 
     public function boot(): void
     {
-        FilamentView::registerRenderHook(
-            PanelsRenderHook::HEAD_START,
-            fn(): string => Blade::render(
-                <<<'HTML'
-<meta name="pusher-app-key" content="{{ env('PUSHER_APP_KEY') }}">
-<meta name="pusher-app-cluster" content="{{ env('PUSHER_APP_CLUSTER') }}">
-HTML
-            ),
-        );
 
         FilamentView::registerRenderHook(
             PanelsRenderHook::BODY_START,
@@ -51,7 +42,7 @@ HTML
         );
 
         FilamentAsset::register([
-            Js::make('role-change-listener', __DIR__ . '/../../../resources/js/listeners/roleChangeListener.js'),
+            Js::make('role-change-listener', __DIR__ . '/../../../resources/js/listeners/roleChangeListener.js')->module(),
         ]);
     }
 
