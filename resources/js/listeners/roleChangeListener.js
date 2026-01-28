@@ -1,91 +1,89 @@
 /**
  * Listen for staff role changes via broadcasting
  * This script should be included in your Filament layout or app.blade.php
- * CommonJS version for production compatibility
  */
 
-(function () {
-    'use strict';
+export function initializeRoleChangeListener() {
+    console.log('Initializing role change listener');
 
-    // Wait for Echo to be available globally (from Laravel Echo package)
-    function initializeRoleChangeListener() {
-        console.log('Initializing role change listener');
+    // Retry logic - wait up to 2 seconds for Echo to load
+    let attempts = 0;
+    const maxAttempts = 20;
 
-        // Check if Echo is available
-        if (typeof window.Echo === 'undefined') {
-            console.warn('Laravel Echo not loaded. Make sure laravel-echo is included.');
+    const checkEcho = setInterval(() => {
+        attempts++;
+
+        if (window.Echo) {
+            clearInterval(checkEcho);
+            console.log('Echo found, setting up listeners');
+            listenForRoleChanges();
             return;
         }
 
-        /**
-         * Listen for role change broadcasts
-         */
-        function listenForRoleChanges() {
-            console.log('Listening for role change events');
+        if (attempts >= maxAttempts) {
+            clearInterval(checkEcho);
+            console.warn('Laravel Echo not loaded after 2 seconds. Broadcasting may not work. Make sure laravel-echo and pusher-js are loaded.');
+            return;
+        }
+    }, 100);
 
-            // Get current user ID from the DOM or window object
-            const userId = document.querySelector('[data-user-id]')?.dataset.userId ||
-                window.currentUserId;
+    /**
+     * Listen for role change broadcasts
+     */
+    function listenForRoleChanges() {
+        console.log('Listening for role change events');
 
-            if (!userId) {
-                console.warn('User ID not found for broadcasting');
-                return;
-            }
+        // Get current user ID from the DOM or window object
+        const userId = document.querySelector('[data-user-id]')?.dataset.userId ||
+            window.currentUserId;
 
-            console.log('Setting up private channel for user:', userId);
+        if (!userId) {
+            console.warn('User ID not found for broadcasting');
+            return;
+        }
 
-            // Listen on the private channel for this user
-            window.Echo.private(`user.${userId}`)
-                .listen('staff.role-changed', (data) => {
-                    console.log('Role change notification received:', data);
+        console.log('Setting up private channel for user:', userId);
 
-                    // Show browser notification if available
-                    if ('Notification' in window && Notification.permission === 'granted') {
-                        new Notification('Role Changed', {
-                            body: data.message,
-                            icon: '/images/notification-icon.png',
-                        });
-                    }
+        // Listen on the private channel for this user
+        window.Echo.private(`user.${userId}`)
+            .listen('staff.role-changed', (data) => {
+                console.log('Role change notification received:', data);
 
-                    // Show toast notification using your app's notification system
-                    showNotification({
-                        title: 'Your role has been changed',
-                        message: data.message,
-                        type: 'info',
+                // Show browser notification if available
+                if ('Notification' in window && Notification.permission === 'granted') {
+                    new Notification('Role Changed', {
+                        body: data.message,
+                        icon: '/images/notification-icon.png',
                     });
+                }
 
-                    // Redirect after a short delay to allow notification to be seen
-                    setTimeout(() => {
-                        window.location.reload();
-                    }, 2000);
+                // Show toast notification using your app's notification system
+                showNotification({
+                    title: 'Your role has been changed',
+                    message: data.message,
+                    type: 'info',
                 });
-        }
 
-        /**
-         * Show a notification using your app's notification system
-         * Adjust this based on your actual notification implementation
-         */
-        function showNotification({ title, message, type = 'info' }) {
-            // This will integrate with your existing notification system
-            console.log(`[${type}] ${title}: ${message}`);
-        }
-
-        // Initialize listener when DOM is ready
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', listenForRoleChanges);
-        } else {
-            listenForRoleChanges();
-        }
+                // Redirect after a short delay to allow notification to be seen
+                setTimeout(() => {
+                    window.location.reload();
+                }, 2000);
+            });
     }
 
-    // Initialize when document is ready
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initializeRoleChangeListener);
-    } else {
-        initializeRoleChangeListener();
+    /**
+     * Show a notification using your app's notification system
+     * Adjust this based on your actual notification implementation
+     */
+    function showNotification({ title, message, type = 'info' }) {
+        // This will integrate with your existing notification system
+        console.log(`[${type}] ${title}: ${message}`);
     }
+}
 
-    // Expose to window for manual initialization if needed
+// Auto-initialize if this script is loaded directly
+if (typeof window !== 'undefined') {
     window.initializeRoleChangeListener = initializeRoleChangeListener;
-})();
+}
+
 
