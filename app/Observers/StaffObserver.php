@@ -2,7 +2,6 @@
 
 namespace App\Observers;
 
-use App\Enums\PermissionEnum;
 use App\Events\StaffRoleChanged;
 use App\Models\Staff;
 use Filament\Notifications\Notification;
@@ -112,14 +111,23 @@ class StaffObserver
         $rolePermissions = $roleGroup->roles ?? [];
         $permissionRouteMap = config('permission-routes.permission_routes', []);
 
+        // Sort permissions so AccessBackOffice is processed last
+        // this is to avoid from being redirected to dashboard prematurely
+        usort($rolePermissions, function ($a, $b) {
+            $accessBackOfficeValue = \App\Enums\PermissionEnum::AccessBackOffice()->value;
+            if ($a === $accessBackOfficeValue) {
+                return 1;
+            }
+            if ($b === $accessBackOfficeValue) {
+                return -1;
+            }
+
+            return 0;
+        });
+
         // Collect all accessible routes based on permissions
         $accessibleRoutes = [];
         foreach ($rolePermissions as $permission) {
-            // Skip AccessBackOffice permission
-            if ($permission === PermissionEnum::AccessBackOffice()->value) {
-                continue;
-            }
-
             if (isset($permissionRouteMap[$permission])) {
                 $accessibleRoutes = array_merge($accessibleRoutes, $permissionRouteMap[$permission]);
             }
