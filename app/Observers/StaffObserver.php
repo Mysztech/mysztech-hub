@@ -104,7 +104,7 @@ class StaffObserver
      * Dynamically determines accessible routes based on role permissions.
      * Only includes routes from the customer panel.
      */
-    private function getAllowedRoutesForRole(?int $roleGroupId): array
+    private function getAllowedRoutesForRole(?string $roleGroupId): array
     {
         $allowedRoutes = [];
 
