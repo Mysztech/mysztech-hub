@@ -21,14 +21,17 @@ class StaffRoleChanged implements ShouldBroadcast
 
     public ?User $affectedUser;
 
+    public ?string $redirectUrl;
+
     /**
      * Create a new event instance.
      */
-    public function __construct(Staff $staff, string $newRoleName, ?User $affectedUser = null)
+    public function __construct(Staff $staff, string $newRoleName, ?User $affectedUser = null, ?string $redirectUrl = null)
     {
         $this->staff = $staff;
         $this->newRoleName = $newRoleName;
         $this->affectedUser = $affectedUser;
+        $this->redirectUrl = $redirectUrl;
     }
 
     /**
@@ -58,6 +61,7 @@ class StaffRoleChanged implements ShouldBroadcast
             'staff_name' => $this->staff->user->name,
             'new_role' => $this->newRoleName,
             'message' => "Your role has been changed to: {$this->newRoleName}",
+            'redirect_url' => $this->redirectUrl,
         ];
     }
 

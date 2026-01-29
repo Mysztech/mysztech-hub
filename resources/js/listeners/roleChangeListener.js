@@ -84,10 +84,11 @@ export function initializeRoleChangeListener() {
                 type: 'info',
             });
 
-            // Redirect to a backend endpoint that will handle the redirect
-            // based on the user's new role permissions
+            // Use the redirect URL from the event if available, otherwise use get-redirect-url endpoint
+            const redirectUrl = data.redirect_url || '/get-redirect-url';
+
             setTimeout(() => {
-                window.location.href = '/get-redirect-url';
+                window.location.href = redirectUrl;
             }, 2000);
         } catch (error) {
             console.error('Error handling role change:', error);

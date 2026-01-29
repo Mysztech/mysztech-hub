@@ -84,18 +84,16 @@ class StaffObserver
                     ->info()
                     ->sendToDatabase($staff->user);
 
-                // Broadcast the event to notify the user in real-time
-                event(new StaffRoleChanged($staff, $newRoleGroup->name, $staff->user));
+                // Get allowed routes for the affected user's new role
+                $allowedRoutes = $this->getAllowedRoutesForRole($newRoleGroupId);
+                $redirectUrl = route($allowedRoutes[0] ?? 'filament.customer.pages.sales-summary');
+
+                // Broadcast the event to notify the user in real-time with redirect URL
+                event(new StaffRoleChanged($staff, $newRoleGroup->name, $staff->user, $redirectUrl));
 
                 // Also store pending redirect for this user if they're currently logged in
                 if ($currentUser && $currentUser->id === $staff->user_id) {
-                    $allowedRoutes = $this->getAllowedRoutesForRole($newRoleGroupId);
-                    $currentRoute = request()->route()?->getName();
-
-                    if ($currentRoute && ! in_array($currentRoute, $allowedRoutes)) {
-                        $redirectUrl = route($allowedRoutes[0] ?? 'filament.customer.pages.sales-summary');
-                        session()->put('pending_redirect', $redirectUrl);
-                    }
+                    session()->put('pending_redirect', $redirectUrl);
                 }
             }
         }
