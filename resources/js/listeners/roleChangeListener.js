@@ -87,12 +87,21 @@ export function initializeRoleChangeListener() {
                     type: 'info',
                 });
 
-                // Trigger Livewire refresh to update any permission-dependent UI
+                // Silently refresh all Livewire components to update UI with new permissions
                 if (window.Livewire) {
-                    console.log('🔄 Triggering Livewire refresh...');
-                    window.Livewire.dispatch('roleChanged', { newRole: data.new_role });
+                    console.log('🔄 Refreshing Livewire components...');
+                    try {
+                        // Get all Livewire components and refresh them
+                        const components = window.Livewire.all();
+                        Object.values(components).forEach(component => {
+                            component.$refresh();
+                        });
+                        console.log('✅ Components refreshed');
+                    } catch (error) {
+                        console.warn('Could not refresh components:', error);
+                    }
                 } else {
-                    console.warn('Livewire not available. Components may not refresh.');
+                    console.warn('Livewire not available. UI may not update.');
                 }
 
                 return;
