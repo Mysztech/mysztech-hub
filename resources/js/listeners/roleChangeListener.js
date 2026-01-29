@@ -92,7 +92,10 @@ export function initializeRoleChangeListener() {
                     console.log('🔄 Dispatching refresh event to Livewire components...');
 
                     document.querySelectorAll('[wire\\:id]').forEach(el => {
-                        window.Livewire.find(el.getAttribute('wire:id'))?.$wire.$refresh();
+                        const component = Livewire.find(el.getAttribute('wire:id'));
+                        if (component) {
+                            component.$refresh();
+                        }
                     });
 
                     console.log('✅ Refresh event dispatched');
