@@ -34,6 +34,9 @@ return [
             'filament.customer.resources.modifiers.index',
             'filament.customer.resources.modifiers.create',
             'filament.customer.resources.modifiers.edit',
+            'filament.customer.resources.discounts.index',
+            'filament.customer.resources.discounts.create',
+            'filament.customer.resources.discounts.edit',
         ],
         PermissionEnum::ManageEmployee()->value => [
             'filament.customer.resources.staff.index',
@@ -49,6 +52,10 @@ return [
         PermissionEnum::ManageInventory()->value => [
             'filament.customer.resources.inventories.index',
             'filament.customer.resources.inventory-transactions.index',
+            'filament.customer.resources.suppliers.index',
+            'filament.customer.resources.suppliers.create',
+            'filament.customer.resources.suppliers.edit',
+            
         ],
         PermissionEnum::AccessPOS()->value => [
             'filament.customer.pages.shifts',
@@ -64,6 +71,11 @@ return [
             'filament.customer.resources.printer-settings.index',
             'filament.customer.resources.printer-settings.create',
             'filament.customer.resources.printer-settings.edit',
+            'filament.customer.resources.imports.index',
+            'filament.customer.resources.imports.view',
+            'filament.customer.resources.deleted-items-in-open-orders.index',
+            'filament.customer.resources.cash-drawer-logs.index',
+            'filament.customer.resources.features.index',
         ],
         PermissionEnum::ManageDepartmentPrinter()->value => [
             'filament.customer.resources.department-printers.index',
@@ -84,6 +96,12 @@ return [
             'filament.customer.resources.payment-types.index',
             'filament.customer.resources.payment-types.create',
             'filament.customer.resources.payment-types.edit',
+        ],
+        PermissionEnum::ManagePOSDevice()->value =>[
+            'filament.customer.resources.slideshows.index',
+            'filament.customer.resources.slideshows.create',
+            'filament.customer.resources.slideshows.edit',
+            'filament.customer.resources.pos-devices.index',
         ],
         PermissionEnum::ManageTax()->value => [
             'filament.customer.resources.taxes.index',
