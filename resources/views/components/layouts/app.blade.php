@@ -20,7 +20,7 @@
     @vite('resources/css/app.css')
 </head>
 
-<body class="antialiased" data-user-id="{{ auth()->id() }}">
+<body class="antialiased" data-user-id="{{ auth()->id() }}" data-route-name="{{ Route::currentRouteName() }}">
     {{ $slot }}
 
     @filamentScripts

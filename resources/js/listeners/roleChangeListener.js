@@ -69,6 +69,35 @@ export function initializeRoleChangeListener() {
         try {
             console.log('Role change triggered:', data);
 
+            // Get current route from the URL or DOM
+            const currentRoute = getCurrentRoute();
+            const allowedRoutes = data.allowed_routes || [];
+
+            console.log('Current route:', currentRoute);
+            console.log('Allowed routes:', allowedRoutes);
+
+            // Check if current route is already allowed in the new role
+            if (currentRoute && allowedRoutes.includes(currentRoute)) {
+                console.log('✅ Current route is still allowed. No redirect needed.');
+
+                // Show notification
+                showNotification({
+                    title: 'Your role has been changed',
+                    message: data.message,
+                    type: 'info',
+                });
+
+                // Trigger Livewire refresh to update any permission-dependent UI
+                if (window.Livewire) {
+                    console.log('🔄 Triggering Livewire refresh...');
+                    window.Livewire.dispatch('roleChanged', { newRole: data.new_role });
+                } else {
+                    console.warn('Livewire not available. Components may not refresh.');
+                }
+
+                return;
+            }
+
             // Show browser notification if available
             if ('Notification' in window && Notification.permission === 'granted') {
                 new Notification('Role Changed', {
@@ -93,6 +122,25 @@ export function initializeRoleChangeListener() {
         } catch (error) {
             console.error('Error handling role change:', error);
         }
+    }
+
+    /**
+     * Get current route name from the DOM or URL
+     */
+    function getCurrentRoute() {
+        // Try to get route from data attribute first (if Filament provides it)
+        const routeElement = document.querySelector('[data-route-name]');
+        if (routeElement) {
+            return routeElement.dataset.routeName;
+        }
+
+        // Try to get from window object (if set by your app)
+        if (window.currentRoute) {
+            return window.currentRoute;
+        }
+
+        // If not available, return null - we can't determine current route
+        return null;
     }
 
     /**

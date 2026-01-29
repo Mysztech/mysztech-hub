@@ -21,10 +21,14 @@ class CheckRouteAccess
         $currentUser = auth()->user();
         $currentRoute = $request->route()?->getName();
 
-        // Skip checking certain routes
+        // Skip checking certain routes - auth routes and basic pages
         $skipRoutes = [
             'filament.customer.auth.login',
             'filament.customer.auth.register',
+            'filament.customer.auth.logout',
+            'filament.customer.auth.request-password-reset',
+            'filament.customer.auth.reset-password',
+            'filament.customer.auth.verify-email',
             // 'filament.customer.pages.dashboard',
         ];
 

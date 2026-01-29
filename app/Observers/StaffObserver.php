@@ -77,8 +77,8 @@ class StaffObserver
                 $allowedRoutes = $this->getAllowedRoutesForRole($newRoleGroupId);
                 $redirectUrl = route($allowedRoutes[0] ?? 'filament.customer.pages.sales-summary');
 
-                // Broadcast the event to notify the user in real-time with redirect URL
-                event(new StaffRoleChanged($staff, $newRoleGroup->name, $staff->user, $redirectUrl));
+                // Broadcast the event to notify the user in real-time with redirect URL and allowed routes
+                event(new StaffRoleChanged($staff, $newRoleGroup->name, $staff->user, $redirectUrl, $allowedRoutes));
 
                 // Also store pending redirect for this user if they're currently logged in
                 if ($currentUser && $currentUser->id === $staff->user_id) {
