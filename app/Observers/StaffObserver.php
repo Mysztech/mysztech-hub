@@ -108,8 +108,7 @@ class StaffObserver
      */
     private function getAllowedRoutesForRole(?int $roleGroupId): array
     {
-        // Always include dashboard as the default fallback
-        $allowedRoutes = ['filament.customer.pages.sales-summary'];
+        $allowedRoutes = [];
 
         if (! $roleGroupId) {
             return $allowedRoutes;
