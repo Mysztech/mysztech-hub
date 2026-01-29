@@ -38,6 +38,12 @@ export function initializeRoleChangeListener() {
         // Listen on the private channel for this user
         const subscription = echo.private(`App.Models.User.${userId}`);
 
+        // Debug: Log Pusher connection state
+        console.log('🔍 Pusher connection state:', {
+            connected: echo.connector?.pusher?.connection?.state,
+            socketId: echo.socketId(),
+        });
+
         // Handle subscription errors
         subscription
             .error((error) => {
@@ -85,12 +91,12 @@ export function initializeRoleChangeListener() {
                 console.log('✅ Successfully subscribed to private channel:', `App.Models.User.${userId}`);
             });
 
-        // Debug: Log all events on this channel
-        const originalListen = subscription.listen;
-        console.log('🔍 Listening for ALL events on channel (debug)');
-        subscription.listen('*', function (event, data) {
-            console.log('🔍 Event received:', { event, data });
-        });
+        // Debug: Attach Pusher listener to catch all messages
+        if (echo.connector?.pusher) {
+            echo.connector.pusher.connection.bind('message', function (data) {
+                console.log('🔍 RAW Pusher message:', data);
+            });
+        }
     }
 
     /**
