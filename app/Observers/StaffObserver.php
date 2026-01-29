@@ -2,10 +2,9 @@
 
 namespace App\Observers;
 
-use App\Models\Staff;
-use App\Enums\RoleEnum;
 use App\Enums\PermissionEnum;
 use App\Events\StaffRoleChanged;
+use App\Models\Staff;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
@@ -18,7 +17,7 @@ class StaffObserver
      */
     public function creating(Staff $staff): void
     {
-        if (auth()->check() && !auth()->user()->isAdmin()) {
+        if (auth()->check() && ! auth()->user()->isAdmin()) {
             $staff->company_id = auth()->user()->staff->company_id;
         }
     }
@@ -60,7 +59,7 @@ class StaffObserver
                 // Send Filament notification
                 Notification::make()
                     ->title('Your role has been changed')
-                    ->body('Your role has been updated to: ' . $newRoleGroup->name)
+                    ->body('Your role has been updated to: '.$newRoleGroup->name)
                     ->success()
                     ->sendToDatabase($currentUser);
 
@@ -69,7 +68,7 @@ class StaffObserver
                 $allowedRoutes = $this->getAllowedRoutesForRole($newRoleGroupId);
 
                 // If current route is not in allowed routes, redirect to the first allowed route
-                if ($currentRoute && !in_array($currentRoute, $allowedRoutes)) {
+                if ($currentRoute && ! in_array($currentRoute, $allowedRoutes)) {
                     $redirectUrl = route($allowedRoutes[0] ?? 'filament.customer.pages.sales-summary');
 
                     // Store redirect URL in session to be handled after response
@@ -77,11 +76,11 @@ class StaffObserver
                 }
             }
             // Case 2: Another user changed this staff's role
-            else if ($staff->user) {
+            elseif ($staff->user) {
                 // Send notification to the affected user
                 Notification::make()
                     ->title('Your role has been changed')
-                    ->body('Your role has been updated to: ' . $newRoleGroup->name)
+                    ->body('Your role has been updated to: '.$newRoleGroup->name)
                     ->info()
                     ->sendToDatabase($staff->user);
 
@@ -93,7 +92,7 @@ class StaffObserver
                     $allowedRoutes = $this->getAllowedRoutesForRole($newRoleGroupId);
                     $currentRoute = request()->route()?->getName();
 
-                    if ($currentRoute && !in_array($currentRoute, $allowedRoutes)) {
+                    if ($currentRoute && ! in_array($currentRoute, $allowedRoutes)) {
                         $redirectUrl = route($allowedRoutes[0] ?? 'filament.customer.pages.sales-summary');
                         session()->put('pending_redirect', $redirectUrl);
                     }
@@ -112,14 +111,14 @@ class StaffObserver
         // Always include dashboard as the default fallback
         $allowedRoutes = ['filament.customer.pages.sales-summary'];
 
-        if (!$roleGroupId) {
+        if (! $roleGroupId) {
             return $allowedRoutes;
         }
 
         // Fetch the role group with its permissions
         $roleGroup = \App\Models\RoleGroup::find($roleGroupId);
 
-        if (!$roleGroup) {
+        if (! $roleGroup) {
             return $allowedRoutes;
         }
 
@@ -241,7 +240,7 @@ class StaffObserver
         $accessibleRoutes = array_values($accessibleRoutes); // Re-index array
 
         // If there are accessible routes, use them; otherwise use dashboard
-        if (!empty($accessibleRoutes)) {
+        if (! empty($accessibleRoutes)) {
             return $accessibleRoutes;
         }
 
@@ -254,7 +253,6 @@ class StaffObserver
     //  */
     public function deleting(Staff $staff): void
     {
-
 
         // Detach outlets relationship
         $staff->outlets()->detach();

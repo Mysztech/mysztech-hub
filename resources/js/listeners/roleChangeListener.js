@@ -84,9 +84,10 @@ export function initializeRoleChangeListener() {
                 type: 'info',
             });
 
-            // Reload page to reflect new permissions
+            // Redirect to a backend endpoint that will handle the redirect
+            // based on the user's new role permissions
             setTimeout(() => {
-                window.location.reload();
+                window.location.href = '/get-redirect-url';
             }, 2000);
         } catch (error) {
             console.error('Error handling role change:', error);
