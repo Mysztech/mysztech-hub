@@ -67,7 +67,7 @@ use Illuminate\Support\Facades\Route;
 
 // Only authorize developer can use this API by providing the API key using X-Authorization key in the header
 // middleware('auth.apikey')->
-Route::prefix('v1')->group(function () {
+Route::prefix('v1')->name('v1.')->group(function () {
     // Route::group(function () {
     // Email verification
     Route::prefix('email')->name('email.')->group(function () {

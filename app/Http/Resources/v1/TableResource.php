@@ -3,7 +3,6 @@
 namespace App\Http\Resources\v1;
 
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
 
 class TableResource extends BaseResource
 {
@@ -19,6 +18,8 @@ class TableResource extends BaseResource
             'table_section_id' => $this->table_section_id,
             'left' => $this->left,
             'top' => $this->top,
+            'left_percent' => $this->left_percent,
+            'top_percent' => $this->top_percent,
             'name' => $this->name,
             'type' => $this->type,
             'status' => $this->status,
@@ -28,8 +29,8 @@ class TableResource extends BaseResource
             'predefined_order_id' => $this->predefined_order_id,
             'seats' => $this->seats,
             'outlet_id' => $this->outlet_id,
-            'created_at' =>$this->created_at,
-            'updated_at' =>$this->updated_at,
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
         ];
     }
 }
