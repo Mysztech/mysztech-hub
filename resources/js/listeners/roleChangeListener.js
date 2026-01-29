@@ -47,7 +47,7 @@ export function initializeRoleChangeListener() {
                 }
             })
             .listen('staff.role-changed', (data) => {
-                console.log('Role change notification received:', data);
+                console.log('✅ Role change notification received:', data);
 
                 // Show browser notification if available
                 if ('Notification' in window && Notification.permission === 'granted') {
@@ -68,7 +68,29 @@ export function initializeRoleChangeListener() {
                 setTimeout(() => {
                     window.location.reload();
                 }, 2000);
+            })
+            // Listen for events with class-based name (Laravel default)
+            .listen('.StaffRoleChanged', (data) => {
+                console.log('✅ Role change received (class name):', data);
+                showNotification({
+                    title: 'Your role has been changed',
+                    message: data.message || 'Your role has been updated',
+                    type: 'info',
+                });
+                setTimeout(() => {
+                    window.location.reload();
+                }, 2000);
+            })
+            .on('subscribed', () => {
+                console.log('✅ Successfully subscribed to private channel:', `App.Models.User.${userId}`);
             });
+
+        // Debug: Log all events on this channel
+        const originalListen = subscription.listen;
+        console.log('🔍 Listening for ALL events on channel (debug)');
+        subscription.listen('*', function (event, data) {
+            console.log('🔍 Event received:', { event, data });
+        });
     }
 
     /**
