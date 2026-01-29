@@ -44,7 +44,7 @@ class CustomerPanelProvider extends PanelProvider
 
         FilamentView::registerRenderHook(
             PanelsRenderHook::BODY_START,
-            fn (): string => Blade::render('<div data-user-id="{{ auth()->id() }}"></div>'),
+            fn (): string => Blade::render('<div data-user-id="{{ auth()->id() }}" data-route-name="{{ Route::currentRouteName() }}"</div>'),
         );
 
         FilamentAsset::register([
