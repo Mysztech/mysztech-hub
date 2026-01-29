@@ -17,8 +17,15 @@ class HandlePendingRoleRedirect
     {
         $response = $next($request);
 
+        // Only process pending redirect on specific routes to avoid infinite loops
+        $currentRoute = $request->route()?->getName();
+        $skipRoutes = [
+            'get-redirect-url', // Skip the redirect endpoint itself
+            'filament.customer.auth.logout',
+        ];
+
         // Check if there's a pending redirect after role change
-        if (session()->has('pending_redirect')) {
+        if (session()->has('pending_redirect') && ! in_array($currentRoute, $skipRoutes)) {
             $redirectUrl = session()->pull('pending_redirect');
 
             return response()->redirectTo($redirectUrl);
