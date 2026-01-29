@@ -38,12 +38,6 @@ export function initializeRoleChangeListener() {
         // Listen on the private channel for this user
         const subscription = echo.private(`App.Models.User.${userId}`);
 
-        // Debug: Log Pusher connection state
-        console.log('🔍 Pusher connection state:', {
-            connected: echo.connector?.pusher?.connection?.state,
-            socketId: echo.socketId(),
-        });
-
         // Handle subscription errors
         subscription
             .error((error) => {
@@ -52,50 +46,50 @@ export function initializeRoleChangeListener() {
                     console.error('Authorization failed. Check channels.php authorization rules.');
                 }
             })
-            .listen('staff.role-changed', (data) => {
-                console.log('✅ Role change notification received:', data);
-
-                // Show browser notification if available
-                if ('Notification' in window && Notification.permission === 'granted') {
-                    new Notification('Role Changed', {
-                        body: data.message,
-                        icon: '/images/notification-icon.png',
-                    });
-                }
-
-                // Show toast notification using your app's notification system
-                showNotification({
-                    title: 'Your role has been changed',
-                    message: data.message,
-                    type: 'info',
-                });
-
-                // Redirect after a short delay to allow notification to be seen
-                setTimeout(() => {
-                    window.location.reload();
-                }, 2000);
-            })
-            // Listen for events with class-based name (Laravel default)
-            .listen('.StaffRoleChanged', (data) => {
-                console.log('✅ Role change received (class name):', data);
-                showNotification({
-                    title: 'Your role has been changed',
-                    message: data.message || 'Your role has been updated',
-                    type: 'info',
-                });
-                setTimeout(() => {
-                    window.location.reload();
-                }, 2000);
-            })
             .on('subscribed', () => {
                 console.log('✅ Successfully subscribed to private channel:', `App.Models.User.${userId}`);
             });
 
-        // Debug: Attach Pusher listener to catch all messages
+        // Handle messages from Pusher directly
         if (echo.connector?.pusher) {
             echo.connector.pusher.connection.bind('message', function (data) {
-                console.log('🔍 RAW Pusher message:', data);
+                // If this is a staff role change event for our channel, handle it
+                if (data.event === 'staff.role-changed' && data.channel === `private-App.Models.User.${userId}`) {
+                    console.log('✅ Role change event received');
+                    handleRoleChange(data.data);
+                }
             });
+        }
+    }
+
+    /**
+     * Handle role change event
+     */
+    function handleRoleChange(data) {
+        try {
+            console.log('Role change triggered:', data);
+
+            // Show browser notification if available
+            if ('Notification' in window && Notification.permission === 'granted') {
+                new Notification('Role Changed', {
+                    body: data.message,
+                    icon: '/images/notification-icon.png',
+                });
+            }
+
+            // Show toast notification
+            showNotification({
+                title: 'Your role has been changed',
+                message: data.message,
+                type: 'info',
+            });
+
+            // Reload page to reflect new permissions
+            setTimeout(() => {
+                window.location.reload();
+            }, 2000);
+        } catch (error) {
+            console.error('Error handling role change:', error);
         }
     }
 
