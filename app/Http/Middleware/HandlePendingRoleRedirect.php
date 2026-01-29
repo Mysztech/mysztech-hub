@@ -21,7 +21,11 @@ class HandlePendingRoleRedirect
         $currentRoute = $request->route()?->getName();
         $skipRoutes = [
             'get-redirect-url', // Skip the redirect endpoint itself
+            'filament.customer.auth.login',
+            'filament.customer.auth.register',
             'filament.customer.auth.logout',
+            'filament.customer.auth.password-reset.request',
+            'filament.customer.auth.password-reset.reset',
         ];
 
         // Check if there's a pending redirect after role change
