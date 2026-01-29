@@ -91,4 +91,7 @@ export function initializeRoleChangeListener() {
 // Auto-initialize if this script is loaded directly
 if (typeof window !== 'undefined') {
     window.initializeRoleChangeListener = initializeRoleChangeListener;
+    // Automatically initialize when the script loads
+    initializeRoleChangeListener();
 }
+
