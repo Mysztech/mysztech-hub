@@ -37,6 +37,8 @@ class StaffResource extends Resource
 {
     protected static ?string $model = Staff::class;
 
+    // protected static ?string $modelLabel = 'Staffs';
+
     protected static string|\UnitEnum|null $navigationGroup = 'Employee';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-users';
