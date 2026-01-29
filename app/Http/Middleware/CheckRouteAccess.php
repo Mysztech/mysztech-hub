@@ -48,7 +48,7 @@ class CheckRouteAccess
     /**
      * Get allowed routes for a given role group ID.
      */
-    private function getAllowedRoutesForRole(?int $roleGroupId): array
+    private function getAllowedRoutesForRole(?string $roleGroupId): array
     {
         $allowedRoutes = [];
 
@@ -69,6 +69,11 @@ class CheckRouteAccess
         // Collect all accessible routes based on permissions
         $accessibleRoutes = [];
         foreach ($rolePermissions as $permission) {
+            // Skip AccessBackOffice permission
+            if ($permission === \App\Enums\PermissionEnum::AccessBackOffice()->value) {
+                continue;
+            }
+
             if (isset($permissionRouteMap[$permission])) {
                 $accessibleRoutes = array_merge($accessibleRoutes, $permissionRouteMap[$permission]);
             }

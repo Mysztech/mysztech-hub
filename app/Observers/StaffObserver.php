@@ -2,6 +2,7 @@
 
 namespace App\Observers;
 
+use App\Enums\PermissionEnum;
 use App\Events\StaffRoleChanged;
 use App\Models\Staff;
 use Filament\Notifications\Notification;
@@ -124,6 +125,11 @@ class StaffObserver
         // Collect all accessible routes based on permissions
         $accessibleRoutes = [];
         foreach ($rolePermissions as $permission) {
+            // Skip AccessBackOffice permission
+            if ($permission === PermissionEnum::AccessBackOffice()->value) {
+                continue;
+            }
+
             if (isset($permissionRouteMap[$permission])) {
                 $accessibleRoutes = array_merge($accessibleRoutes, $permissionRouteMap[$permission]);
             }
