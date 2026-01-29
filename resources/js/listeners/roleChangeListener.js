@@ -4,8 +4,6 @@
  */
 
 export function initializeRoleChangeListener() {
-    console.log('Initializing role change listener');
-
     // Check if Filament data is available
     if (!window.filamentData || !window.filamentData.pusher) {
         console.warn('Filament broadcasting data not available. Make sure Laravel Echo is initialized.');
@@ -33,8 +31,6 @@ export function initializeRoleChangeListener() {
             return;
         }
 
-        console.log(`Subscribing to private channel: App.Models.User.${userId}`);
-
         // Listen on the private channel for this user
         const subscription = echo.private(`App.Models.User.${userId}`);
 
@@ -47,7 +43,7 @@ export function initializeRoleChangeListener() {
                 }
             })
             .on('subscribed', () => {
-                console.log('✅ Successfully subscribed to private channel:', `App.Models.User.${userId}`);
+                // Successfully subscribed to private channel
             });
 
         // Handle messages from Pusher directly
@@ -55,7 +51,6 @@ export function initializeRoleChangeListener() {
             echo.connector.pusher.connection.bind('message', function (data) {
                 // If this is a staff role change event for our channel, handle it
                 if (data.event === 'staff.role-changed' && data.channel === `private-App.Models.User.${userId}`) {
-                    console.log('✅ Role change event received');
                     handleRoleChange(data.data);
                 }
             });
@@ -67,19 +62,12 @@ export function initializeRoleChangeListener() {
      */
     function handleRoleChange(data) {
         try {
-            console.log('Role change triggered:', data);
-
             // Get current route from the URL or DOM
             const currentRoute = getCurrentRoute();
             const allowedRoutes = data.allowed_routes || [];
 
-            console.log('Current route:', currentRoute);
-            console.log('Allowed routes:', allowedRoutes);
-
             // Check if current route is already allowed in the new role
             if (currentRoute && allowedRoutes.includes(currentRoute)) {
-                console.log('✅ Current route is still allowed. No redirect needed.');
-
                 // Show notification
                 showNotification({
                     title: 'Your role has been changed',
@@ -89,17 +77,12 @@ export function initializeRoleChangeListener() {
 
                 // Dispatch event to refresh Livewire components
                 if (window.Livewire) {
-                    console.log('🔄 Dispatching refresh event to Livewire components...');
-
                     document.querySelectorAll('[wire\\:id]').forEach(el => {
                         const component = Livewire.find(el.getAttribute('wire:id'));
                         if (component) {
                             component.$refresh();
                         }
                     });
-
-                    console.log('✅ Refresh event dispatched');
-
                 } else {
                     console.warn('Livewire not available. UI may not update.');
                 }
