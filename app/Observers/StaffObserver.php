@@ -54,7 +54,7 @@ class StaffObserver
             $currentUser = Auth::user();
 
             // Case 1: User changed their own role
-            if ($currentUser && $currentUser->staff_id === $staff->id) {
+            if ($currentUser && $currentUser->staff->id === $staff->id) {
                 // Send Filament notification
                 Notification::make()
                     ->title('Your role has been changed')
