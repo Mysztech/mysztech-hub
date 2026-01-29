@@ -8,7 +8,6 @@ use App\Models\Staff;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
-use Symfony\Component\HttpFoundation\Response;
 
 class StaffObserver
 {
@@ -63,17 +62,8 @@ class StaffObserver
                     ->success()
                     ->sendToDatabase($currentUser);
 
-                // Check current route and determine if redirect is needed
-                $currentRoute = request()->route()?->getName();
-                $allowedRoutes = $this->getAllowedRoutesForRole($newRoleGroupId);
-
-                // If current route is not in allowed routes, redirect to the first allowed route
-                if ($currentRoute && ! in_array($currentRoute, $allowedRoutes)) {
-                    $redirectUrl = route($allowedRoutes[0] ?? 'filament.customer.pages.sales-summary');
-
-                    // Store redirect URL in session to be handled after response
-                    session()->put('pending_redirect', $redirectUrl);
-                }
+                // Don't set pending_redirect for Case 1 - let CheckRouteAccess middleware handle it
+                // The middleware will automatically redirect if current route is not accessible
             }
             // Case 2: Another user changed this staff's role
             elseif ($staff->user) {
