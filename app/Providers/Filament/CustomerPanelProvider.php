@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Customer\Pages\Register;
 use App\Filament\Pages\Login;
+use App\Http\Middleware\CheckRouteAccess;
 use Awcodes\StickyHeader\StickyHeaderPlugin;
 use DiogoGPinto\AuthUIEnhancer\AuthUIEnhancerPlugin;
 use Filament\Http\Middleware\Authenticate;
@@ -180,6 +181,7 @@ class CustomerPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
+                CheckRouteAccess::class,
             ])
             ->authMiddleware([
                 Authenticate::class,

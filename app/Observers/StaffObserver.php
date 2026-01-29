@@ -2,7 +2,6 @@
 
 namespace App\Observers;
 
-use App\Enums\PermissionEnum;
 use App\Events\StaffRoleChanged;
 use App\Models\Staff;
 use Filament\Notifications\Notification;
@@ -120,111 +119,7 @@ class StaffObserver
         }
 
         $rolePermissions = $roleGroup->roles ?? [];
-
-        // Map permissions to accessible routes (Customer Panel only)
-        $permissionRouteMap = [
-
-            PermissionEnum::ViewSalesReport()->value => [
-                'filament.customer.pages.sales-summary',
-                'filament.customer.pages.sales-by-category',
-                'filament.customer.pages.sales-by-item',
-                'filament.customer.pages.sales-by-payment-type',
-                'filament.customer.pages.sales-by-staff',
-                'filament.customer.pages.sales-by-tax',
-                'filament.customer.pages.receipts',
-            ],
-            PermissionEnum::ManageItem()->value => [
-                'filament.customer.resources.items.index',
-                'filament.customer.resources.items.create',
-                'filament.customer.resources.items.edit',
-                'filament.customer.resources.categories.index',
-                'filament.customer.resources.variants.index',
-                'filament.customer.resources.variants.create',
-                'filament.customer.resources.variants.edit',
-                'filament.customer.resources.modifiers.index',
-                'filament.customer.resources.modifiers.create',
-                'filament.customer.resources.modifiers.edit',
-            ],
-            PermissionEnum::ManageEmployee()->value => [
-                'filament.customer.resources.staff.index',
-                'filament.customer.resources.staff.create',
-                'filament.customer.resources.staff.edit',
-                'filament.customer.resources.timecards.index',
-            ],
-            PermissionEnum::ManageCustomer()->value => [
-                'filament.customer.resources.customers.index',
-                'filament.customer.resources.customers.create',
-                'filament.customer.resources.customers.edit',
-            ],
-            PermissionEnum::ManageInventory()->value => [
-                'filament.customer.resources.inventory-transactions.index',
-                'filament.customer.resources.inventories.index',
-            ],
-            PermissionEnum::AccessPOS()->value => [
-                'filament.customer.pages.shifts',
-                'filament.customer.resources.open-orders.index',
-                'filament.customer.resources.open-orders.list',
-            ],
-            PermissionEnum::EditGeneralSettings()->value => [
-                'filament.customer.resources.outlets.index',
-                'filament.customer.resources.outlets.create',
-                'filament.customer.resources.outlets.edit',
-                'filament.customer.resources.pos-devices.index',
-                'filament.customer.resources.receipt-settings.index',
-                'filament.customer.resources.printer-settings.index',
-                'filament.customer.resources.printer-settings.create',
-                'filament.customer.resources.printer-settings.edit',
-            ],
-            PermissionEnum::ManageDepartmentPrinter()->value => [
-                'filament.customer.resources.department-printers.index',
-                'filament.customer.resources.department-printers.create',
-                'filament.customer.resources.department-printers.edit',
-                'filament.customer.resources.printer-settings.index',
-                'filament.customer.resources.printer-settings.create',
-                'filament.customer.resources.printer-settings.edit',
-            ],
-            PermissionEnum::ManageOrderOption()->value => [
-                'filament.customer.resources.order-options.index',
-                'filament.customer.resources.order-options.list',
-                'filament.customer.resources.modifiers.index',
-                'filament.customer.resources.modifiers.create',
-                'filament.customer.resources.modifiers.edit',
-            ],
-            PermissionEnum::ManagePaymentType()->value => [
-                'filament.customer.resources.payment-types.index',
-                'filament.customer.resources.payment-types.create',
-                'filament.customer.resources.payment-types.edit',
-            ],
-            PermissionEnum::ManageTax()->value => [
-                'filament.customer.resources.taxes.index',
-                'filament.customer.resources.taxes.create',
-                'filament.customer.resources.taxes.edit',
-            ],
-
-            PermissionEnum::AccessBackOffice()->value => [
-                'filament.customer.resources.items.index',
-                'filament.customer.resources.items.create',
-                'filament.customer.resources.items.edit',
-                'filament.customer.resources.customers.index',
-                'filament.customer.resources.customers.create',
-                'filament.customer.resources.customers.edit',
-                'filament.customer.resources.payment-types.index',
-                'filament.customer.resources.payment-types.create',
-                'filament.customer.resources.payment-types.edit',
-                'filament.customer.resources.taxes.index',
-                'filament.customer.resources.taxes.create',
-                'filament.customer.resources.taxes.edit',
-                'filament.customer.resources.outlets.index',
-                'filament.customer.resources.outlets.create',
-                'filament.customer.resources.outlets.edit',
-                'filament.customer.resources.staff.index',
-                'filament.customer.resources.staff.create',
-                'filament.customer.resources.staff.edit',
-                'filament.customer.resources.role-groups.index',
-                'filament.customer.resources.role-groups.create',
-                'filament.customer.resources.role-groups.edit',
-            ],
-        ];
+        $permissionRouteMap = config('permission-routes.permission_routes', []);
 
         // Collect all accessible routes based on permissions
         $accessibleRoutes = [];

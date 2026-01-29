@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class CheckRouteAccess
+{
+    /**
+     * Handle an incoming request.
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+        // Only check for authenticated users in customer panel
+        if (! auth()->check() || ! auth()->user()->staff) {
+            return $next($request);
+        }
+
+        $currentUser = auth()->user();
+        $currentRoute = $request->route()?->getName();
+
+        // Skip checking certain routes
+        $skipRoutes = [
+            'filament.customer.auth.login',
+            'filament.customer.auth.register',
+            // 'filament.customer.pages.dashboard',
+        ];
+
+        if (! $currentRoute || in_array($currentRoute, $skipRoutes)) {
+            return $next($request);
+        }
+
+        // Get allowed routes for the user's current role
+        $allowedRoutes = $this->getAllowedRoutesForRole($currentUser->staff->role_group_id);
+
+        // If current route is not in allowed routes, redirect to the first allowed route
+        if (! in_array($currentRoute, $allowedRoutes)) {
+            $redirectUrl = route($allowedRoutes[0] ?? 'filament.customer.pages.sales-summary');
+
+            return redirect($redirectUrl);
+        }
+
+        return $next($request);
+    }
+
+    /**
+     * Get allowed routes for a given role group ID.
+     */
+    private function getAllowedRoutesForRole(?int $roleGroupId): array
+    {
+        $allowedRoutes = [];
+
+        if (! $roleGroupId) {
+            return $allowedRoutes;
+        }
+
+        // Fetch the role group with its permissions
+        $roleGroup = \App\Models\RoleGroup::find($roleGroupId);
+
+        if (! $roleGroup) {
+            return $allowedRoutes;
+        }
+
+        $rolePermissions = $roleGroup->roles ?? [];
+        $permissionRouteMap = config('permission-routes.permission_routes', []);
+
+        // Collect all accessible routes based on permissions
+        $accessibleRoutes = [];
+        foreach ($rolePermissions as $permission) {
+            if (isset($permissionRouteMap[$permission])) {
+                $accessibleRoutes = array_merge($accessibleRoutes, $permissionRouteMap[$permission]);
+            }
+        }
+
+        // Remove duplicates and add dashboard as fallback
+        $accessibleRoutes = array_unique($accessibleRoutes);
+        $accessibleRoutes = array_values($accessibleRoutes); // Re-index array
+
+        // If there are accessible routes, use them; otherwise use dashboard
+        if (! empty($accessibleRoutes)) {
+            return $accessibleRoutes;
+        }
+
+        return $allowedRoutes;
+    }
+}
