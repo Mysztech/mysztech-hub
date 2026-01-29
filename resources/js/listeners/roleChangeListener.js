@@ -6,7 +6,7 @@
 export function initializeRoleChangeListener() {
     console.log('Initializing role change listener');
     // Only initialize if broadcasting is configured
-    const pusherKey = import.meta?.env?.VITE_PUSHER_APP_KEY || window.VITE_PUSHER_APP_KEY;
+    const pusherKey = window.filamentData.pusher.appKey
     if (!pusherKey) {
         console.warn('Broadcasting not configured. Set VITE_PUSHER_APP_KEY in .env');
         return;

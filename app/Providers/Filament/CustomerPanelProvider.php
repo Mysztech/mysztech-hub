@@ -12,8 +12,12 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Support\Assets\Js;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
+use Filament\Support\Facades\FilamentAsset;
+use Filament\Support\Facades\FilamentView;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -21,28 +25,29 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use pxlrbt\FilamentEnvironmentIndicator\EnvironmentIndicatorPlugin;
 use pxlrbt\FilamentSpotlight\SpotlightPlugin;
-use Filament\Support\Facades\FilamentView;
-use Filament\View\PanelsRenderHook;
-use Illuminate\Support\Facades\Blade;
-use Filament\Support\Assets\Js;
-use Filament\Support\Facades\FilamentAsset;
 
 class CustomerPanelProvider extends PanelProvider
 {
-
     public function boot(): void
     {
 
+        FilamentAsset::registerScriptData([
+            'pusher' => [
+                'appKey' => env('VITE_PUSHER_APP_KEY'),
+            ],
+        ]);
+
         FilamentView::registerRenderHook(
             PanelsRenderHook::BODY_START,
-            fn(): string => Blade::render('<div data-user-id="{{ auth()->id() }}"></div>'),
+            fn (): string => Blade::render('<div data-user-id="{{ auth()->id() }}"></div>'),
         );
 
         FilamentAsset::register([
-            Js::make('role-change-listener', __DIR__ . '/../../../resources/js/listeners/roleChangeListener.js')->module(),
+            Js::make('role-change-listener', __DIR__.'/../../../resources/js/listeners/roleChangeListener.js')->module(),
         ]);
     }
 
