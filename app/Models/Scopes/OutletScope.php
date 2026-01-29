@@ -29,6 +29,18 @@ class OutletScope implements Scope
 
                     if ($outletIdFromHeader) {
                         $builder->where('outlet_id', $outletIdFromHeader);
+
+                    } else {
+                        // Get the current shift first to avoid calling relationships on a Builder
+                        $currentShift = $staff->currentShift()->first();
+
+                        $outletId = [];
+
+                        if ($currentShift != null) {
+                            $outletId = [$currentShift?->outlet_id];
+                        }
+
+                        $builder->whereIn('outlet_id', $outletId);
                     }
                 }
             } else {
@@ -45,6 +57,12 @@ class OutletScope implements Scope
                     if ($outletIdFromHeader) {
                         $builder->whereHas('outlets', function ($q) use ($outletIdFromHeader) {
                             $q->where('outlets.id', $outletIdFromHeader);
+                        });
+                    } else {
+                        // Get the current shift first to avoid calling relationships on a Builder
+                        $currentShift = $staff->currentShift()->first();
+                        $builder->whereHas('outlets', function ($q) use ($currentShift) {
+                            $q->where('outlets.id', $currentShift?->outlet_id);
                         });
                     }
                 }
