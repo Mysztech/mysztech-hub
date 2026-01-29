@@ -5,10 +5,16 @@
 
 export function initializeRoleChangeListener() {
     console.log('Initializing role change listener');
-    // Only initialize if broadcasting is configured
-    const pusherKey = window.filamentData.pusher.appKey
-    if (!pusherKey) {
-        console.warn('Broadcasting not configured. Set VITE_PUSHER_APP_KEY in .env');
+
+    // Check if Filament data is available
+    if (!window.filamentData || !window.filamentData.pusher) {
+        console.warn('Filament broadcasting data not available. Make sure Laravel Echo is initialized.');
+        return;
+    }
+
+    // Check if Echo is initialized
+    if (!window.Echo) {
+        console.warn('Laravel Echo not initialized. Broadcasting may not be configured.');
         return;
     }
 
@@ -27,8 +33,19 @@ export function initializeRoleChangeListener() {
             return;
         }
 
+        console.log(`Subscribing to private channel: App.Models.User.${userId}`);
+
         // Listen on the private channel for this user
-        echo.private(`user.${userId}`)
+        const subscription = echo.private(`App.Models.User.${userId}`);
+
+        // Handle subscription errors
+        subscription
+            .error((error) => {
+                console.error('Channel subscription error:', error);
+                if (error?.status === 403) {
+                    console.error('Authorization failed. Check channels.php authorization rules.');
+                }
+            })
             .listen('staff.role-changed', (data) => {
                 console.log('Role change notification received:', data);
 
