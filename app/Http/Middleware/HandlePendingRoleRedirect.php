@@ -20,7 +20,8 @@ class HandlePendingRoleRedirect
         // Check if there's a pending redirect after role change
         if (session()->has('pending_redirect')) {
             $redirectUrl = session()->pull('pending_redirect');
-            return redirect($redirectUrl);
+
+            return response()->redirectTo($redirectUrl);
         }
 
         return $response;
