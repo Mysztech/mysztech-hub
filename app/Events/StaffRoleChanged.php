@@ -16,7 +16,9 @@ class StaffRoleChanged implements ShouldBroadcast
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public Staff $staff;
+
     public string $newRoleName;
+
     public ?User $affectedUser;
 
     /**
@@ -39,7 +41,7 @@ class StaffRoleChanged implements ShouldBroadcast
         // Broadcast on a private channel for the affected user
         if ($this->affectedUser) {
             return [
-                new PrivateChannel('user.' . $this->affectedUser->id),
+                new PrivateChannel('App.Models.User.'.$this->affectedUser->id),
             ];
         }
 
