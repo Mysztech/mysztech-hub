@@ -123,29 +123,7 @@ class StaffObserver
 
         // Map permissions to accessible routes (Customer Panel only)
         $permissionRouteMap = [
-            PermissionEnum::AccessBackOffice()->value => [
-                'filament.customer.resources.items.index',
-                'filament.customer.resources.items.create',
-                'filament.customer.resources.items.edit',
-                'filament.customer.resources.customers.index',
-                'filament.customer.resources.customers.create',
-                'filament.customer.resources.customers.edit',
-                'filament.customer.resources.payment-types.index',
-                'filament.customer.resources.payment-types.create',
-                'filament.customer.resources.payment-types.edit',
-                'filament.customer.resources.taxes.index',
-                'filament.customer.resources.taxes.create',
-                'filament.customer.resources.taxes.edit',
-                'filament.customer.resources.outlets.index',
-                'filament.customer.resources.outlets.create',
-                'filament.customer.resources.outlets.edit',
-                'filament.customer.resources.staff.index',
-                'filament.customer.resources.staff.create',
-                'filament.customer.resources.staff.edit',
-                'filament.customer.resources.role-groups.index',
-                'filament.customer.resources.role-groups.create',
-                'filament.customer.resources.role-groups.edit',
-            ],
+
             PermissionEnum::ViewSalesReport()->value => [
                 'filament.customer.pages.sales-summary',
                 'filament.customer.pages.sales-by-category',
@@ -221,6 +199,30 @@ class StaffObserver
                 'filament.customer.resources.taxes.index',
                 'filament.customer.resources.taxes.create',
                 'filament.customer.resources.taxes.edit',
+            ],
+
+            PermissionEnum::AccessBackOffice()->value => [
+                'filament.customer.resources.items.index',
+                'filament.customer.resources.items.create',
+                'filament.customer.resources.items.edit',
+                'filament.customer.resources.customers.index',
+                'filament.customer.resources.customers.create',
+                'filament.customer.resources.customers.edit',
+                'filament.customer.resources.payment-types.index',
+                'filament.customer.resources.payment-types.create',
+                'filament.customer.resources.payment-types.edit',
+                'filament.customer.resources.taxes.index',
+                'filament.customer.resources.taxes.create',
+                'filament.customer.resources.taxes.edit',
+                'filament.customer.resources.outlets.index',
+                'filament.customer.resources.outlets.create',
+                'filament.customer.resources.outlets.edit',
+                'filament.customer.resources.staff.index',
+                'filament.customer.resources.staff.create',
+                'filament.customer.resources.staff.edit',
+                'filament.customer.resources.role-groups.index',
+                'filament.customer.resources.role-groups.create',
+                'filament.customer.resources.role-groups.edit',
             ],
         ];
 
