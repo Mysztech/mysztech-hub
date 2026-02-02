@@ -61,4 +61,19 @@ class SaleModifierOptionController extends Controller
             );
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $saleModifierOption = SaleModifierOption::find($id);
+
+            if (!$saleModifierOption) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Sale modifier option not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new SaleModifierOptionResource($saleModifierOption), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

@@ -48,4 +48,19 @@ class OrderOptionController extends Controller
             );
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $model = OrderOption::find($id);
+
+            if (!$model) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'OrderOption not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new OrderOptionResource($model), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

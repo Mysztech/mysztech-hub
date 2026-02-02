@@ -33,4 +33,19 @@ class TimecardController extends Controller
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $timecard = Timecard::find($id);
+
+            if (!$timecard) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Timecard not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new TimecardResource($timecard), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

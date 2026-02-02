@@ -48,4 +48,19 @@ class CashManagementController extends Controller
             );
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $cashManagement = CashManagement::find($id);
+
+            if (!$cashManagement) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Cash management not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new CashManagementResource($cashManagement), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

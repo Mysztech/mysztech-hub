@@ -31,4 +31,19 @@ class WorldCountryController extends Controller
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $country = Country::find($id);
+
+            if (!$country) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Country not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new WorldCountryResource($country), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

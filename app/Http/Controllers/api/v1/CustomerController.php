@@ -63,4 +63,19 @@ class CustomerController extends Controller
             );
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $customer = Customer::find($id);
+
+            if (!$customer) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Customer not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new CustomerResource($customer), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

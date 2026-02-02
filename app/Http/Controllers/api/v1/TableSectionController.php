@@ -48,6 +48,21 @@ class TableSectionController extends Controller
         }
     }
 
+    public function show($id)
+    {
+        try {
+            $tableSection = TableSection::find($id);
+
+            if (!$tableSection) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Table section not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new TableSectionResource($tableSection), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
+
     public function beforeSync() {}
 
     public function afterSync() {}

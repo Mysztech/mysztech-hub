@@ -34,4 +34,19 @@ class SaleVariantOptionController extends Controller
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $saleVariantOption = SaleVariantOption::find($id);
+
+            if (!$saleVariantOption) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Sale variant option not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new SaleVariantOptionResource($saleVariantOption), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

@@ -50,4 +50,19 @@ class DepartmentPrinterController extends Controller
             );
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $model = DepartmentPrinter::find($id);
+
+            if (!$model) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'DepartmentPrinter not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new DepartmentPrinterResource($model), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

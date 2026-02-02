@@ -32,4 +32,19 @@ class VariantOptionController extends Controller
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $variantOption = VariantOption::find($id);
+
+            if (!$variantOption) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Variant option not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new VariantOptionResource($variantOption), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

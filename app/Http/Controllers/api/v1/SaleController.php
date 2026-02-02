@@ -55,4 +55,19 @@ class SaleController extends Controller
             );
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $sale = Sale::find($id);
+
+            if (!$sale) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Sale not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new SaleResource($sale), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

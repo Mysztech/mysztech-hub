@@ -51,4 +51,19 @@ class PrintReceiptCacheController extends Controller
             );
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $printReceiptCache = PrintReceiptCache::find($id);
+
+            if (!$printReceiptCache) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Print receipt cache not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new PrintReceiptCacheResource($printReceiptCache), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

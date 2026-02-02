@@ -48,4 +48,19 @@ class CategoryController extends Controller
             );
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $category = Category::find($id);
+
+            if (!$category) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Category not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new CategoryResource($category), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }
