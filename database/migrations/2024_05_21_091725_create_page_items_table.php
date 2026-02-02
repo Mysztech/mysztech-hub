@@ -13,7 +13,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('page_items', function (Blueprint $table) {
-            $table->uuid('id')->primary()->default(DB::raw('(UUID())'));
+           
             $table->foreignUlid('page_id')->constrained()->onDelete('cascade')->onUpdate('cascade')->comment('Page id');
             $table->ulidMorphs('page_itemable');
             $table->integer('sort')->comment('Page item’s position in page');

@@ -13,7 +13,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('outlet_taxes', function (Blueprint $table) {
-            $table->uuid('id')->primary()->default(DB::raw('(UUID())'));
+           
             $table->foreignUlid('tax_id')->nullable()->constrained()->onDelete('cascade')->onUpdate('cascade')->comment('Foreign Key (pivot table)');
             $table->foreignUlid('outlet_id')->nullable()->constrained()->onDelete('cascade')->onUpdate('cascade')->comment('Foreign Key (pivot table)');
             $table->timestamps();
