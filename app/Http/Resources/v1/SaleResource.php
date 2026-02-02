@@ -16,6 +16,7 @@ class SaleResource extends BaseResource
         return [
             'id' => $this->id,
             'staff_id' => $this->staff_id,
+            'customer_id' => $this->customer_id,
             'table_id' => $this->table_id,
             'table_name' => $this->table_name,
             'running_number' => $this->running_number,

@@ -10,6 +10,7 @@ use App\Models\PredefinedOrder;
 use App\Models\OrderOption;
 use App\Models\Outlet;
 use App\Models\Staff;
+use App\Models\Customer;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
@@ -22,6 +23,7 @@ class Sale extends Model
     protected $fillable = [
         'id',
         'staff_id',
+        'customer_id',
         'table_id',
         'table_name',
         'running_number',
@@ -79,6 +81,14 @@ class Sale extends Model
     public function staff()
     {
         return $this->belongsTo(Staff::class, 'staff_id');
+    }
+
+    /**
+     * Get the customer associated with the sale.
+     */
+    public function customer()
+    {
+        return $this->belongsTo(Customer::class, 'customer_id');
     }
 
     public function saleItems()
