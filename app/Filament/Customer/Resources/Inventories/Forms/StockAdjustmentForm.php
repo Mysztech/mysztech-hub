@@ -49,6 +49,7 @@ class StockAdjustmentForm
                         ->label('Outlet')
                         ->options(fn() => Outlet::query()->pluck('name', 'id')->toArray())
                         ->searchable()
+                        ->reactive()
                         ->required(),
                     Select::make('supplier_id')
                         ->label('Supplier')
@@ -66,11 +67,11 @@ class StockAdjustmentForm
                         Grid::make(3)->schema([
                             Select::make('inventory_id')
                                 ->label('Product')
-                                ->options(fn(Get $get) => self::inventoryOptions($get('outlet_id')))
+                                ->options(fn(Get $get) => self::inventoryOptions($get('../../outlet_id')))
                                 ->searchable()
                                 ->required()
                                 ->reactive()
-                                ->afterStateUpdated(fn(Set $set, $state) => self::populateInventoryDetails($set, $state))
+                                ->afterStateUpdated(fn(Set $set, $state, Get $get) => self::populateInventoryDetails($set, $state, $get('../../outlet_id')))
                                 ->columnSpan(2),
                             TextInput::make('measurement')
                                 ->label('Measurement')
@@ -147,7 +148,9 @@ class StockAdjustmentForm
                     throw new RuntimeException('Please enter how much stock to adjust for each product.');
                 }
 
-                $currentStock = (float) $inventory->current_quantity;
+                // Get outlet-specific current stock from pivot table
+                $outlet = $inventory->outlets()->where('outlet_id', $data['outlet_id'])->first();
+                $currentStock = $outlet ? (float) $outlet->pivot->current_quantity : 0.0;
                 $parsedQuantity = (float) $rawQuantity;
 
                 $difference = 0.0;
@@ -218,8 +221,14 @@ class StockAdjustmentForm
 
                 $inventory->transactions()->save($transaction);
 
-                $inventory->forceFill([
+                // Update outlet-specific quantity in pivot table
+                $inventory->outlets()->updateExistingPivot($data['outlet_id'], [
                     'current_quantity' => $finalStock,
+                ]);
+
+                // Update inventory total and last cost
+                $inventory->forceFill([
+                    'current_quantity' => $inventory->outlets()->sum('current_quantity'),
                     'last_cost' => $transaction->unit_cost ?? $inventory->last_cost,
                     'updated_by_id' => $staff->id,
                 ])->save();
@@ -233,7 +242,9 @@ class StockAdjustmentForm
             ->where('company_id', auth()->user()->company_id);
 
         if ($outletId) {
-            $query->where('outlet_id', $outletId);
+            $query->whereHas('outlets', function ($q) use ($outletId) {
+                $q->where('outlet_id', $outletId);
+            });
         }
 
         return $query->get()->mapWithKeys(function (Inventory $inventory) {
@@ -244,7 +255,7 @@ class StockAdjustmentForm
         })->toArray();
     }
 
-    protected static function populateInventoryDetails(Set $set, ?string $inventoryId): void
+    protected static function populateInventoryDetails(Set $set, ?string $inventoryId, ?string $outletId = null): void
     {
         if (! $inventoryId) {
             $set('measurement', null);
@@ -260,7 +271,15 @@ class StockAdjustmentForm
         }
 
         $set('measurement', $inventory->item?->sold_by === 'measurement' ? 'Measurement' : 'Item');
-        $set('current_stock', $inventory->current_quantity);
+
+        // Get outlet-specific quantity from pivot table
+        if ($outletId) {
+            $outlet = $inventory->outlets()->where('outlet_id', $outletId)->first();
+            $set('current_stock', $outlet ? $outlet->pivot->current_quantity : 0.000);
+        } else {
+            $set('current_stock', 0.000);
+        }
+
         $set('total_cost', null);
     }
 }
