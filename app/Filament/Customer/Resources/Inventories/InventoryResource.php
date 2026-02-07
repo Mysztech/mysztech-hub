@@ -164,13 +164,14 @@ class InventoryResource extends Resource
                     ->icon('heroicon-o-arrow-path-rounded-square')
                     ->modalHeading(fn(Inventory $record) => 'Stock Adjustment - ' . $record->item?->name . ($record->variant?->name ? ' (' . $record->variant->name . ')' : ''))
                     ->modalWidth('7xl')
-                    ->fillForm(function (Inventory $record) {
+                    ->fillForm(function (Inventory $record, $action) {
 
                         // ---- GET THE ITEM (normal or variant owner) ----
                         $item = Item::where('inventory_id', $record->id)
-                            ->orWhere('variant_option_json', 'like', '%"inventory_id":"' . $record->id . '"%')
+                            ->orWhere('variant_option_json', 'like', '%"inventory_id":"' . $record->id . '"%')// testing safe
+                            ->orWhere('variant_option_json', 'like', '%"inventory_id": "' . $record->id . '"%') //production safe
                             ->first();
-                            // dd($item);
+                            // dd($item, $record->id);
 
                         // If somehow no item found, avoid errors
                         if (! $item) {
@@ -180,7 +181,8 @@ class InventoryResource extends Resource
                                 ->danger()
                                 ->send();
 
-                            $this->halt();
+                            $action->cancel();
+                            
                             return [];
                         }
 

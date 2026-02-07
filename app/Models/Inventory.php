@@ -107,9 +107,7 @@ class Inventory extends Model
             'stock_after' => $data['stock_after'],
         ]);
 
-        $this->outlets()->updateExistingPivot($data['outlet_id'], [
-            'current_quantity' => $data['stock_after'],
-        ]);
+        // Note: inventory_outlet.current_quantity is automatically updated by InventoryTransactionObserver
 
         $this->current_quantity = $this->outlets()->sum('current_quantity');
         $this->updated_by_id = Auth::user()->staff->id;

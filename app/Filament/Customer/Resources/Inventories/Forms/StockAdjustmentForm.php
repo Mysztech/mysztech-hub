@@ -221,10 +221,7 @@ class StockAdjustmentForm
 
                 $inventory->transactions()->save($transaction);
 
-                // Update outlet-specific quantity in pivot table
-                $inventory->outlets()->updateExistingPivot($data['outlet_id'], [
-                    'current_quantity' => $finalStock,
-                ]);
+                // Note: inventory_outlet.current_quantity is automatically updated by InventoryTransactionObserver
 
                 // Update inventory total and last cost
                 $inventory->forceFill([
