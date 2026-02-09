@@ -64,6 +64,7 @@ return [
             'filament.customer.resources.printer-settings.index',
             'filament.customer.resources.printer-settings.create',
             'filament.customer.resources.printer-settings.edit',
+            'filament.customer.resources.features.index'
         ],
         PermissionEnum::ManageDepartmentPrinter()->value => [
             'filament.customer.resources.department-printers.index',
