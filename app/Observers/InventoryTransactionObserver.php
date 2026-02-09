@@ -12,7 +12,20 @@ class InventoryTransactionObserver
     public function created(InventoryTransaction $inventoryTransaction): void
     {
         $inventory = $inventoryTransaction->inventory;
-        $inventoryTransaction->update(['name' => $inventory->name]);
+
+        // Update inventory name if not set
+        if (empty($inventoryTransaction->name)) {
+            $inventoryTransaction->name = $inventory->name;
+            $inventoryTransaction->saveQuietly(); // Use saveQuietly to avoid triggering observers again
+        }
+
+        // Update the inventory_outlet current_quantity to match stock_after
+        if ($inventoryTransaction->outlet_id && $inventoryTransaction->stock_after !== null) {
+            //  dd($inventoryTransaction->outlet_id, $inventory->id);
+            $inventory->outlets()->updateExistingPivot($inventoryTransaction->outlet_id, [
+                'current_quantity' => $inventoryTransaction->stock_after,
+            ]);
+        }
     }
 
     /**

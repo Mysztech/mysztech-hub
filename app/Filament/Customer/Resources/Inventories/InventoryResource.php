@@ -164,34 +164,40 @@ class InventoryResource extends Resource
                     ->icon('heroicon-o-arrow-path-rounded-square')
                     ->modalHeading(fn(Inventory $record) => 'Stock Adjustment - ' . $record->item?->name . ($record->variant?->name ? ' (' . $record->variant->name . ')' : ''))
                     ->modalWidth('7xl')
-                    ->fillForm(function (Inventory $record) {
+                    ->fillForm(function (Inventory $record, $action) {
 
                         // ---- GET THE ITEM (normal or variant owner) ----
                         $item = Item::where('inventory_id', $record->id)
-                            ->orWhere('variant_option_json', 'like', '%' . $record->id . '%')
+                            ->orWhere('variant_option_json', 'like', '%"inventory_id":"' . $record->id . '"%')// testing safe
+                            ->orWhere('variant_option_json', 'like', '%"inventory_id": "' . $record->id . '"%') //production safe
                             ->first();
+                            // dd($item, $record->id);
 
                         // If somehow no item found, avoid errors
                         if (! $item) {
-                            return [
-                                'type' => TransactionTypeEnum::Adjustment()->value,
-                                'company_id' => $record->company_id,
-                                'inventory_id' => $record->id,
-                                'quantity' => $record->current_quantity,
-                                'stock_after' => $record->current_quantity,
-                                'counted_quantity' => 0.000,
-                                'unit_cost' => 0.00,
-                                'total_cost' => 0.00,
-                                'measurement' => 'Item',
-                            ];
+                            Notification::make()
+                                ->title('Item not found')
+                                ->body('Unable to find item associated with this inventory.')
+                                ->danger()
+                                ->send();
+
+                            $action->cancel();
+                            
+                            return [];
                         }
 
                         // ---- EXTRACT VARIANT IF THIS INVENTORY BELONGS TO A VARIANT ----
+                        // Decode JSON if it's a string
+                        $variantOptions = is_array($item->variant_option_json)
+                            ? $item->variant_option_json
+                            : json_decode($item->variant_option_json ?? '[]', true);
+                        
+                        // Filter with case-insensitive comparison
                         $variantList = array_filter(
-                            $item->variant_option_json ?? [],
-                            fn($u) => ($u['inventory_id'] ?? null) == $record->id
+                            $variantOptions,
+                            fn($u) => isset($u['inventory_id']) && strcasecmp($u['inventory_id'], $record->id) === 0
                         );
-
+                        // dd($variantList,$variantOptions);
                         // Get cost safely from variant if exists
                         $variantCost = null;
 
