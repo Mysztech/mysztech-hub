@@ -30,7 +30,7 @@ return [
         \App\Models\Feature::class => [
             \App\Models\Scopes\CompanyScope::class,
         ],
-        \App\Models\FeatureCompany::class => [
+        \App\Models\CompanyFeature::class => [
             \App\Models\Scopes\CompanyScope::class,
         ],
 

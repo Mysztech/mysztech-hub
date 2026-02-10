@@ -24,7 +24,7 @@ class Feature extends Model
     public function companies(): BelongsToMany
     {
         return $this->belongsToMany(Company::class)
-            ->using(FeatureCompany::class)
+            ->using(CompanyFeature::class)
             ->withPivot('is_active')
             ->withTimestamps();
     }

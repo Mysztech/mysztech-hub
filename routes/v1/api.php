@@ -13,7 +13,7 @@ use App\Http\Controllers\api\v1\DiscountController;
 use App\Http\Controllers\api\v1\DiscountItemController;
 use App\Http\Controllers\api\v1\DiscountOutletController;
 use App\Http\Controllers\api\v1\EmailController;
-use App\Http\Controllers\api\v1\FeatureCompanyController;
+use App\Http\Controllers\api\v1\CompanyFeatureController;
 use App\Http\Controllers\api\v1\FeatureController;
 use App\Http\Controllers\api\v1\ForgotPasswordController;
 use App\Http\Controllers\api\v1\InventoryController;
@@ -210,7 +210,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
 
         // Features
         Route::get('features/list', [FeatureController::class, 'list'])->name('listFeatures');
-        Route::get('feature-companies/list', [FeatureCompanyController::class, 'list'])->name('listFeatureCompanies');
+        Route::get('feature-companies/list', [CompanyFeatureController::class, 'list'])->name('listFeatureCompanies');
 
         // Logs
         // Route::post('logs/printing/insert', [PrintingLogController::class, 'insert'])->name('insertPrintingLog');

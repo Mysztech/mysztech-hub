@@ -24,7 +24,7 @@ return [
         \App\Models\DiscountOutlet::class,
         \App\Models\DiscountSaleItem::class,
         \App\Models\Feature::class,
-        \App\Models\FeatureCompany::class,
+        \App\Models\CompanyFeature::class,
         \App\Models\Item::class,
         \App\Models\ItemDiscount::class,
         \App\Models\ItemModifier::class,

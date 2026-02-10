@@ -2,15 +2,15 @@
 
 namespace App\Http\Controllers\api\v1;
 
-use Throwable;
-use Illuminate\Http\JsonResponse;
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Response;
 use App\ApiPaginatorTrait;
-use App\Http\Resources\v1\FeatureCompanyResource;
-use App\Models\FeatureCompany;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\v1\CompanyFeatureResource;
+use App\Models\CompanyFeature;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Response;
+use Throwable;
 
-class FeatureCompanyController extends Controller
+class CompanyFeatureController extends Controller
 {
     use ApiPaginatorTrait;
 
@@ -25,7 +25,7 @@ class FeatureCompanyController extends Controller
         $lastSyncAt = request()->header('last-sync-at');
 
         try {
-            $query = FeatureCompany::query();
+            $query = CompanyFeature::query();
 
             if ($lastSyncAt) {
                 $query->where('updated_at', '>', $lastSyncAt);
@@ -37,7 +37,7 @@ class FeatureCompanyController extends Controller
                 true,
                 Response::HTTP_OK,
                 null,
-                FeatureCompanyResource::collection($data),
+                CompanyFeatureResource::collection($data),
                 null,
                 $this->apiPaginator($data)
             );
@@ -55,13 +55,13 @@ class FeatureCompanyController extends Controller
     public function show($id)
     {
         try {
-            $model = FeatureCompany::find($id);
+            $model = CompanyFeature::find($id);
 
-            if (!$model) {
-                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'FeatureCompany not found', null, null);
+            if (! $model) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'CompanyFeature not found', null, null);
             }
 
-            return $this->return_api(true, Response::HTTP_OK, null, new FeatureCompanyResource($model), null);
+            return $this->return_api(true, Response::HTTP_OK, null, new CompanyFeatureResource($model), null);
         } catch (Throwable $th) {
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
         }

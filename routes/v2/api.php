@@ -13,7 +13,7 @@ use App\Http\Controllers\api\v1\DiscountController;
 use App\Http\Controllers\api\v1\DiscountItemController;
 use App\Http\Controllers\api\v1\DiscountOutletController;
 use App\Http\Controllers\api\v1\EmailController;
-use App\Http\Controllers\api\v1\FeatureCompanyController;
+use App\Http\Controllers\api\v1\CompanyFeatureController;
 use App\Http\Controllers\api\v1\FeatureController;
 use App\Http\Controllers\api\v1\ForgotPasswordController;
 use App\Http\Controllers\api\v1\InventoryController;
@@ -260,8 +260,8 @@ Route::prefix('v2')->name('v2.')->group(function () {
         // Features
         Route::get('features/list', [FeatureController::class, 'list'])->name('listFeatures');
         Route::get('features/{id}', [FeatureController::class, 'show'])->name('showFeature');
-        Route::get('feature-companies/list', [FeatureCompanyController::class, 'list'])->name('listFeatureCompanies');
-        Route::get('feature-companies/{id}', [FeatureCompanyController::class, 'show'])->name('showFeatureCompany');
+        Route::get('feature-companies/list', [CompanyFeatureController::class, 'list'])->name('listFeatureCompanies');
+        Route::get('feature-companies/{id}', [CompanyFeatureController::class, 'show'])->name('showCompanyFeature');
 
         // Logs
         // Route::post('logs/printing/insert', [PrintingLogController::class, 'insert'])->name('insertPrintingLog');
