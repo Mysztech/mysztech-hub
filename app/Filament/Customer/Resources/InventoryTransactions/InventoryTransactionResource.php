@@ -98,7 +98,7 @@ class InventoryTransactionResource extends Resource
                     ->sortable(),
 
                 TextColumn::make('quantity')
-                    ->label('Quantity')
+                    ->label('Qty Before')
                     ->alignCenter()
                     ->numeric(decimalPlaces: 2)
                     ->toggleable()
