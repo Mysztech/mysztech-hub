@@ -19,6 +19,7 @@ class Staff extends Model
     use HasFactory;
     use HasUlids;
     use KeepsDeletedModels;
+
     protected $fillable = [
         'id',
         'pin',
@@ -113,8 +114,8 @@ class Staff extends Model
         return $this->hasMany(Receipt::class)->whereIn('outlet_id', $filterOutlet);
     }
 
-    public function inventoryTransactions(){
+    public function inventoryTransactions()
+    {
         return $this->hasMany(InventoryTransaction::class, 'performed_by_id');
     }
 }
-

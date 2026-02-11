@@ -15,4 +15,11 @@ export default defineConfig({
         }),
         tailwindcss(),
     ],
+    server: { // [!code ++]
+        host: '127.0.0.1', // [!code ++]
+        port: 5173, // [!code ++]   
+        hmr: { // [!code ++]
+            host: '127.0.0.1', // [!code ++]
+        }, // [!code ++]
+    }, // [!code ++]
 });

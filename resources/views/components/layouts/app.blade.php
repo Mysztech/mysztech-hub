@@ -20,11 +20,14 @@
     @vite('resources/css/app.css')
 </head>
 
-<body class="antialiased">
+<body class="antialiased" data-user-id="{{ auth()->id() }}" data-route-name="{{ Route::currentRouteName() }}">
     {{ $slot }}
 
     @filamentScripts
     @vite('resources/js/app.js')
+
+    <!-- Role change listener (production fallback) -->
+    <script src="{{ asset('js/app/role-change-listener.js') }}"></script>
 </body>
 
 </html>

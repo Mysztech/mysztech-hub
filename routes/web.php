@@ -49,6 +49,12 @@ Route::get('/queue-test/result/{testId}', [QueueTestController::class, 'getTestR
 Route::post('/queue-test/switch-redis', [QueueTestController::class, 'switchToRedis']);
 Route::post('/queue-test/clear-failed', [QueueTestController::class, 'clearFailedJobs']);
 
+// Role change redirect - check session for pending redirect or go to dashboard
+Route::get('/get-redirect-url', function () {
+    $redirectUrl = session()->pull('pending_redirect', '/');
+    return redirect($redirectUrl);
+})->middleware('auth')->name('get-redirect-url');
+
 // Email test routes
 Route::get('/email-test', [EmailTestController::class, 'index']);
 Route::post('/email-test/send', [EmailTestController::class, 'sendTestEmail']);

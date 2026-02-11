@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Filament\Customer\Pages\Register;
 use App\Filament\Pages\Login;
+use App\Http\Middleware\CheckRouteAccess;
 use Awcodes\StickyHeader\StickyHeaderPlugin;
 use DiogoGPinto\AuthUIEnhancer\AuthUIEnhancerPlugin;
 use Filament\Http\Middleware\Authenticate;
@@ -12,8 +13,12 @@ use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
+use Filament\Support\Assets\Js;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
+use Filament\Support\Facades\FilamentAsset;
+use Filament\Support\Facades\FilamentView;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -21,12 +26,32 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 use pxlrbt\FilamentEnvironmentIndicator\EnvironmentIndicatorPlugin;
 use pxlrbt\FilamentSpotlight\SpotlightPlugin;
 
 class CustomerPanelProvider extends PanelProvider
 {
+    public function boot(): void
+    {
+
+        FilamentAsset::registerScriptData([
+            'pusher' => [
+                'appKey' => env('VITE_PUSHER_APP_KEY'),
+            ],
+        ]);
+
+        FilamentView::registerRenderHook(
+            PanelsRenderHook::BODY_START,
+            fn (): string => Blade::render('<div data-user-id="{{ auth()->id() }}" data-route-name="{{ Route::currentRouteName() }}"</div>'),
+        );
+
+        FilamentAsset::register([
+            Js::make('role-change-listener', __DIR__.'/../../../resources/js/listeners/roleChangeListener.js')->module(),
+        ]);
+    }
+
     public function panel(Panel $panel): Panel
     {
         return $panel
@@ -156,6 +181,7 @@ class CustomerPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
+                CheckRouteAccess::class,
             ])
             ->authMiddleware([
                 Authenticate::class,

@@ -57,7 +57,7 @@ class RoleGroupResource extends Resource
                             })
                             ->required()
                             ->rules([
-                                fn ($set): Closure => function (string $attribute, $value, Closure $fail) use ($set) {
+                                fn($set): Closure => function (string $attribute, $value, Closure $fail) use ($set) {
                                     if (strtolower($value) === strtolower(SystemRoleEnum::Owner()->label)) {
                                         $set('name', '');
                                         $fail('Owner is reserved for the system. Please choose another name.');
@@ -69,7 +69,7 @@ class RoleGroupResource extends Resource
                 Section::make('MANAGEMENT HUB')->schema(array_map(function ($perm) {
                     if ($perm != PermissionEnum::AccessBackOffice()) {
                         return Toggle::make($perm)->label(PermissionEnum::from($perm)->label)
-                            ->disabled(fn ($get) => ! $get(PermissionEnum::AccessBackOffice()));
+                            ->disabled(fn($get) => ! $get(PermissionEnum::AccessBackOffice()));
                     }
 
                     return Toggle::make($perm)->label(PermissionEnum::from($perm)->label)
@@ -88,7 +88,7 @@ class RoleGroupResource extends Resource
                 Section::make('POS APP')->schema(array_map(function ($perm) {
                     if ($perm != PermissionEnum::AccessPOS()) {
                         return Toggle::make($perm)->label(PermissionEnum::from($perm)->label)
-                            ->disabled(fn ($get) => ! $get(PermissionEnum::AccessPOS()));
+                            ->disabled(fn($get) => ! $get(PermissionEnum::AccessPOS()));
                     }
 
                     return Toggle::make($perm)->label(PermissionEnum::from($perm)->label)
@@ -112,20 +112,24 @@ class RoleGroupResource extends Resource
             ->defaultSort('name', 'asc')
             ->columns([
                 TextColumn::make('name')->label('Name')->searchable(),
-                TextColumn::make('roles')->label('Access')
-                    ->placeholder('None')
-                    ->formatStateUsing(function ($state, $record) {
-                        $access = [];
-                        if (str_contains($state, PermissionEnum::AccessBackOffice())) {
-                            $access[] = 'Back Office';
-                        }
+                // TextColumn::make('roles')->label('Access')
+                //     ->placeholder('None')
+                //     ->formatStateUsing(function ($state, $record) {
+                //         if (empty($state)) {
+                //             return 'None';
+                //         }
 
-                        if (str_contains($state, PermissionEnum::AccessPOS())) {
-                            $access[] = 'POS Device';
-                        }
+                //         $access = [];
+                //         $permissions = PermissionEnum::cases();
 
-                        return implode(' & ', $access);
-                    }),
+                //         foreach ($permissions as $permission) {
+                //             if (str_contains($state, $permission->value)) {
+                //                 $access[] = $permission->label;
+                //             }
+                //         }
+
+                //         return !empty($access) ? implode(' & ', $access) : 'None';
+                //     }),
                 TextColumn::make('staffs_count')->label('Staffs')->counts('staffs'),
             ])
             ->filters([
