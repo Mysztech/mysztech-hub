@@ -22,6 +22,7 @@ return [
             'filament.customer.pages.sales-by-staff',
             'filament.customer.pages.sales-by-tax',
             'filament.customer.pages.receipts',
+            'filament.customer.pages.shifts',
         ],
         PermissionEnum::ManageItem()->value => [
             'filament.customer.resources.items.index',
@@ -55,12 +56,7 @@ return [
             'filament.customer.resources.suppliers.index',
             'filament.customer.resources.suppliers.create',
             'filament.customer.resources.suppliers.edit',
-            
-        ],
-        PermissionEnum::AccessPOS()->value => [
-            'filament.customer.pages.shifts',
-            'filament.customer.resources.open-orders.index',
-            'filament.customer.resources.open-orders.list',
+
         ],
         PermissionEnum::EditGeneralSettings()->value => [
             'filament.customer.resources.outlets.index',
@@ -76,6 +72,8 @@ return [
             'filament.customer.resources.deleted-items-in-open-orders.index',
             'filament.customer.resources.cash-drawer-logs.index',
             'filament.customer.resources.features.index',
+            'filament.customer.resources.open-orders.index',
+            'filament.customer.resources.open-orders.list',
         ],
         PermissionEnum::ManageDepartmentPrinter()->value => [
             'filament.customer.resources.department-printers.index',
