@@ -33,4 +33,19 @@ class DeletedModelController extends Controller
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $deletedModel = DeletedModel::find($id);
+
+            if (!$deletedModel) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Deleted model not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new DeletedModelResource($deletedModel), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

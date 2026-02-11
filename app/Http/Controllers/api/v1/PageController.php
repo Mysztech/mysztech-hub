@@ -33,4 +33,19 @@ class PageController extends Controller
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $model = Page::find($id);
+
+            if (!$model) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Page not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new PageResource($model), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

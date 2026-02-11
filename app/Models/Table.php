@@ -21,7 +21,6 @@ class Table extends Model
         'type',
         'status',
         'staff_id',
-        'customer_id',
         'sale_id',
         'predefined_order_id',
         'seats',
@@ -43,10 +42,6 @@ class Table extends Model
     public function staff()
     {
         return $this->belongsTo(Staff::class);
-    }
-    public function customer()
-    {
-        return $this->belongsTo(Customer::class);
     }
     public function sale()
     {

@@ -33,4 +33,19 @@ class PageItemController extends Controller
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $model = PageItem::find($id);
+
+            if (!$model) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'PageItem not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new PageItemResource($model), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

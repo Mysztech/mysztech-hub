@@ -48,6 +48,21 @@ class TableController extends Controller
         }
     }
 
+    public function show($id)
+    {
+        try {
+            $table = Table::find($id);
+
+            if (!$table) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Table not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new TableResource($table), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
+
     public function beforeSync() {}
 
     public function afterSync() {}

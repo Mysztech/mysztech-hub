@@ -58,4 +58,19 @@ class ShiftController extends Controller
             );
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $shift = Shift::find($id);
+
+            if (!$shift) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Shift not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new ShiftResource($shift), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

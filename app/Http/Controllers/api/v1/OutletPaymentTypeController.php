@@ -52,4 +52,19 @@ class OutletPaymentTypeController extends Controller
             );
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $model = OutletPaymentType::find($id);
+
+            if (!$model) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'OutletPaymentType not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new OutletPaymentTypeResource($model), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

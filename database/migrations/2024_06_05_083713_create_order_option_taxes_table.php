@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('order_option_tax', function (Blueprint $table) {
-            $table->uuid('id')->primary()->default(DB::raw('(UUID())'));
+           
             $table->foreignUlid('order_option_id')->nullable()->constrained()->onDelete('cascade')->onUpdate('cascade');
             $table->foreignUlid('tax_id')->nullable()->constrained()->onDelete('cascade')->onUpdate('cascade');
             $table->timestamps();

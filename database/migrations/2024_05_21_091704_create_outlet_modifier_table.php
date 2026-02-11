@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('outlet_modifier', function (Blueprint $table) {
-            $table->uuid('id')->primary()->default(DB::raw('(UUID())'));
+
             $table->foreignUlid('outlet_id')->constrained('outlets')->onDelete('cascade')->onUpdate('cascade');
             $table->foreignUlid('modifier_id')->constrained('modifiers')->onDelete('cascade')->onUpdate('cascade');
             $table->timestamps();

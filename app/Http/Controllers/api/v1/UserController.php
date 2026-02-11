@@ -31,4 +31,19 @@ class UserController extends Controller
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $user = User::find($id);
+
+            if (!$user) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'User not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new UserResource($user), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

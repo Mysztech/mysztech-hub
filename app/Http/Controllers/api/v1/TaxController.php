@@ -33,4 +33,19 @@ class TaxController extends Controller
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $tax = Tax::find($id);
+
+            if (!$tax) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Tax not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new TaxResource($tax), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

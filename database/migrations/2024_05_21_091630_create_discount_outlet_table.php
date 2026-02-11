@@ -12,7 +12,6 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('discount_outlet', function (Blueprint $table) {
-            $table->uuid('id')->primary()->default(DB::raw('(UUID())'));
             $table->foreignUlid('discount_id')->constrained('discounts')->onDelete('cascade')->onUpdate('cascade');
             $table->foreignUlid('outlet_id')->constrained('outlets')->onDelete('cascade')->onUpdate('cascade');
             $table->timestamps();

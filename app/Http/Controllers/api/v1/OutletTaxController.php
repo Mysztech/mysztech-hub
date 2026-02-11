@@ -51,4 +51,19 @@ class OutletTaxController extends Controller
             );
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $model = OutletTax::find($id);
+
+            if (!$model) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'OutletTax not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new OutletTaxResource($model), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

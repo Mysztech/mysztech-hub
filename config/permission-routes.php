@@ -77,6 +77,7 @@ return [
             'filament.customer.resources.cash-drawer-logs.index',
             'filament.customer.resources.features.index',
         ],
+        
         PermissionEnum::ManageDepartmentPrinter()->value => [
             'filament.customer.resources.department-printers.index',
             'filament.customer.resources.department-printers.create',

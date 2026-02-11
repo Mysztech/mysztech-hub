@@ -49,4 +49,19 @@ class DiscountOutletController extends Controller
             );
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $discountOutlet = DiscountOutlet::find($id);
+
+            if (!$discountOutlet) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Discount outlet not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new DiscountOutletResource($discountOutlet), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

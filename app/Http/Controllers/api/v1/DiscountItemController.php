@@ -49,4 +49,19 @@ class DiscountItemController extends Controller
             );
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $discountItem = DiscountItem::find($id);
+
+            if (!$discountItem) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Discount item not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new DiscountItemResource($discountItem), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

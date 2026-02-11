@@ -37,4 +37,19 @@ class WorldCityController extends Controller
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $city = City::find($id);
+
+            if (!$city) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'City not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new WorldCityResource($city), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

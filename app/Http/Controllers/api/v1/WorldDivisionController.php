@@ -37,4 +37,19 @@ class WorldDivisionController extends Controller
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $division = Division::find($id);
+
+            if (!$division) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Division not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new WorldDivisionResource($division), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

@@ -50,4 +50,19 @@ class SlideshowController extends Controller
             );
         }
     }
+
+    public function show($id)
+    {
+        try {
+            $slideshow = Slideshow::find($id);
+
+            if (!$slideshow) {
+                return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Slideshow not found', null, null);
+            }
+
+            return $this->return_api(true, Response::HTTP_OK, null, new SlideshowResource($slideshow), null);
+        } catch (Throwable $th) {
+            return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
+        }
+    }
 }

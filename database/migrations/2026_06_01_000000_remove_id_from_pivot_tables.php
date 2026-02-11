@@ -24,7 +24,14 @@ return new class extends Migration
             'category_tax',
             'outlet_payment_type',
             'outlet_variant',
-            'discount_outlet'
+            'discount_outlet',
+            'outlet_modifier',
+            'outlet_staff',
+            'modifier_outlet',
+            'discount_sale_item',
+            'category_modifier',
+            'outlet_supplier',
+            'inventory_outlet',
         ];
 
         // Remove 'id' column from each pivot table
@@ -55,12 +62,19 @@ return new class extends Migration
             'category_tax',
             'outlet_payment_type',
             'outlet_variant',
-            'discount_outlet'
+            'discount_outlet',
+            'outlet_modifier',
+            'outlet_staff',
+            'modifier_outlet',
+            'discount_sale_item',
+            'category_modifier',
+            'outlet_supplier',
+            'inventory_outlet',
         ];
 
         // Add 'id' column back to each pivot table
         foreach ($pivotTables as $tableName) {
-            if (!Schema::hasColumn($tableName, 'id')) {
+            if (! Schema::hasColumn($tableName, 'id')) {
                 Schema::table($tableName, function (Blueprint $table) {
                     $table->id()->first();
                 });
