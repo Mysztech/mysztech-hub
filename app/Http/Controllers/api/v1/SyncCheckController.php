@@ -37,7 +37,7 @@ class SyncCheckController extends Controller
             // Validate the timestamp format
             $timestamp = $request->input($shortName);
             try {
-                $lastSyncAt = CarbonImmutable::createFromFormat('Y-m-d\TH:i:s', $timestamp, config('app.timezone'));
+                $lastSyncAt = CarbonImmutable::createFromFormat('Y-m-d\TH:i:s\Z', $timestamp, config('app.timezone'));
             } catch (Exception $e) {
                 $errors[] = "Invalid timestamp format for {$shortName}: {$timestamp}";
                 continue;
