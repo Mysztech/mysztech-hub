@@ -23,38 +23,37 @@ class DataChangeEventService
     public function dispatchDataChangeEvent(Model $model, string $event, ?string $resourceClass = null): void
     {
         $shiftIds = [];
-              // Check if user is super_admin - if so, broadcast to ALL companies with active shifts
+        // Check if user is super_admin - if so, broadcast to ALL companies with active shifts
         if (auth()->user() && auth()->user()->hasRole('super_admin')) {
             $shiftIds = $this->getAllActiveShifts();
         } else {
-        // For models with relationships, ensure we have the latest data
-        // Check for common relationship methods
-        $commonRelationships = ['outlets', 'outlet', 'company', 'shift'];
+            // For models with relationships, ensure we have the latest data
+            // Check for common relationship methods
+            $commonRelationships = ['outlets', 'outlet', 'company', 'shift'];
 
-        foreach ($commonRelationships as $relationship) {
-            if (method_exists($model, $relationship) && ! $model->relationLoaded($relationship)) {
-                try {
-                    $model->load($relationship);
-                } catch (Exception $e) {
-                    // Silently continue if relationship can't be loaded
+            foreach ($commonRelationships as $relationship) {
+                if (method_exists($model, $relationship) && ! $model->relationLoaded($relationship)) {
+                    try {
+                        $model->load($relationship);
+                    } catch (Exception $e) {
+                        // Silently continue if relationship can't be loaded
+                    }
                 }
             }
-        }
 
-        $modelName = class_basename($model);
+            $modelName = class_basename($model);
 
-        // Prepare model data with appropriate resource
-        $modelData = $this->prepareModelData($model, $resourceClass);
+            // Prepare model data with appropriate resource
+            $modelData = $this->prepareModelData($model, $resourceClass);
 
-        // Get the company from the authenticated user
-        $company = auth()->user()->staff->company ?? null;
-        if (! $company) {
-            return;
-        }
+            // Get the company from the authenticated user
+            $company = auth()->user()->staff->company ?? null;
+            if (! $company) {
+                return;
+            }
 
-        // Collect all relevant shift IDs based on model relationships
-        $shiftIds = $this->collectShiftIds($model, $company);
-
+            // Collect all relevant shift IDs based on model relationships
+            $shiftIds = $this->collectShiftIds($model, $company);
         }
 
         // Dispatch events to all relevant shifts
@@ -138,7 +137,6 @@ class DataChangeEventService
      */
     private function collectShiftIds(Model $model, $company): array
     {
-
         $shiftIds = [];
 
         // Case 1: Model belongs to an outlet
@@ -225,20 +223,6 @@ class DataChangeEventService
     }
 
     /**
-     * Get all active shifts across all companies
-     *
-     * @return array Array of all active shift IDs
-     */
-    private function getAllActiveShifts(): array
-    {
-        // Get all active shifts (shifts that are not closed)
-        return Shift::whereNull('closed_at')
-            ->pluck('id')
-            ->toArray();
-    }
-
-
-    /**
      * Get active shifts for an outlet
      */
     private function getActiveShiftsForOutlet(Outlet $outlet): array
@@ -260,6 +244,19 @@ class DataChangeEventService
         }
 
         return $shiftIds;
+    }
+
+    /**
+     * Get all active shifts across all companies
+     *
+     * @return array Array of all active shift IDs
+     */
+    private function getAllActiveShifts(): array
+    {
+        // Get all active shifts (shifts that are not closed)
+        return Shift::whereNull('closed_at')
+            ->pluck('id')
+            ->toArray();
     }
 
     /**
