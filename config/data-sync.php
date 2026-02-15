@@ -70,6 +70,7 @@ return [
         \App\Models\InventoryOutlet::class,
         \App\Models\InventoryTransaction::class,
         \App\Models\PrintReceiptCache::class,
+        \App\Models\AppVersion::class,
         // \App\Models\ItemOutlet::class,
         // \App\Models\OutletVariant::class,
         // \App\Models\OutletRoleGroup::class,
