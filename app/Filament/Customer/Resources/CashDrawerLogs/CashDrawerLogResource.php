@@ -54,7 +54,7 @@ class CashDrawerLogResource extends Resource
 
                 SelectFilter::make('pos_device_name')
                     ->multiple()
-                    ->options(CashDrawerLog::pluck('pos_device_name', 'pos_device_name')->toArray())
+                    ->options(CashDrawerLog::pluck('pos_device_name', 'pos_device_name')->filter()->toArray())
                     ->label('Pos device')
                     ->native(false),
 
