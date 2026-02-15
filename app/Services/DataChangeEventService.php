@@ -255,7 +255,7 @@ class DataChangeEventService
     private function getAllActiveShifts(): array
     {
         // Get all active shifts (shifts that are not closed)
-        return Shift::whereNull('closed_at')
+        $shiftIds = Shift::whereNull('closed_at')
             ->withoutGlobalScopes()
             ->whereHas('posDevice', function ($query) {
                 $query->withoutGlobalScopes();
@@ -263,6 +263,8 @@ class DataChangeEventService
             })
             ->pluck('id')
             ->toArray();
+
+        return array_unique($shiftIds);
     }
 
     /**
