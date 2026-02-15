@@ -13,7 +13,7 @@ use App\Http\Controllers\api\v1\DiscountController;
 use App\Http\Controllers\api\v1\DiscountItemController;
 use App\Http\Controllers\api\v1\DiscountOutletController;
 use App\Http\Controllers\api\v1\EmailController;
-use App\Http\Controllers\api\v1\CompanyFeatureController;
+use App\Http\Controllers\api\v1\FeatureCompanyController;
 use App\Http\Controllers\api\v1\FeatureController;
 use App\Http\Controllers\api\v1\ForgotPasswordController;
 use App\Http\Controllers\api\v1\InventoryController;
@@ -65,31 +65,28 @@ use App\Http\Controllers\api\v1\WorldCountryController;
 use App\Http\Controllers\api\v1\WorldDivisionController;
 use Illuminate\Support\Facades\Route;
 
-// Only authorize developer can use this API by providing the API key using X-Authorization key in the header
-// middleware('auth.apikey')->
-Route::prefix('v2')->name('v2.')->group(function () {
-    // Route::group(function () {
-    // Email verification
-    Route::prefix('email')->name('email.')->group(function () {
-        // Verify email
-        Route::post('verify', [AuthController::class, 'verifyEmail'])->name('verify');
-        // Resend email verification
-        Route::post('resend', [AuthController::class, 'resendEmailVerification'])->name('resend');
-    });
+// // Only authorize developer can use this API by providing the API key using X-Authorization key in the header
+// // middleware('auth.apikey')->
+// Route::prefix('v2')->group(function () {
+//     // Route::group(function () {
+//     // Email verification
+//     Route::prefix('email')->name('email.')->group(function () {
+//         // Verify email
+//         Route::post('verify', [AuthController::class, 'verifyEmail'])->name('verify');
+//         // Resend email verification
+//         Route::post('resend', [AuthController::class, 'resendEmailVerification'])->name('resend');
+//     });
 
 //     Route::post('validate-license-key', [AuthController::class, 'validateLicenceKey']);
 
 //     Route::post('login', [AuthController::class, 'login']);
 
-    // World Data - Public endpoints (No authentication required)
-    Route::prefix('world')->name('world.')->group(function () {
-        Route::get('countries/list', [WorldCountryController::class, 'list'])->name('listCountries');
-        Route::get('countries/{id}', [WorldCountryController::class, 'show'])->name('showCountry');
-        Route::get('divisions/list', [WorldDivisionController::class, 'list'])->name('listDivisions');
-        Route::get('divisions/{id}', [WorldDivisionController::class, 'show'])->name('showDivision');
-        Route::get('cities/list', [WorldCityController::class, 'list'])->name('listCities');
-        Route::get('cities/{id}', [WorldCityController::class, 'show'])->name('showCity');
-    });
+//     // World Data - Public endpoints (No authentication required)
+//     Route::prefix('world')->name('world.')->group(function () {
+//         Route::get('countries/list', [WorldCountryController::class, 'list'])->name('listCountries');
+//         Route::get('divisions/list', [WorldDivisionController::class, 'list'])->name('listDivisions');
+//         Route::get('cities/list', [WorldCityController::class, 'list'])->name('listCities');
+//     });
 
 //     // Forgot Password
 //     Route::prefix('forgot-password')->name('forgot-password.')->group(function () {
@@ -106,41 +103,29 @@ Route::prefix('v2')->name('v2.')->group(function () {
 
 //         Route::post('login-pin', [AuthController::class, 'loginPin']);
 
-        // Cash Management
-        Route::get('cash-managements/list', [CashManagementController::class, 'list'])->name('listCashManagements');
-        Route::get('cash-managements/{id}', [CashManagementController::class, 'show'])->name('showCashManagement');
+//         // Cash Management
+//         Route::get('cash-managements/list', [CashManagementController::class, 'list'])->name('listCashManagements');
 
-        // Categories
-        Route::get('categories/list', [CategoryController::class, 'list'])->name('listCategories');
-        Route::get('categories/{id}', [CategoryController::class, 'show'])->name('showCategory');
-        Route::get('category-discount/list', [CategoryDiscountController::class, 'list'])->name('listCategoryDiscount');
-        Route::get('category-discount/{id}', [CategoryDiscountController::class, 'show'])->name('showCategoryDiscount');
-        Route::get('category-tax/list', [CategoryTaxController::class, 'list'])->name('listCategoryTax');
-        Route::get('category-tax/{id}', [CategoryTaxController::class, 'show'])->name('showCategoryTax');
+//         // Categories
+//         Route::get('categories/list', [CategoryController::class, 'list'])->name('listCategories');
+//         Route::get('category-discount/list', [CategoryDiscountController::class, 'list'])->name('listCategoryDiscount');
+//         Route::get('category-tax/list', [CategoryTaxController::class, 'list'])->name('listCategoryTax');
 
-        // Customers
-        Route::get('customers/list', [CustomerController::class, 'list'])->name('listCustomers');
-        Route::get('customers/{id}', [CustomerController::class, 'show'])->name('showCustomer');
+//         // Customers
+//         Route::get('customers/list', [CustomerController::class, 'list'])->name('listCustomers');
 
-        // Deleted Models
-        Route::get('/deleted-models/list', [DeletedModelController::class, 'list']);
-        Route::get('/deleted-models/{id}', [DeletedModelController::class, 'show']);
+//         // Deleted Models
+//         Route::get('/deleted-models/list', [DeletedModelController::class, 'list']);
 
-        // Discounts and Discount Items
-        Route::get('discounts/list', [DiscountController::class, 'list'])->name('listDiscounts');
-        Route::get('discounts/{id}', [DiscountController::class, 'show'])->name('showDiscount');
-        Route::get('discount-items/list', [DiscountItemController::class, 'list'])->name('listDiscountItems');
-        Route::get('discount-items/{id}', [DiscountItemController::class, 'show'])->name('showDiscountItem');
-        Route::get('discount-outlet/list', [DiscountOutletController::class, 'list'])->name('listDiscountOutlet');
-        Route::get('discount-outlet/{id}', [DiscountOutletController::class, 'show'])->name('showDiscountOutlet');
+//         // Discounts and Discount Items
+//         Route::get('discounts/list', [DiscountController::class, 'list'])->name('listDiscounts');
+//         Route::get('discount-items/list', [DiscountItemController::class, 'list'])->name('listDiscountItems');
+//         Route::get('discount-outlet/list', [DiscountOutletController::class, 'list'])->name('listDiscountOutlet');
 
-        // Inventory and Suppliers
-        Route::get('inventories/list', [InventoryController::class, 'list'])->name('listInventories');
-        Route::get('inventories/{id}', [InventoryController::class, 'show'])->name('showInventory');
-        Route::get('inventory-transactions/list', [InventoryTransactionController::class, 'list'])->name('listInventoryTransactions');
-        Route::get('inventory-transactions/{id}', [InventoryTransactionController::class, 'show'])->name('showInventoryTransaction');
-        Route::get('inventory-outlet/list', [InventoryOutletController::class, 'list'])->name('listInventoryOutlet');
-        Route::get('inventory-outlet/{id}', [InventoryOutletController::class, 'show'])->name('showInventoryOutlet');
+//         // Inventory and Suppliers
+//         Route::get('inventories/list', [InventoryController::class, 'list'])->name('listInventories');
+//         Route::get('inventory-transactions/list', [InventoryTransactionController::class, 'list'])->name('listInventoryTransactions');
+//         Route::get('inventory-outlet/list', [InventoryOutletController::class, 'list'])->name('listInventoryOutlet');
 
 //         Route::get('suppliers/list', [SupplierController::class, 'list'])->name('listSuppliers');
 //         Route::post('suppliers', [SupplierController::class, 'store'])->name('storeSupplier');
@@ -148,120 +133,82 @@ Route::prefix('v2')->name('v2.')->group(function () {
 //         Route::put('suppliers/{id}', [SupplierController::class, 'update'])->name('updateSupplier');
 //         Route::delete('suppliers/{id}', [SupplierController::class, 'destroy'])->name('destroySupplier');
 
-        // Items, Item Representations, Item Taxes, and Item Modifiers
-        Route::get('items/list', [ItemController::class, 'list'])->name('listItems');
-        Route::get('items/{id}', [ItemController::class, 'show'])->name('showItem');
-        Route::get('item-representations/list', [ItemRepresentationController::class, 'list'])->name('listItemRepresentations');
-        Route::get('item-representations/{id}', [ItemRepresentationController::class, 'show'])->name('showItemRepresentation');
-        Route::get('item-taxes/list', [ItemTaxController::class, 'list'])->name('listItemTaxes');
-        Route::get('item-taxes/{id}', [ItemTaxController::class, 'show'])->name('showItemTax');
-        Route::get('item-modifiers/list', [ItemModifierController::class, 'list'])->name('listItemModifiers');
-        Route::get('item-modifiers/{id}', [ItemModifierController::class, 'show'])->name('showItemModifier');
-        Route::get('item-outlet/list', [ItemOutletController::class, 'list'])->name('listItemOutlet');
-        Route::get('item-outlet/{id}', [ItemOutletController::class, 'show'])->name('showItemOutlet');
+//         // Items, Item Representations, Item Taxes, and Item Modifiers
+//         Route::get('items/list', [ItemController::class, 'list'])->name('listItems');
+//         Route::get('item-representations/list', [ItemRepresentationController::class, 'list'])->name('listItemRepresentations');
+//         Route::get('item-taxes/list', [ItemTaxController::class, 'list'])->name('listItemTaxes');
+//         Route::get('item-modifiers/list', [ItemModifierController::class, 'list'])->name('listItemModifiers');
+//         Route::get('item-outlet/list', [ItemOutletController::class, 'list'])->name('listItemOutlet');
 
-        // Modifiers and Modifier Options
-        Route::get('modifiers/list', [ModifierController::class, 'list'])->name('listModifiers');
-        Route::get('modifiers/{id}', [ModifierController::class, 'show'])->name('showModifier');
-        Route::get('modifier-options/list', [ModifierOptionController::class, 'list'])->name('listModifierOptions');
-        Route::get('modifier-options/{id}', [ModifierOptionController::class, 'show'])->name('showModifierOption');
+//         // Modifiers and Modifier Options
+//         Route::get('modifiers/list', [ModifierController::class, 'list'])->name('listModifiers');
+//         Route::get('modifier-options/list', [ModifierOptionController::class, 'list'])->name('listModifierOptions');
 
-        // Order Options
-        Route::get('order-options/list', [OrderOptionController::class, 'list'])->name('listOrderOptions');
-        Route::get('order-options/{id}', [OrderOptionController::class, 'show'])->name('showOrderOption');
-        Route::get('order-option-tax/list', [OrderOptionTaxController::class, 'list'])->name('listOrderOptionTax');
-        Route::get('order-option-tax/{id}', [OrderOptionTaxController::class, 'show'])->name('showOrderOptionTax');
+//         // Order Options
+//         Route::get('order-options/list', [OrderOptionController::class, 'list'])->name('listOrderOptions');
+//         Route::get('order-option-tax/list', [OrderOptionTaxController::class, 'list'])->name('listOrderOptionTax');
 
-        // Pages and Page Items
-        Route::get('pages/list', [PageController::class, 'list'])->name('listPages');
-        Route::get('pages/{id}', [PageController::class, 'show'])->name('showPage');
-        Route::get('page-items/list', [PageItemController::class, 'list'])->name('listPageItems');
-        Route::get('page-items/{id}', [PageItemController::class, 'show'])->name('showPageItem');
+//         // Pages and Page Items
+//         Route::get('pages/list', [PageController::class, 'list'])->name('listPages');
+//         Route::get('page-items/list', [PageItemController::class, 'list'])->name('listPageItems');
 
-        // Payment Types
-        Route::get('payment-types/list', [PaymentTypeController::class, 'list'])->name('listPaymentTypes');
-        Route::get('payment-types/{id}', [PaymentTypeController::class, 'show'])->name('showPaymentType');
-        Route::get('outlet-payment-types/list', [OutletPaymentTypeController::class, 'list'])->name('listOutletPaymentTypes');
-        Route::get('outlet-payment-types/{id}', [OutletPaymentTypeController::class, 'show'])->name('showOutletPaymentType');
+//         // Payment Types
+//         Route::get('payment-types/list', [PaymentTypeController::class, 'list'])->name('listPaymentTypes');
+//         Route::get('payment-types/list', [PaymentTypeController::class, 'list'])->name('listPaymentTypes');
+//         Route::get('outlet-payment-types/list', [OutletPaymentTypeController::class, 'list'])->name('listOutletPaymentTypes');
 
-        // Predefined Orders
-        Route::get('predefined-orders/list', [PredefinedOrderController::class, 'list'])->name('listPredefinedOrders');
-        Route::get('predefined-orders/{id}', [PredefinedOrderController::class, 'show'])->name('showPredefinedOrder');
+//         // Predefined Orders
+//         Route::get('predefined-orders/list', [PredefinedOrderController::class, 'list'])->name('listPredefinedOrders');
 
-        // Printer Settings and Department Printers
-        Route::get('printer-settings/list', [PrinterSettingController::class, 'list'])->name('listPrinterSettings');
-        Route::get('printer-settings/{id}', [PrinterSettingController::class, 'show'])->name('showPrinterSetting');
-        Route::get('print-receipt-cache/list', [PrintReceiptCacheController::class, 'list'])->name('listPrintReceiptCache');
-        Route::get('print-receipt-cache/{id}', [PrintReceiptCacheController::class, 'show'])->name('showPrintReceiptCache');
-        Route::get('department-printers/list', [DepartmentPrinterController::class, 'list'])->name('listDepartmentPrinters');
-        Route::get('department-printers/{id}', [DepartmentPrinterController::class, 'show'])->name('showDepartmentPrinter');
+//         // Printer Settings and Department Printers
+//         Route::get('printer-settings/list', [PrinterSettingController::class, 'list'])->name('listPrinterSettings');
+//         Route::get('print-receipt-cache/list', [PrintReceiptCacheController::class, 'list'])->name('listPrintReceiptCache');
+//         Route::get('department-printers/list', [DepartmentPrinterController::class, 'list'])->name('listDepartmentPrinters');
 
-        // Receipts, Receipt Items, and Receipt Settings
-        Route::get('receipts/list', [ReceiptController::class, 'list'])->name('listReceipts');
-        Route::get('receipts/{id}', [ReceiptController::class, 'show'])->name('showReceipt');
-        Route::get('receipt-items/list', [ReceiptItemController::class, 'list'])->name('listReceiptItems');
-        Route::get('receipt-items/{id}', [ReceiptItemController::class, 'show'])->name('showReceiptItem');
-        Route::get('receipt-settings/list', [ReceiptSettingsController::class, 'list'])->name('listReceiptSettings');
-        Route::get('receipt-settings/{id}', [ReceiptSettingsController::class, 'show'])->name('showReceiptSettings');
-        Route::post('send-receipt', [EmailController::class, 'sendReceiptEmail'])->name('sendReceiptEmail');
+//         // Receipts, Receipt Items, and Receipt Settings
+//         Route::get('receipts/list', [ReceiptController::class, 'list'])->name('listReceipts');
+//         Route::get('receipt-items/list', [ReceiptItemController::class, 'list'])->name('listReceiptItems');
+//         Route::get('receipt-settings/list', [ReceiptSettingsController::class, 'list'])->name('listReceiptSettings');
+//         Route::post('send-receipt', [EmailController::class, 'sendReceiptEmail'])->name('sendReceiptEmail');
 
-        // Sales, Sale Items, Sale Modifiers, Sale Modifier Options, and Sale Variant Options
-        Route::get('sales/list', [SaleController::class, 'list'])->name('listSales');
-        Route::get('sales/{id}', [SaleController::class, 'show'])->name('showSale');
-        Route::get('sale-items/list', [SaleItemController::class, 'list'])->name('listSaleItems');
-        Route::get('sale-items/{id}', [SaleItemController::class, 'show'])->name('showSaleItem');
-        Route::get('sale-modifiers/list', [SaleModifierController::class, 'list'])->name('listSaleModifiers');
-        Route::get('sale-modifiers/{id}', [SaleModifierController::class, 'show'])->name('showSaleModifier');
-        Route::get('sale-modifier-options/list', [SaleModifierOptionController::class, 'list'])->name('listSaleModifierOptions');
-        Route::get('sale-modifier-options/{id}', [SaleModifierOptionController::class, 'show'])->name('showSaleModifierOption');
-        Route::get('sale-variant-options/list', [SaleVariantOptionController::class, 'list'])->name('listSaleVariantOptions');
-        Route::get('sale-variant-options/{id}', [SaleVariantOptionController::class, 'show'])->name('showSaleVariantOption');
+//         // Sales, Sale Items, Sale Modifiers, Sale Modifier Options, and Sale Variant Options
+//         Route::get('sales/list', [SaleController::class, 'list'])->name('listSales');
+//         Route::get('sale-items/list', [SaleItemController::class, 'list'])->name('listSaleItems');
+//         Route::get('sale-modifiers/list', [SaleModifierController::class, 'list'])->name('listSaleModifiers');
+//         Route::get('sale-modifier-options/list', [SaleModifierOptionController::class, 'list'])->name('listSaleModifierOptions');
+//         Route::get('sale-variant-options/list', [SaleVariantOptionController::class, 'list'])->name('listSaleVariantOptions');
 
-        // Staff, Users, and Permissions
-        Route::get('staffs/list', [StaffController::class, 'list'])->name('listStaffs');
-        Route::get('staffs/{id}', [StaffController::class, 'show'])->name('showStaff');
-        Route::get('users/list', [UserController::class, 'list'])->name('listUsers');
-        Route::get('users/{id}', [UserController::class, 'show'])->name('showUser');
-        Route::get('permissions/list', [PermissionController::class, 'list2'])->name('listPermissions2');
-        Route::get('permissions/all', [PermissionController::class, 'all2'])->name('allPermissions2');
+//         // Staff, Users, and Permissions
+//         Route::get('staffs/list', [StaffController::class, 'list'])->name('listStaffs');
+//         Route::get('users/list', [UserController::class, 'list'])->name('listUsers');
+//         Route::get('permissions/list', [PermissionController::class, 'list2'])->name('listPermissions2');
+//         Route::get('permissions/all', [PermissionController::class, 'all2'])->name('allPermissions2');
 
-        // Taxes
-        Route::get('taxes/list', [TaxController::class, 'list'])->name('listTaxes');
-        Route::get('taxes/{id}', [TaxController::class, 'show'])->name('showTax');
+//         // Taxes
+//         Route::get('taxes/list', [TaxController::class, 'list'])->name('listTaxes');
 
-        // Variant Options
-        Route::get('variant-options/list', [VariantOptionController::class, 'list'])->name('listVariantOptions');
-        Route::get('variant-options/{id}', [VariantOptionController::class, 'show'])->name('showVariantOption');
+//         // Variant Options
+//         Route::get('variant-options/list', [VariantOptionController::class, 'list'])->name('listVariantOptions');
 
-        // Outlets and Devices
-        Route::get('outlets/list', [OutletController::class, 'list'])->name('listOutlets');
-        Route::get('outlets/{id}', [OutletController::class, 'show'])->name('showOutlet');
-        Route::get('outlet-tax/list', [OutletTaxController::class, 'list'])->name('listOutletTax');
-        Route::get('outlet-tax/{id}', [OutletTaxController::class, 'show'])->name('showOutletTax');
-        Route::get('pos-devices/list', [PosDeviceController::class, 'list'])->name('listPosDevices');
-        Route::get('pos-devices/{id}', [PosDeviceController::class, 'show'])->name('showPosDevice');
+//         // Outlets and Devices
+//         Route::get('outlets/list', [OutletController::class, 'list'])->name('listOutlets');
+//         Route::get('outlet-tax/list', [OutletTaxController::class, 'list'])->name('listOutletTax');
+//         Route::get('pos-devices/list', [PosDeviceController::class, 'list'])->name('listPosDevices');
 
-        // Shifts and Timecards
-        Route::get('shifts/list', [ShiftController::class, 'list'])->name('listShifts');
-        Route::get('shifts/{id}', [ShiftController::class, 'show'])->name('showShift');
-        Route::get('timecards/list', [TimecardController::class, 'list'])->name('listTimecards');
-        Route::get('timecards/{id}', [TimecardController::class, 'show'])->name('showTimecard');
+//         // Shifts and Timecards
+//         Route::get('shifts/list', [ShiftController::class, 'list'])->name('listShifts');
+//         Route::get('timecards/list', [TimecardController::class, 'list'])->name('listTimecards');
 
-        // Slideshow
-        Route::get('slideshows/list', [SlideshowController::class, 'list'])->name('listSlideshows');
-        Route::get('slideshows/{id}', [SlideshowController::class, 'show'])->name('showSlideshow');
+//         // Slideshow
+//         Route::get('slideshows/list', [SlideshowController::class, 'list'])->name('listSlideshows');
 
-        // Tables and Table Sections
-        Route::get('tables/list', [TableController::class, 'list'])->name('listTables');
-        Route::get('tables/{id}', [TableController::class, 'show'])->name('showTable');
-        Route::get('table-sections/list', [TableSectionController::class, 'list'])->name('listTableSections');
-        Route::get('table-sections/{id}', [TableSectionController::class, 'show'])->name('showTableSection');
+//         // Tables and Table Sections
+//         Route::get('tables/list', [TableController::class, 'list'])->name('listTables');
+//         Route::get('table-sections/list', [TableSectionController::class, 'list'])->name('listTableSections');
 
-        // Features
-        Route::get('features/list', [FeatureController::class, 'list'])->name('listFeatures');
-        Route::get('features/{id}', [FeatureController::class, 'show'])->name('showFeature');
-        Route::get('feature-companies/list', [CompanyFeatureController::class, 'list'])->name('listFeatureCompanies');
-        Route::get('feature-companies/{id}', [CompanyFeatureController::class, 'show'])->name('showCompanyFeature');
+//         // Features
+//         Route::get('features/list', [FeatureController::class, 'list'])->name('listFeatures');
+//         Route::get('feature-companies/list', [FeatureCompanyController::class, 'list'])->name('listFeatureCompanies');
 
 //         // Logs
 //         // Route::post('logs/printing/insert', [PrintingLogController::class, 'insert'])->name('insertPrintingLog');
