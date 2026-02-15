@@ -255,6 +255,7 @@ class DataChangeEventService
     {
         // Get all active shifts (shifts that are not closed)
         return Shift::whereNull('closed_at')
+            ->withoutGlobalScopes()
             ->pluck('id')
             ->toArray();
     }
