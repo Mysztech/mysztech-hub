@@ -5,7 +5,6 @@ namespace App\Http\Controllers\api\v1;
 use Exception;
 use Illuminate\Http\JsonResponse;
 use App\Http\Controllers\Controller;
-use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
@@ -38,7 +37,7 @@ class SyncCheckController extends Controller
             // Validate the timestamp format
             $timestamp = $request->input($shortName);
             try {
-                $lastSyncAt = CarbonImmutable::createFromFormat('Y-m-d\TH:i:s\Z', $timestamp, 'UTC');
+                $lastSyncAt = CarbonImmutable::createFromFormat('Y-m-d\TH:i:s', $timestamp, config('app.timezone'));
             } catch (Exception $e) {
                 $errors[] = "Invalid timestamp format for {$shortName}: {$timestamp}";
                 continue;
@@ -50,9 +49,8 @@ class SyncCheckController extends Controller
             }
 
             try {
-                $lastSyncAtKL = $lastSyncAt->setTimezone(config('app.timezone'));
                 // Count records updated since last sync for this model
-                $changedCount = $modelClass::where('updated_at', '>', $lastSyncAtKL)->count();
+                $changedCount = $modelClass::where('updated_at', '>', $lastSyncAt)->count();
 
                 if ($changedCount > 0 && !in_array($shortName, $modelsWithChanges)) {
                     $modelsWithChanges[] = $shortName;
@@ -73,7 +71,7 @@ class SyncCheckController extends Controller
         $data = [
             'changes_detected' => $changesDetected,
             'models_to_sync' => $modelsWithChanges,
-            'last_check_at' => now('UTC')->toIso8601String(),
+            'last_check_at' => now()->toIso8601String(),
         ];
 
         return $this->return_api(

@@ -27,6 +27,13 @@ class DataChangeEventService
         if (auth()->user() && auth()->user()->hasRole('super_admin')) {
             $shiftIds = $this->getAllActiveShifts();
         } else {
+
+            // Get the company from the authenticated user
+            $company = auth()->user()->staff->company ?? null;
+            if (! $company) {
+                return;
+            }
+
             // For models with relationships, ensure we have the latest data
             // Check for common relationship methods
             $commonRelationships = ['outlets', 'outlet', 'company', 'shift'];
@@ -41,20 +48,14 @@ class DataChangeEventService
                 }
             }
 
-            $modelName = class_basename($model);
-
-            // Prepare model data with appropriate resource
-            $modelData = $this->prepareModelData($model, $resourceClass);
-
-            // Get the company from the authenticated user
-            $company = auth()->user()->staff->company ?? null;
-            if (! $company) {
-                return;
-            }
-
             // Collect all relevant shift IDs based on model relationships
             $shiftIds = $this->collectShiftIds($model, $company);
         }
+
+        $modelName = class_basename($model);
+
+        // Prepare model data with appropriate resource
+        $modelData = $this->prepareModelData($model, $resourceClass);
 
         // Dispatch events to all relevant shifts
         foreach ($shiftIds as $shiftId) {
