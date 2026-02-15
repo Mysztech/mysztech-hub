@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\PermissionEnum;
 use App\Models\User;
 use App\Models\Discount;
 use App\Policies\Permissions\ItemsNavPermission;
@@ -16,7 +17,7 @@ class DiscountPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->can(ItemsNavPermission::permissions());
+        return $user->can([PermissionEnum::ManageItem()->value]);
     }
 
     /**
@@ -24,7 +25,7 @@ class DiscountPolicy
      */
     public function view(User $user, Discount $discount): bool
     {
-        return $user->can(ItemsNavPermission::permissions());
+        return $user->can([PermissionEnum::ManageItem()->value]);
     }
 
     /**
@@ -32,7 +33,7 @@ class DiscountPolicy
      */
     public function create(User $user): bool
     {
-        return $user->can(ItemsNavPermission::permissions());
+        return $user->can([PermissionEnum::ManageItem()->value]);
     }
 
     /**
@@ -40,7 +41,7 @@ class DiscountPolicy
      */
     public function update(User $user, Discount $discount): bool
     {
-        return $user->can(ItemsNavPermission::permissions());
+        return $user->can([PermissionEnum::ManageItem()->value]);
     }
 
     /**
@@ -48,7 +49,7 @@ class DiscountPolicy
      */
     public function delete(User $user, Discount $discount): bool
     {
-        return $user->can(ItemsNavPermission::permissions());
+        return $user->can([PermissionEnum::ManageItem()->value]);
     }
 
     /**
@@ -56,7 +57,7 @@ class DiscountPolicy
      */
     public function deleteAny(User $user): bool
     {
-        return $user->can(ItemsNavPermission::permissions());
+        return $user->can([PermissionEnum::ManageItem()->value]);
     }
 
     /**
@@ -64,7 +65,7 @@ class DiscountPolicy
      */
     public function forceDelete(User $user, Discount $discount): bool
     {
-        return $user->can(ItemsNavPermission::permissions());
+        return $user->can([PermissionEnum::ManageItem()->value]);
     }
 
     /**
@@ -72,7 +73,7 @@ class DiscountPolicy
      */
     public function forceDeleteAny(User $user): bool
     {
-        return $user->can(ItemsNavPermission::permissions());
+        return $user->can([PermissionEnum::ManageItem()->value]);
     }
 
     /**
@@ -80,7 +81,7 @@ class DiscountPolicy
      */
     public function restore(User $user, Discount $discount): bool
     {
-        return $user->can(ItemsNavPermission::permissions());
+        return $user->can([PermissionEnum::ManageItem()->value]);
     }
 
     /**
@@ -88,7 +89,7 @@ class DiscountPolicy
      */
     public function restoreAny(User $user): bool
     {
-        return $user->can(ItemsNavPermission::permissions());
+        return $user->can([PermissionEnum::ManageItem()->value]);
     }
 
     /**
@@ -96,7 +97,7 @@ class DiscountPolicy
      */
     public function replicate(User $user, Discount $discount): bool
     {
-        return $user->can(ItemsNavPermission::permissions());
+        return $user->can([PermissionEnum::ManageItem()->value]);
     }
 
     /**
@@ -104,6 +105,6 @@ class DiscountPolicy
      */
     public function reorder(User $user): bool
     {
-        return $user->can(ItemsNavPermission::permissions());
+        return $user->can([PermissionEnum::ManageItem()->value]);
     }
 }

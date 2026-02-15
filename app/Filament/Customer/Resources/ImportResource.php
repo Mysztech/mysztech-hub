@@ -2,6 +2,7 @@
 
 namespace App\Filament\Customer\Resources;
 
+use App\Enums\PermissionEnum;
 use App\Filament\Customer\Resources\ImportResource\Pages;
 use Filament\Actions\Imports\Models\Import;
 use Filament\Schemas\Schema;
@@ -25,6 +26,11 @@ class ImportResource extends Resource
     protected static ?int $navigationSort = 99;
 
     protected static string | \UnitEnum | null $navigationGroup = 'Logs';
+
+     public static function canAccess(): bool
+    {
+        return auth()->user()->can(PermissionEnum::EditGeneralSettings()->value);
+    }
 
     public static function getModelLabel(): string
     {
