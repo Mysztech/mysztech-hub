@@ -77,9 +77,9 @@ Route::prefix('v2')->name('v2.')->group(function () {
         Route::post('resend', [AuthController::class, 'resendEmailVerification'])->name('resend');
     });
 
-    Route::post('validate-license-key', [AuthController::class, 'validateLicenceKey']);
+//     Route::post('validate-license-key', [AuthController::class, 'validateLicenceKey']);
 
-    Route::post('login', [AuthController::class, 'login']);
+//     Route::post('login', [AuthController::class, 'login']);
 
     // World Data - Public endpoints (No authentication required)
     Route::prefix('world')->name('world.')->group(function () {
@@ -91,20 +91,20 @@ Route::prefix('v2')->name('v2.')->group(function () {
         Route::get('cities/{id}', [WorldCityController::class, 'show'])->name('showCity');
     });
 
-    // Forgot Password
-    Route::prefix('forgot-password')->name('forgot-password.')->group(function () {
-        // Send otp to user email
-        Route::post('send-otp', [ForgotPasswordController::class, 'sendOtp'])->name('sendOtp');
-        // Verify otp number and change password
-        Route::post('change-password', [ForgotPasswordController::class, 'changePassword'])->name('changePassword');
-    });
+//     // Forgot Password
+//     Route::prefix('forgot-password')->name('forgot-password.')->group(function () {
+//         // Send otp to user email
+//         Route::post('send-otp', [ForgotPasswordController::class, 'sendOtp'])->name('sendOtp');
+//         // Verify otp number and change password
+//         Route::post('change-password', [ForgotPasswordController::class, 'changePassword'])->name('changePassword');
+//     });
 
-    // Protected routes
-    Route::middleware('auth:sanctum')->group(function () {
-        // To logout
-        Route::get('logout', [AuthController::class, 'logout']);
+//     // Protected routes
+//     Route::middleware('auth:sanctum')->group(function () {
+//         // To logout
+//         Route::get('logout', [AuthController::class, 'logout']);
 
-        Route::post('login-pin', [AuthController::class, 'loginPin']);
+//         Route::post('login-pin', [AuthController::class, 'loginPin']);
 
         // Cash Management
         Route::get('cash-managements/list', [CashManagementController::class, 'list'])->name('listCashManagements');
@@ -142,11 +142,11 @@ Route::prefix('v2')->name('v2.')->group(function () {
         Route::get('inventory-outlet/list', [InventoryOutletController::class, 'list'])->name('listInventoryOutlet');
         Route::get('inventory-outlet/{id}', [InventoryOutletController::class, 'show'])->name('showInventoryOutlet');
 
-        Route::get('suppliers/list', [SupplierController::class, 'list'])->name('listSuppliers');
-        Route::post('suppliers', [SupplierController::class, 'store'])->name('storeSupplier');
-        Route::get('suppliers/{id}', [SupplierController::class, 'show'])->name('showSupplier');
-        Route::put('suppliers/{id}', [SupplierController::class, 'update'])->name('updateSupplier');
-        Route::delete('suppliers/{id}', [SupplierController::class, 'destroy'])->name('destroySupplier');
+//         Route::get('suppliers/list', [SupplierController::class, 'list'])->name('listSuppliers');
+//         Route::post('suppliers', [SupplierController::class, 'store'])->name('storeSupplier');
+//         Route::get('suppliers/{id}', [SupplierController::class, 'show'])->name('showSupplier');
+//         Route::put('suppliers/{id}', [SupplierController::class, 'update'])->name('updateSupplier');
+//         Route::delete('suppliers/{id}', [SupplierController::class, 'destroy'])->name('destroySupplier');
 
         // Items, Item Representations, Item Taxes, and Item Modifiers
         Route::get('items/list', [ItemController::class, 'list'])->name('listItems');
@@ -263,16 +263,16 @@ Route::prefix('v2')->name('v2.')->group(function () {
         Route::get('feature-companies/list', [CompanyFeatureController::class, 'list'])->name('listFeatureCompanies');
         Route::get('feature-companies/{id}', [CompanyFeatureController::class, 'show'])->name('showCompanyFeature');
 
-        // Logs
-        // Route::post('logs/printing/insert', [PrintingLogController::class, 'insert'])->name('insertPrintingLog');
-        // Route::post('logs/cash-drawer/insert', [CashDrawerLogController::class, 'insert'])->name('insertCashDrawerLog');
+//         // Logs
+//         // Route::post('logs/printing/insert', [PrintingLogController::class, 'insert'])->name('insertPrintingLog');
+//         // Route::post('logs/cash-drawer/insert', [CashDrawerLogController::class, 'insert'])->name('insertCashDrawerLog');
 
-        Route::prefix('sync')->group(function () {
-            // Check which models have changes since last sync
-            Route::post('check', [SyncCheckController::class, 'checkChanges'])->name('checkSyncChanges');
+//         Route::prefix('sync')->group(function () {
+//             // Check which models have changes since last sync
+//             Route::post('check', [SyncCheckController::class, 'checkChanges'])->name('checkSyncChanges');
 
-            // Process pending changes from the mobile app
-            Route::post('pending-changes', [PendingChangesController::class, 'sync'])->name('syncPendingChanges');
-        });
-    });
-});
+//             // Process pending changes from the mobile app
+//             Route::post('pending-changes', [PendingChangesController::class, 'sync'])->name('syncPendingChanges');
+//         });
+//     });
+// });

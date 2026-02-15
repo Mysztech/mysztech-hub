@@ -2,6 +2,7 @@
 
 namespace App\Filament\Customer\Resources\PredefinedOrders;
 
+use App\Enums\PermissionEnum;
 use Filament\Schemas\Schema;
 use Filament\Forms\Components\TextInput;
 use App\Filament\Customer\Resources\PredefinedOrders\Pages\ListPredefinedOrders;
@@ -26,6 +27,11 @@ class PredefinedOrderResource extends Resource
     protected static ?string $navigationLabel = "Open Orders";
     protected static ?string $modelLabel = "Open Orders";
     protected static ?string $slug = "open-orders";
+
+        public static function canAccess(): bool
+    {
+        return auth()->user()->can(PermissionEnum::EditGeneralSettings()->value);
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -56,5 +62,5 @@ class PredefinedOrderResource extends Resource
             'list' => ListPredefinedOrders::route('/{outlet}/list'),
         ];
     }
- 
+
 }
