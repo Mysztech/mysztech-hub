@@ -22,6 +22,11 @@ class DataChangeEventService
      */
     public function dispatchDataChangeEvent(Model $model, string $event, ?string $resourceClass = null): void
     {
+        $shiftIds = [];
+              // Check if user is super_admin - if so, broadcast to ALL companies with active shifts
+        if (auth()->user() && auth()->user()->hasRole('super_admin')) {
+            $shiftIds = $this->getAllActiveShifts();
+        } else {
         // For models with relationships, ensure we have the latest data
         // Check for common relationship methods
         $commonRelationships = ['outlets', 'outlet', 'company', 'shift'];
@@ -49,6 +54,8 @@ class DataChangeEventService
 
         // Collect all relevant shift IDs based on model relationships
         $shiftIds = $this->collectShiftIds($model, $company);
+
+        }
 
         // Dispatch events to all relevant shifts
         foreach ($shiftIds as $shiftId) {
@@ -131,6 +138,7 @@ class DataChangeEventService
      */
     private function collectShiftIds(Model $model, $company): array
     {
+
         $shiftIds = [];
 
         // Case 1: Model belongs to an outlet
@@ -215,6 +223,20 @@ class DataChangeEventService
 
         return $shiftIds;
     }
+
+    /**
+     * Get all active shifts across all companies
+     *
+     * @return array Array of all active shift IDs
+     */
+    private function getAllActiveShifts(): array
+    {
+        // Get all active shifts (shifts that are not closed)
+        return Shift::whereNull('closed_at')
+            ->pluck('id')
+            ->toArray();
+    }
+
 
     /**
      * Get active shifts for an outlet
