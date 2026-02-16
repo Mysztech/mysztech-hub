@@ -279,7 +279,7 @@ class DataChangeEventService
         // Calculate serialized size (in bytes)
         $serializedData = json_encode($eventData);
         $sizeInBytes = strlen($serializedData);
-        $sizeLimit = 1 * 1024; // 8KB in bytes
+        $sizeLimit = 8 * 1024; // 8KB in bytes
 
         // If payload is within limit, return as is
         if ($sizeInBytes <= $sizeLimit) {
