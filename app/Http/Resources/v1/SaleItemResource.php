@@ -25,6 +25,7 @@ class SaleItemResource extends BaseResource
             'inventory_id' => $this->inventory_id,
             'price' => $this->price,
             'quantity' => $this->quantity,
+            'quantity_printed' => $this->quantity_printed,
             'cost' => $this->cost,
             'sold_by' => $this->sold_by,
             'is_voided' => $this->is_voided,
@@ -38,8 +39,8 @@ class SaleItemResource extends BaseResource
             'sale_modifier_count' => $this->sale_modifier_count,
             'modifier_json' => $this->modifier_json != null ? json_encode($this->modifier_json) : null,
             'variant_option_json' => $this->variant_option_json != null ? json_encode($this->variant_option_json) : null,
-            'created_at' =>$this->created_at,
-            'updated_at' =>$this->updated_at,
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
         ];
     }
 }

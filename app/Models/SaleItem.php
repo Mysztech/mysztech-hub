@@ -26,6 +26,7 @@ class SaleItem extends Model
         'inventory_id',
         'price',
         'quantity',
+        'quantity_printed',
         'comments',
         'variant_option_id',
         'cost',
@@ -47,6 +48,7 @@ class SaleItem extends Model
     protected $casts = [
         'price' => 'decimal:2',
         'quantity' => 'decimal:2',
+        'quantity_printed' => 'decimal:2',
         'cost' => 'decimal:2',
         'discount_total' => 'decimal:2',
         'tax_after_discount' => 'decimal:2',
