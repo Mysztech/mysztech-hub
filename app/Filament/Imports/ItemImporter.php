@@ -12,6 +12,7 @@ use Filament\Actions\Imports\Models\Import;
 use Filament\Actions\Imports\Models\FailedImportRow;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\Uid\Ulid;
 
 class ItemImporter
 {
@@ -268,11 +269,13 @@ class ItemImporter
             if (!empty($variantName)) {
                 $hasVariants = true;
                 $variants[] = [
+                    'id' => Ulid::generate(),  // Generate unique ID for each variant
                     'name' => $variantName,
                     'price' => (float)($row['variant_price'] ?? 0),
                     'cost' => (float)($row['variant_cost'] ?? 0),
                     'sku' => trim($row['variant_sku'] ?? ''),
                     'barcode' => trim($row['variant_barcode'] ?? ''),
+                    'inventory_id' => null,  // Will be set when tracking is enabled
                 ];
             }
         }

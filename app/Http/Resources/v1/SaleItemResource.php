@@ -19,8 +19,6 @@ class SaleItemResource extends BaseResource
             'item_id' => $this->item_id,
             'category_id' => $this->category_id,
             'sale_id' => $this->sale_id,
-            'tax_id' => $this->tax_id,
-            'discount_id' => $this->discount_id,
             'variant_option_id' => $this->variant_option_id,
             'inventory_id' => $this->inventory_id,
             'price' => $this->price,

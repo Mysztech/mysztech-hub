@@ -15,8 +15,6 @@ return new class extends Migration {
             $table->foreignUlid('item_id')->nullable()->comment('Item id');
             $table->foreignUlid('category_id')->nullable()->comment('Item Category');
             $table->foreignUlid('sale_id')->comment('Sale id');
-            $table->foreignUlid('tax_id')->nullable()->comment('Tax id');
-            $table->foreignUlid('discount_id')->nullable()->comment('Discount id');
             $table->decimal('price', places: 3)->comment('Sale item price');
             $table->decimal('quantity', places: 3)->comment('Quantity of item that had been sale');
             $table->string('comments')->comment('Comments for the sale item');

@@ -21,8 +21,6 @@ class SaleItem extends Model
         'item_id',
         'category_id',
         'sale_id',
-        'tax_id',
-        'discount_id',
         'inventory_id',
         'price',
         'quantity',
