@@ -74,7 +74,7 @@ class CustomerPanelProvider extends PanelProvider
             // ->spa(env('APP_ENV') != 'local')
             ->resourceCreatePageRedirect('index')
             ->resourceEditPageRedirect('index')
-            ->spa(hasPrefetching: true)
+            //->spa(hasPrefetching: true)
             ->colors([
                 'primary' => Color::Blue,
                 'white' => '#FFFFFF',
