@@ -12,7 +12,7 @@ class DeleteUsersWithoutStaff extends Command
      *
      * @var string
      */
-    protected $signature = 'users:delete-without-staff {--force : Force the operation without confirmation}';
+    protected $signature = 'users:delete-without-staff {--dry-run : Preview deletions without removing records}';
 
     /**
      * The console command description.
@@ -26,7 +26,14 @@ class DeleteUsersWithoutStaff extends Command
      */
     public function handle()
     {
+        $dryRun = $this->option('dry-run');
+
+        if ($dryRun) {
+            $this->warn('Running in DRY-RUN mode - no users will be deleted');
+        }
+
         $this->info('Searching for users without staff...');
+        $this->newLine();
 
         // Get users without staff, excluding super_admins
         $usersToDelete = User::whereDoesntHave('staff')
@@ -43,7 +50,7 @@ class DeleteUsersWithoutStaff extends Command
         }
 
         // Display users to be deleted
-        $this->warn("Found {$count} user(s) to delete:");
+        $this->info("Found {$count} user(s) to delete:");
         $this->newLine();
 
         $headers = ['ID', 'Name', 'Email', 'Created At'];
@@ -59,26 +66,33 @@ class DeleteUsersWithoutStaff extends Command
         $this->table($headers, $rows);
         $this->newLine();
 
-        // Confirm deletion unless --force option is used
-        if (!$this->option('force')) {
-            if (!$this->confirm('Do you want to proceed with deleting these users?', false)) {
-                $this->info('Operation cancelled.');
-                return Command::SUCCESS;
-            }
+        // Confirm deletion unless in dry-run mode
+        if (!$dryRun && !$this->confirm('Do you want to proceed with deleting these users?', true)) {
+            $this->warn('Operation cancelled.');
+            return Command::SUCCESS;
         }
 
         // Delete users
         $deleted = 0;
         foreach ($usersToDelete as $user) {
-            try {
-                $user->delete();
+            if (!$dryRun) {
+                try {
+                    $user->delete();
+                    $deleted++;
+                } catch (\Exception $e) {
+                    $this->error("Failed to delete user {$user->id} ({$user->email}): {$e->getMessage()}");
+                }
+            } else {
                 $deleted++;
-            } catch (\Exception $e) {
-                $this->error("Failed to delete user {$user->id} ({$user->email}): {$e->getMessage()}");
             }
         }
 
-        $this->info("Successfully deleted {$deleted} user(s).");
+        $this->newLine();
+        if ($dryRun) {
+            $this->info("Would delete {$deleted} user(s) (DRY-RUN).");
+        } else {
+            $this->info("Successfully deleted {$deleted} user(s).");
+        }
 
         return Command::SUCCESS;
     }
