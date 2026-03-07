@@ -19,6 +19,10 @@ class OutletObserver
         }
     }
 
+    public function updated(Outlet $outlet): void
+    {
+        $outlet->receiptSetting()->touch(); // Update receipt setting's updated_at timestamp
+    }
     /**
      * Handle the Outlet "created" event.
      */
