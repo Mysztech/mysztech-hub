@@ -33,7 +33,7 @@ class User extends Authenticatable implements FilamentUser
         }
 
         if ($panel->getId() === 'customer') {
-            return $this->hasRole('staff') && $this->can(PermissionEnum::AccessBackOffice()->value);
+            return $this->can(PermissionEnum::AccessBackOffice()->value);
         }
 
         return false;
