@@ -83,10 +83,5 @@ class EditStaff extends EditRecord
         $user->syncPermissions($roles);
         $this->record->user->assignRole(RoleEnum::Staff()->label);
         $user->update(['updated_at' => now()]);
-
-        // Manually dispatch the User updated event to Pusher
-        // This is necessary because the User is updated in mutateFormDataBeforeSave
-        // before Filament's lifecycle hooks fire, so FilamentDataSyncProvider misses it
-        app(DataChangeEventService::class)->dispatchDataChangeEvent($user->fresh(), 'updated');
     }
 }

@@ -46,10 +46,5 @@ class CreateStaff extends CreateRecord
         $user = $this->record->user;
         $user->syncPermissions($roles);
         $this->record->user->assignRole(RoleEnum::Staff()->label);
-
-        // Manually dispatch the User created event to Pusher
-        // This is necessary because the User is created in mutateFormDataBeforeCreate
-        // before Filament's lifecycle hooks fire, so FilamentDataSyncProvider misses it
-        app(DataChangeEventService::class)->dispatchDataChangeEvent($user, 'created');
     }
 }
