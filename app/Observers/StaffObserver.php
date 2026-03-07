@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Events\StaffRoleChanged;
 use App\Models\Staff;
+use App\Services\DataChangeEventService;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
@@ -140,14 +141,25 @@ class StaffObserver
     //  */
     public function deleting(Staff $staff): void
     {
+        // Get the user before relationships are detached
+        $user = $staff->user;
 
         // Detach outlets relationship
         $staff->outlets()->detach();
 
         // Note: For shifts where staff is opened_by or closed_by,
         // consider setting those fields to null instead of deleting shifts
-        // Uncomment below if you want to clear those references:
         $staff->shiftsOpened()->update(['opened_by' => null]);
         $staff->shiftsClosed()->update(['closed_by' => null]);
+
+        // Delete the associated User and dispatch event to Pusher
+        if ($user) {
+            // Dispatch the User deleted event to Pusher before deletion
+            // This ensures POS devices are notified to remove the user
+            app(DataChangeEventService::class)->dispatchDataChangeEvent($user, 'deleted');
+
+            // Delete the user
+            $user->delete();
+        }
     }
 }
