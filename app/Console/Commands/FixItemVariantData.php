@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Item;
 use App\Models\Inventory;
 use Illuminate\Console\Command;
+use Symfony\Component\Uid\Ulid;
 
 class FixItemVariantData extends Command
 {
@@ -38,7 +39,7 @@ class FixItemVariantData extends Command
 
         // 1. Fix items with variants that have price/cost/inventory_id at item level
         // When variants are enabled, these fields should ONLY be in variant_option_json, not at item level
-        $this->info('📊 [1/4] Checking items with variants that have orphaned price/cost/inventory_id...');
+        $this->info('📊 [1/5] Checking items with variants that have orphaned price/cost/inventory_id...');
         $itemsWithVariants = Item::where('variants_enabled', true)
             ->where(function ($query) {
                 $query->whereNotNull('price')
@@ -82,7 +83,7 @@ class FixItemVariantData extends Command
 
         // 2. Create inventory for simple items (no variants) + tracking enabled that DON'T have inventory_id
         // These items should have inventory records but are missing them
-        $this->info('📊 [2/4] Checking simple items with tracking enabled...');
+        $this->info('📊 [2/5] Checking simple items with tracking enabled...');
         $simpleItemsWithoutInventory = Item::where('variants_enabled', false)
             ->where('tracking_enabled', true)
             ->whereNull('inventory_id')
@@ -140,7 +141,7 @@ class FixItemVariantData extends Command
 
         // 3. Create inventory for variants with tracking enabled that DON'T have inventory_id
         // Each variant should have its own inventory record when tracking is enabled
-        $this->info('📊 [3/3] Checking variants with tracking enabled...');
+        $this->info('📊 [3/5] Checking variants with tracking enabled...');
         $variantsWithoutInventory = Item::where('variants_enabled', true)
             ->where('tracking_enabled', true)
             ->get()
@@ -206,7 +207,7 @@ class FixItemVariantData extends Command
         $this->newLine();
 
         // 4. Find orphaned inventory records not linked to any item or variant
-        $this->info('📊 [4/4] Checking for orphaned inventory records...');
+        $this->info('📊 [4/5] Checking for orphaned inventory records...');
 
         // Get all item inventory_ids
         $itemInventoryIds = Item::whereNotNull('inventory_id')->pluck('inventory_id')->toArray();
@@ -257,6 +258,52 @@ class FixItemVariantData extends Command
             }
         } else {
             $this->info('✅ No orphaned inventories found');
+        }
+
+        $this->newLine();
+
+        // 5. Ensure all variants have their own ID
+        $this->info('📊 [5/5] Checking variants for missing IDs...');
+        $itemsWithVariantsMissingIds = Item::whereNotNull('variant_option_json')
+            ->where('variant_option_json', '!=', '[]')
+            ->get()
+            ->filter(function ($item) {
+                $variants = $item->variant_option_json ?? [];
+                foreach ($variants as $variant) {
+                    if (!isset($variant['id']) || $variant['id'] === null || $variant['id'] === '') {
+                        return true;
+                    }
+                }
+                return false;
+            });
+
+        if ($itemsWithVariantsMissingIds->isNotEmpty()) {
+            $this->warn("Found {$itemsWithVariantsMissingIds->count()} items with variants missing IDs");
+            $totalVariantsFixed = 0;
+
+            if (!$isDryRun && $this->confirm('Generate ULIDs for variants missing IDs?', true)) {
+                foreach ($itemsWithVariantsMissingIds as $item) {
+                    $variants = $item->variant_option_json;
+                    $updated = false;
+
+                    foreach ($variants as $index => &$variant) {
+                        if (!isset($variant['id']) || $variant['id'] === null || $variant['id'] === '') {
+                            $variant['id'] = (string) Ulid::generate();
+                            $updated = true;
+                            $totalVariantsFixed++;
+                            $this->info("  ✓ Generated ID for {$item->name} - Variant #{$index}");
+                        }
+                    }
+
+                    if ($updated) {
+                        $item->update(['variant_option_json' => $variants]);
+                    }
+                }
+                $this->info("✅ Generated {$totalVariantsFixed} variant IDs");
+                $totalFixed += $totalVariantsFixed;
+            }
+        } else {
+            $this->info('✅ All variants have IDs');
         }
 
         $this->newLine();
