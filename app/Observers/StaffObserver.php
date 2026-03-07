@@ -141,9 +141,6 @@ class StaffObserver
     //  */
     public function deleting(Staff $staff): void
     {
-        // Get the user before relationships are detached
-        $user = $staff->user;
-
         // Detach outlets relationship
         $staff->outlets()->detach();
 
@@ -152,14 +149,26 @@ class StaffObserver
         $staff->shiftsOpened()->update(['opened_by' => null]);
         $staff->shiftsClosed()->update(['closed_by' => null]);
 
-        // Delete the associated User and dispatch event to Pusher
-        if ($user) {
-            // Dispatch the User deleted event to Pusher before deletion
-            // This ensures POS devices are notified to remove the user
-            app(DataChangeEventService::class)->dispatchDataChangeEvent($user, 'deleted');
+        // Dispatch the User deleted event to Pusher BEFORE the staff is deleted
+        // This ensures POS devices are notified and we still have access to the user data
+        if ($staff->user) {
+            app(DataChangeEventService::class)->dispatchDataChangeEvent($staff->user, 'deleted');
+        }
+    }
 
-            // Delete the user
-            $user->delete();
+    /**
+     * Handle the Staff "deleted" event.
+     * Delete the associated User after the staff record is deleted.
+     */
+    public function deleted(Staff $staff): void
+    {
+        // Now that Staff is deleted, we can safely delete the User without FK constraint issues
+        // We need to find the user by ID since the relationship is no longer accessible
+        if ($staff->user_id) {
+            $user = \App\Models\User::find($staff->user_id);
+            if ($user) {
+                $user->delete();
+            }
         }
     }
 }

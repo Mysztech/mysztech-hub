@@ -199,17 +199,27 @@ class DataChangeEventService
             return array_unique($shiftIds);
         }
 
-        // Case 4: For relationship with staff
-        if (method_exists($model, 'staff') && $model->staff_id) {
-            $staff = $model->staff()->with('outlets')->get();
-            $outlets = $staff->flatMap->outlets->unique('id')->values();
+        // Case 4: For relationship with staff (handles User model)
+        if (method_exists($model, 'staff')) {
+            // Load the staff relationship if not already loaded
+            if (!$model->relationLoaded('staff')) {
+                try {
+                    $model->load('staff.company.outlets');
+                } catch (Exception $e) {
+                    // Silently continue if relationship can't be loaded
+                }
+            }
 
-            $shiftIds = $outlets->flatMap(function ($outlet) {
-                return $this->getActiveShiftsForOutlet($outlet);
-            })->values()->all();
+            // Check if staff exists and has a company with outlets
+            if ($model->staff && $model->staff->company) {
+                $model->staff->company->outlets()->each(function ($outlet) use (&$shiftIds) {
+                    $activeShifts = $this->getActiveShiftsForOutlet($outlet);
+                    $shiftIds = array_merge($shiftIds, $activeShifts);
+                });
 
-            if (! empty($shiftIds)) {
-                return $shiftIds;
+                if (!empty($shiftIds)) {
+                    return array_unique($shiftIds);
+                }
             }
         }
 
