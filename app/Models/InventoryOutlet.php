@@ -11,11 +11,10 @@ use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 class InventoryOutlet extends Model
 {
     use HasFactory;
-    use HasUuids;
+    
     protected $table = 'inventory_outlet';
 
     protected $fillable = [
-        'id',
         'outlet_id',
         'inventory_id',
         'current_quantity',
