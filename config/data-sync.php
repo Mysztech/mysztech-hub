@@ -45,7 +45,6 @@ return [
         \App\Models\Receipt::class,
         \App\Models\ReceiptItem::class,
         \App\Models\ReceiptSetting::class,
-        \App\Models\RoleGroup::class,
         \App\Models\Sale::class,
         \App\Models\SaleItem::class,
         \App\Models\SaleItemTax::class,
@@ -73,6 +72,7 @@ return [
         // \App\Models\OutletVariant::class,
         // \App\Models\OutletRoleGroup::class,
         // \App\Models\OutletStaff::class,
+        // \App\Models\RoleGroup::class,
     ],
 
     /*
