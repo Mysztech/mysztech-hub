@@ -9,6 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 
 class SyncCheckController extends Controller
 {
@@ -49,6 +50,14 @@ class SyncCheckController extends Controller
             }
 
             try {
+                // Check if model extends Pivot - if so, always include it
+                $isPivotModel = is_subclass_of($modelClass, Pivot::class);
+
+                if ($isPivotModel && !in_array($shortName, $modelsWithChanges)) {
+                    $modelsWithChanges[] = $shortName;
+                    continue; // Skip further checks for pivot models
+                }
+
                 // Count records updated since last sync for this model
                 $changedCount = $modelClass::where('updated_at', '>', $lastSyncAt)->count();
 
