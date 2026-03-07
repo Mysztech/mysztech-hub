@@ -148,6 +148,12 @@ class StaffObserver
         // consider setting those fields to null instead of deleting shifts
         $staff->shiftsOpened()->update(['opened_by' => null]);
         $staff->shiftsClosed()->update(['closed_by' => null]);
+
+        // Dispatch the User deleted event to Pusher BEFORE the staff is deleted
+        // This ensures POS devices are notified and we still have access to the user data
+        if ($staff->user) {
+            app(DataChangeEventService::class)->dispatchDataChangeEvent($staff->user, 'deleted');
+        }
     }
 
     /**
