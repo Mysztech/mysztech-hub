@@ -36,12 +36,12 @@ class CreateItem extends CreateRecord
     protected function afterCreate(): void
     {
         $trackingEnabled = $this->record->tracking_enabled ?? false;
-        
+
         // Only create inventory if tracking is enabled
         if (!$trackingEnabled) {
             return;
         }
-        
+
         $item = $this->record;
         $staff = Auth::user()?->staff;
         $companyId = $staff?->company_id;
@@ -77,7 +77,6 @@ class CreateItem extends CreateRecord
                         'updated_by_id' => $staff?->id,
                         'selling_price' => $variant['price'] ?? 0,
                         'category_id' => $item->category_id,
-                        'is_enabled' => true,
                     ]);
 
                     $inventory->outlets()->attach($outletIds);
@@ -100,7 +99,6 @@ class CreateItem extends CreateRecord
                     'updated_by_id' => $staff?->id,
                     'selling_price' => $item->price ?? 0,
                     'category_id' => $item->category_id,
-                    'is_enabled' => true,
                 ]);
 
                 $inventory->outlets()->attach($outletIds);
