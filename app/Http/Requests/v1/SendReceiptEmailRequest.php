@@ -23,7 +23,7 @@ class SendReceiptEmailRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'receipt' => "required|ulid|exists:receipts,id",
+            'receipt_id' => "required|ulid|exists:receipts,id",
             'email' => "required|email",
         ];
     }

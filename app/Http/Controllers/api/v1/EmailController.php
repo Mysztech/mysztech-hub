@@ -26,7 +26,7 @@ class EmailController extends Controller
     public function sendReceiptEmail(SendReceiptEmailRequest $request)
     {
         $validated = $request->validated();
-        $receiptId = $validated['receipt'];
+        $receiptId = $validated['receipt_id'];
         $email = $validated['email'];
 
         try {
