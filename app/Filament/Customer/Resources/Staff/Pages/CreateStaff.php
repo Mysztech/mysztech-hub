@@ -5,6 +5,7 @@ namespace App\Filament\Customer\Resources\Staff\Pages;
 use App\Enums\RoleEnum;
 use App\Filament\Customer\Resources\Staff\StaffResource;
 use App\Models\User;
+use App\Services\DataChangeEventService;
 use Filament\Resources\Pages\CreateRecord;
 
 class CreateStaff extends CreateRecord
@@ -45,5 +46,10 @@ class CreateStaff extends CreateRecord
         $user = $this->record->user;
         $user->syncPermissions($roles);
         $this->record->user->assignRole(RoleEnum::Staff()->label);
+
+        // Manually dispatch the User created event to Pusher
+        // This is necessary because the User is created in mutateFormDataBeforeCreate
+        // before Filament's lifecycle hooks fire, so FilamentDataSyncProvider misses it
+        app(DataChangeEventService::class)->dispatchDataChangeEvent($user, 'created');
     }
 }
