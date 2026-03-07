@@ -19,27 +19,28 @@ class SystemOverviewStats extends BaseWidget
     protected function getStats(): array
     {
         // Get today's sales data
-        $todaySales = Receipt::whereDate('created_at', today())
+        $todaySales = Receipt::withoutGlobalScopes()
+            ->whereDate('created_at', today())
             ->selectRaw('COUNT(*) as count, SUM(payable_amount) as revenue')
             ->first();
 
         // Get total users and recent growth
-        $totalUsers = User::count();
-        $usersLastWeek = User::where('created_at', '>=', now()->subWeek())->count();
+        $totalUsers = User::withoutGlobalScopes()->count();
+        $usersLastWeek = User::withoutGlobalScopes()->where('created_at', '>=', now()->subWeek())->count();
 
         // Get total staff and active staff
-        $totalStaff = Staff::count();
-        $activeStaff = Staff::whereNotNull('current_shift_id')->count();
+        $totalStaff = Staff::withoutGlobalScopes()->count();
+        $activeStaff = Staff::withoutGlobalScopes()->whereNotNull('current_shift_id')->count();
 
         // Get outlets count
-        $totalOutlets = Outlet::count();
+        $totalOutlets = Outlet::withoutGlobalScopes()->count();
 
         // Get items count
-        $totalItems = Item::count();
+        $totalItems = Item::withoutGlobalScopes()->count();
 
         // Get POS devices
-        $activePosDevices = PosDevice::where('is_active', true)->count();
-        $totalPosDevices = PosDevice::count();
+        $activePosDevices = PosDevice::withoutGlobalScopes()->where('is_active', true)->count();
+        $totalPosDevices = PosDevice::withoutGlobalScopes()->count();
 
         return [
             Stat::make('Total Users', $totalUsers)
