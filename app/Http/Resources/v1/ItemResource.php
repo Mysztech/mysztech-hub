@@ -18,7 +18,11 @@ class ItemResource extends BaseResource
             'id' => $this->id,
             'name' => $this->name,
             'category_id' => $this->category_id,
-            'variant_option_json' => $this->variant_option_json != null ? json_encode($this->variant_option_json) : null,
+            'variants_enabled' => $this->variants_enabled ?? false,
+            'tracking_enabled' => $this->tracking_enabled ?? false,
+            'variant_option_json' => ($this->variants_enabled && $this->variant_option_json != null)
+                ? json_encode($this->variant_option_json)
+                : json_encode([]),
             'barcode' => $this->barcode,
             'description' => $this->description,
             'sold_by' => $this->sold_by,
@@ -27,9 +31,11 @@ class ItemResource extends BaseResource
             'cost' => $this->cost,
             'item_representation_id' => $this->item_representation_id,
             'required_modifier_num' => $this->required_modifier_num,
-            'inventory_id' => $this->inventory_id,
-            'created_at' =>$this->created_at,
-            'updated_at' =>$this->updated_at,
+            'inventory_id' => ($this->tracking_enabled && !$this->variants_enabled)
+                ? $this->inventory_id
+                : null,
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
         ];
     }
 }

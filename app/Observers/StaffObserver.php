@@ -26,18 +26,7 @@ class StaffObserver
      */
     public function updating(Staff $staff): void
     {
-        // Check if role_group_id has changed
-        if ($staff->isDirty('role_group_id') && Auth::check()) {
-            $currentUser = Auth::user();
-            // dd('updating');
-
-            // Only process if the updated staff is the current logged-in user
-            if ($currentUser->staff_id === $staff->id) {
-                // Store the old and new role group IDs for later use in updated event
-                $this->oldRoleGroupId = $staff->getOriginal('role_group_id');
-                $this->newRoleGroupId = $staff->role_group_id;
-            }
-        }
+        //
     }
 
     /**
@@ -57,7 +46,7 @@ class StaffObserver
                 // Send Filament notification
                 Notification::make()
                     ->title('Your role has been changed')
-                    ->body('Your role has been updated to: '.$newRoleGroup->name)
+                    ->body('Your role has been updated to: ' . $newRoleGroup->name)
                     ->success()
                     ->sendToDatabase($currentUser);
 
@@ -69,7 +58,7 @@ class StaffObserver
                 // Send notification to the affected user
                 Notification::make()
                     ->title('Your role has been changed')
-                    ->body('Your role has been updated to: '.$newRoleGroup->name)
+                    ->body('Your role has been updated to: ' . $newRoleGroup->name)
                     ->info()
                     ->sendToDatabase($staff->user);
 
