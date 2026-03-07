@@ -7,6 +7,7 @@ use App\Models\Outlet;
 use App\Enums\PaymentTypeCategoryEnum;
 use App\Enums\RoleEnum;
 use App\Models\PaymentType;
+use App\Services\DataChangeEventService;
 use App\Traits\DispatchesDataChangeEvents;
 use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
@@ -21,7 +22,14 @@ class OutletObserver
 
     public function updated(Outlet $outlet): void
     {
-        $outlet->receiptSetting()->touch(); // Update receipt setting's updated_at timestamp
+        // Manually broadcast ReceiptSetting to Pusher when Outlet changes
+        // This ensures POS devices get the latest receipt settings
+        if ($outlet->receiptSetting) {
+            app(DataChangeEventService::class)->dispatchDataChangeEvent(
+                $outlet->receiptSetting,
+                'updated'
+            );
+        }
     }
     /**
      * Handle the Outlet "created" event.
