@@ -14,6 +14,8 @@ class EditItem extends EditRecord
     protected static string $resource = ItemResource::class;
 
     public ?array $originalVariantOptionJson = [];
+    public ?string $originalInventoryId = null;
+    public bool $originalVariantsEnabled = false;
 
     protected function getHeaderActions(): array
     {
@@ -63,46 +65,57 @@ class EditItem extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        if ($data['variant_option_json'] != null) {
-            $data['enable_options'] = true;
-        }
-
-        return $data;
-    }
-
-    protected function mutateFormDataBeforeSave(array $data): array
-    {
-        // If variant options are enabled, clear parent item price, cost, and inventory
-        if (!empty($data['enable_options'])) {
-            $data['price'] = null;
-            $data['cost'] = null;
-            $data['inventory_id'] = null;
-        } else {
-            // If variant options are disabled, clear the variant_option_json
-            $data['variant_option_json'] = null;
-        }
-
+        // No transformation needed - use variants_enabled directly
         return $data;
     }
 
     protected function beforeSave(): void
     {
         $this->originalVariantOptionJson = $this->record->variant_option_json;
+        $this->originalInventoryId = $this->record->inventory_id;
+        $this->originalVariantsEnabled = $this->record->variants_enabled;
     }
 
     protected function afterSave(): void
     {
         $item = $this->record;
         $currentTrackingState = $item->tracking_enabled;
+        $wasVariantsEnabled = $this->originalVariantsEnabled;
+        $nowVariantsEnabled = $item->variants_enabled;
+
         if ($currentTrackingState) {
-            // dd($this->originalVariantOptionJson);
-            // Use the resource helper to manage inventory based on tracking state
+            // Handle inventory when tracking is enabled
             $item->enableTracking($this->originalVariantOptionJson);
+
+            // Clean up orphaned inventories when switching modes
+            if ($nowVariantsEnabled && !$wasVariantsEnabled) {
+                // Switching FROM simple TO variants: disable old item-level inventory
+                if ($this->originalInventoryId && $this->originalInventoryId !== $item->inventory_id) {
+                    Inventory::where('id', $this->originalInventoryId)
+                        ->update(['is_enabled' => false]);
+                }
+            } elseif (!$nowVariantsEnabled && $wasVariantsEnabled) {
+                // Switching FROM variants TO simple: disable old variant inventories
+                $oldVariantInventoryIds = array_filter(
+                    array_column($this->originalVariantOptionJson ?? [], 'inventory_id')
+                );
+                if (!empty($oldVariantInventoryIds)) {
+                    Inventory::whereIn('id', $oldVariantInventoryIds)
+                        ->update(['is_enabled' => false]);
+                }
+            }
         } else {
+            // Disable all inventories when tracking is disabled
+            // Keep inventory_id references for re-enabling later
             $inventoryIds = array_column($item->variant_option_json ?? [], 'inventory_id');
             if ($item->inventory_id) {
                 $inventoryIds[] = $item->inventory_id;
             }
+            // Also include the original inventory_id in case it was changed
+            if ($this->originalInventoryId && !in_array($this->originalInventoryId, $inventoryIds)) {
+                $inventoryIds[] = $this->originalInventoryId;
+            }
+
             // Filter out null/empty values
             $inventoryIds = array_filter($inventoryIds);
 

@@ -27,6 +27,7 @@ class Item extends Model
         'name',
         'category_id',
         'variant_option_json',
+        'variants_enabled',
         'barcode',
         'description',
         'sold_by',
@@ -47,6 +48,7 @@ class Item extends Model
             'variants' => 'array',
             // 'modifiers' => 'array',
             'variant_option_json' => 'array',
+            'variants_enabled' => 'boolean',
             'tracking_enabled' => 'boolean',
         ];
     }
@@ -215,8 +217,8 @@ class Item extends Model
         $outletIds = $this->outlets()->pluck('outlets.id')->toArray();
         //check if inventory item already exist
 
-        // Check if item has variants
-        $hasVariants = !empty($this->variant_option_json);
+        // Check if item has variants using the variants_enabled boolean
+        $hasVariants = $this->variants_enabled;
         // dd($this->variant_option_json, $originalVariantOptionJson);
 
         // Check for any variants with null inventory_id that need to be created
@@ -235,8 +237,26 @@ class Item extends Model
 
         // If all variants need inventory OR no inventory exists at all, do first-time setup
         if (empty($inventoryIds) && empty($variantsNeedingInventory)) {
-            // No variants, just non-variant item with no inventory
-            // Skip to re-enable section below
+            // No variants, simple item with no inventory - create new inventory
+            if (!$hasVariants) {
+                $inventory = Inventory::create([
+                    'name' => $this->name,
+                    'company_id' => $staff->company_id,
+                    'average_cost' => $this->cost ?? 0,
+                    'last_cost' => $this->cost ?? 0,
+                    'created_by_id' => $staff?->id,
+                    'updated_by_id' => $staff?->id,
+                    'selling_price' => $this->price ?? 0,
+                    'category_id' => $this->category_id,
+                ]);
+
+                $inventory->outlets()->attach($outletIds);
+
+                $this->inventory_id = $inventory->id;
+                $this->save();
+                $this->refresh();
+            }
+            // Otherwise just skip to re-enable section
         } elseif (empty($inventoryIds) && !empty($variantsNeedingInventory)) {
             // All variants need inventory - first time tracking enabled
             DB::transaction(function () use ($hasVariants, $staff, $outletIds) {

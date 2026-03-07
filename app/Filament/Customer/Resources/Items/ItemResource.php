@@ -111,7 +111,7 @@ class ItemResource extends Resource
                             ->placeholder('Price')
                             ->helperText('Leave the field blank to indicate the price upon sale')
                             ->hidden(function (Get $get) {
-                                return boolval($get('enable_options'));
+                                return boolval($get('variants_enabled'));
                             }),
 
                         TextInput::make('cost')->numeric()->label('Cost')
@@ -122,13 +122,13 @@ class ItemResource extends Resource
                             ->numeric()
                             ->nullable()
                             ->hidden(function (Get $get) {
-                                return boolval($get('enable_options'));
+                                return boolval($get('variants_enabled'));
                             }),
                         TextInput::make('sku')->label('Sku')
                             ->placeholder('10141')
                             ->maxLength(64)
                             ->hidden(function (Get $get) {
-                                return boolval($get('enable_options'));
+                                return boolval($get('variants_enabled'));
                             }),
                         TextInput::make('barcode')->label('Barcode')
                             ->rules(function ($component, $get) {
@@ -179,19 +179,20 @@ class ItemResource extends Resource
                         //     </div>
                         // ')),
 
-                        Toggle::make('enable_options')
+                        Toggle::make('variants_enabled')
                             ->label('Enable variant')
-                            ->dehydrated(false)
                             ->default(false)
                             ->live()
                             ->afterStateUpdated(function (Set $set, Get $get, ?bool $state) {
                                 if ($state) {
-                                    // Set main item fields to null when variant is enabled
+                                    // When variants are enabled, clear item-level fields
+                                    // These values should only exist in variant_option_json
                                     $set('price', null);
                                     $set('cost', null);
                                     $set('sku', null);
-                                    // $set('barcode', null);
+                                    $set('inventory_id', null);
                                 }
+                                // When disabled, enableTracking() will handle inventory transition automatically on save
                             }),
 
                         Select::make('variant_id')
@@ -199,7 +200,7 @@ class ItemResource extends Resource
                             ->label('Predefined Variant')
                             ->live()
                             ->hidden(function (Get $get) {
-                                $enableOptions = boolval($get('enable_options'));
+                                $enableOptions = boolval($get('variants_enabled'));
 
                                 if ($enableOptions) {
                                     return false;
@@ -234,7 +235,7 @@ class ItemResource extends Resource
                         Repeater::make('variant_option_json')
                             ->label('Variant options')
                             ->hidden(function (Get $get) {
-                                $enableOptions = boolval($get('enable_options'));
+                                $enableOptions = boolval($get('variants_enabled'));
 
                                 if ($enableOptions) {
                                     return false;
