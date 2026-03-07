@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 class OutletPaymentType extends Pivot
 {
     use HasFactory;
-    // use KeepsDeletedModels;
 
     protected $table = 'outlet_payment_type';
 

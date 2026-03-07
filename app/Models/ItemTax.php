@@ -15,7 +15,7 @@ class ItemTax extends Pivot
 {
     use HasFactory;
     use HasOutletsThroughRelation;
-    // use KeepsDeletedModels;
+
     protected $table = 'item_tax';
     protected $fillable = [
         'item_id',

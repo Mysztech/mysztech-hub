@@ -12,7 +12,6 @@ class DeletedSaleItem extends Model
 {
     /** @use HasFactory<DeletedSaleItemFactory> */
     use HasFactory, HasUlids;
-    use KeepsDeletedModels;
 
     protected $fillable = [
         'id',

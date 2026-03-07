@@ -13,7 +13,6 @@ class DepartmentPrinter extends Model
     /** @use HasFactory<DepartmentPrinterFactory> */
     use HasFactory;
     use HasUlids;
-    use KeepsDeletedModels;
 
     protected $fillable = [
         'id',

@@ -9,7 +9,6 @@ use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 class OutletRoleGroup extends Pivot
 {
     use HasFactory;
-    use KeepsDeletedModels;
 
     protected $table = 'outlet_role_group';
 

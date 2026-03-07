@@ -16,6 +16,7 @@ class PredefinedOrder extends Model implements Sortable
     use SortableTrait;
     use HasUlids;
     use KeepsDeletedModels;
+    
     protected $fillable = [
         'id',
         'outlet_id',

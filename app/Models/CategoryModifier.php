@@ -9,7 +9,6 @@ use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 class CategoryModifier extends Pivot
 {
     use HasFactory;
-    use KeepsDeletedModels;
 
 
     protected $table = 'category_modifier';

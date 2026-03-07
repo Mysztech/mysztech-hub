@@ -16,7 +16,6 @@ class DiscountSaleItem extends Pivot
 {
     use HasFactory;
     use HasOutletsThroughRelation;
-    use KeepsDeletedModels;
 
     protected $table = 'discount_sale_item';
     protected $fillable = ['discount_id', 'sale_item_id', 'created_at', 'updated_at'];

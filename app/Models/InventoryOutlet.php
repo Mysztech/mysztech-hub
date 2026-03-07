@@ -12,7 +12,6 @@ class InventoryOutlet extends Model
 {
     use HasFactory;
     use HasUuids;
-    use KeepsDeletedModels;
     protected $table = 'inventory_outlet';
 
     protected $fillable = [

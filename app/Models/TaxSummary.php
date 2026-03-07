@@ -7,7 +7,6 @@ use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class TaxSummary extends Model
 {
-    use KeepsDeletedModels;
     protected $table = 'receipts'; // Use receipts table as base
     public $timestamps = false;
     protected $primaryKey = 'id';

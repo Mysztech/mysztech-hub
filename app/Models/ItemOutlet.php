@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 class ItemOutlet extends Pivot
 {
     use HasFactory;
-    // use KeepsDeletedModels;
 
     protected $table = 'item_outlet';
 

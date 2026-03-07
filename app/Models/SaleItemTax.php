@@ -14,7 +14,6 @@ class SaleItemTax extends Pivot
 {
     use HasFactory;
     use HasOutletsThroughRelation;
-    use KeepsDeletedModels;
 
     protected $table = 'sale_item_tax';
 

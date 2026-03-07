@@ -10,7 +10,6 @@ use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 class OutletSupplier extends Pivot
 {
     use HasFactory;
-    use KeepsDeletedModels;
     protected $table = 'outlet_supplier';
 
     protected $fillable = [

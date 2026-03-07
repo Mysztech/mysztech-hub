@@ -14,7 +14,7 @@ class PageItem extends Model
     use HasFactory;
     use HasUlids;
     use HasOutletsThroughRelation;
-    use KeepsDeletedModels;
+    
     protected $fillable = [
         'id',
         'page_id',

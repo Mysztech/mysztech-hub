@@ -9,7 +9,6 @@ use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 class Contact extends Model
 {
     use HasFactory;
-    use KeepsDeletedModels;
 
     protected $fillable = [
         'name',

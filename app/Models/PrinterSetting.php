@@ -11,7 +11,7 @@ class PrinterSetting extends Model
 {
     use HasFactory;
     use HasUlids;
-    use KeepsDeletedModels;
+    
     protected $fillable = [
         'id',
         'name',

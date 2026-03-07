@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 class ItemModifier extends Pivot
 {
     use HasOutletsThroughRelation;
-    // use KeepsDeletedModels;
     protected $table = 'item_modifier';
 
     protected $fillable = [

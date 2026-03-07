@@ -11,7 +11,6 @@ use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 class ModifierOutlet extends Pivot
 {
     use HasFactory;
-    use KeepsDeletedModels;
 
     protected $table = 'modifier_outlet';
 

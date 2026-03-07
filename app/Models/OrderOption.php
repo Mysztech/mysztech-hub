@@ -18,6 +18,7 @@ class OrderOption extends Model implements Sortable
     use SortableTrait;
     use HasUlids;
     use KeepsDeletedModels;
+    
     protected $fillable = [
         'id',
         'name',

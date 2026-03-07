@@ -17,7 +17,6 @@ class Feature extends Model
 {
     use HasFactory;
     use HasUlids;
-    use KeepsDeletedModels;
 
     protected $fillable = ['id', 'name', 'description', 'icon', 'created_at', 'updated_at'];
 

@@ -14,7 +14,6 @@ class OrderOptionTax extends Pivot
 {
     use HasFactory;
     use HasOutletsThroughRelation;
-    use KeepsDeletedModels;
 
 
     protected $table = 'order_option_tax';

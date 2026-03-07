@@ -17,7 +17,6 @@ class CategoryDiscount extends Pivot
 {
     use HasFactory;
     use HasOutletsThroughRelation;
-    use KeepsDeletedModels;
     protected $table = 'category_discount';
 
 

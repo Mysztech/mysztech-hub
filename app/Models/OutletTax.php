@@ -10,7 +10,6 @@ use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 class OutletTax extends Pivot
 {
     use HasFactory;
-    use KeepsDeletedModels;
 
     protected $table = 'outlet_tax';
 

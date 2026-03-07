@@ -16,7 +16,6 @@ class CategoryTax extends Pivot
 {
     use HasFactory;
     use HasOutletsThroughRelation;
-    use KeepsDeletedModels;
 
 
     protected $table = 'category_tax';

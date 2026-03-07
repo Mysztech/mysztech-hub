@@ -20,7 +20,7 @@ class Inventory extends Model
 {
     use HasFactory;
     use HasUlids;
-    use KeepsDeletedModels;
+    
     protected $fillable = [
         'name',
         'id',
