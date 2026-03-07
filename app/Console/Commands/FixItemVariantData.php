@@ -106,11 +106,14 @@ class FixItemVariantData extends Command
 
             if (!$isDryRun && $this->confirm('Create inventory records for these items?', true)) {
                 $created = 0;
+                $deleted = 0;
                 foreach ($simpleItemsWithoutInventory as $item) {
                     $companyId = $item->category?->company_id;
 
                     if (!$companyId) {
-                        $this->error("⚠️ Skipping {$item->name} - no company_id found");
+                        $this->error("⚠️ Deleting {$item->name} - no company_id (corrupted)");
+                        $item->delete();
+                        $deleted++;
                         continue;
                     }
 
@@ -131,7 +134,10 @@ class FixItemVariantData extends Command
                     $created++;
                 }
                 $this->info("✅ Created {$created} inventory records");
-                $totalFixed += $created;
+                if ($deleted > 0) {
+                    $this->info("✅ Deleted {$deleted} corrupted items (no company_id)");
+                }
+                $totalFixed += $created + $deleted;
             }
         } else {
             $this->info('✅ No issues found');
@@ -160,11 +166,14 @@ class FixItemVariantData extends Command
 
             if (!$isDryRun && $this->confirm('Create inventory records for these variants?', true)) {
                 $created = 0;
+                $deleted = 0;
                 foreach ($variantsWithoutInventory as $item) {
                     $companyId = $item->category?->company_id;
 
                     if (!$companyId) {
-                        $this->error("⚠️ Skipping {$item->name} - no company_id found");
+                        $this->error("⚠️ Deleting {$item->name} - no company_id (corrupted)");
+                        $item->delete();
+                        $deleted++;
                         continue;
                     }
 
@@ -198,7 +207,10 @@ class FixItemVariantData extends Command
                     }
                 }
                 $this->info("✅ Created {$created} inventory records for variants");
-                $totalFixed += $created;
+                if ($deleted > 0) {
+                    $this->info("✅ Deleted {$deleted} corrupted items (no company_id)");
+                }
+                $totalFixed += $created + $deleted;
             }
         } else {
             $this->info('✅ No issues found');
@@ -226,20 +238,31 @@ class FixItemVariantData extends Command
         // Merge and get unique IDs
         $allLinkedInventoryIds = array_unique(array_merge($itemInventoryIds, $variantInventoryIds));
 
-        // Find inventories not in this list
-        $orphanedInventories = Inventory::whereNotIn('id', $allLinkedInventoryIds)
-            ->where('is_enabled', true) // Only show enabled orphans
-            ->get();
+        // Find inventories that are either:
+        // 1. Not linked to any item/variant
+        // 2. Have null company_id (corrupted data)
+        $orphanedInventories = Inventory::where(function ($query) use ($allLinkedInventoryIds) {
+            $query->whereNotIn('id', $allLinkedInventoryIds)
+                ->orWhereNull('company_id');
+        })->get();
 
         if ($orphanedInventories->isNotEmpty()) {
-            $this->warn("Found {$orphanedInventories->count()} orphaned inventory records not linked to any item or variant");
+            $enabledCount = $orphanedInventories->where('is_enabled', true)->count();
+            $disabledCount = $orphanedInventories->where('is_enabled', false)->count();
+            $noCompanyCount = $orphanedInventories->whereNull('company_id')->count();
+
+            $this->warn("Found {$orphanedInventories->count()} orphaned/corrupted inventory records");
+            $this->comment("  - Enabled: {$enabledCount}");
+            $this->comment("  - Disabled: {$disabledCount}");
+            $this->comment("  - No company_id (corrupted): {$noCompanyCount}");
+
             $this->table(
                 ['ID', 'Name', 'Company ID', 'Qty', 'Price', 'Cost', 'Enabled'],
                 $orphanedInventories->take(20)->map(function ($inv) {
                     return [
                         $inv->id,
                         $inv->name,
-                        $inv->company_id ?? 'N/A',
+                        $inv->company_id ?? 'NULL',
                         $inv->current_quantity ?? 0,
                         $inv->selling_price ?? 0,
                         $inv->average_cost ?? 0,
@@ -248,13 +271,14 @@ class FixItemVariantData extends Command
                 })->toArray()
             );
 
-            if (!$isDryRun && $this->confirm('Disable these orphaned inventory records?', true)) {
-                $disabled = Inventory::whereNotIn('id', $allLinkedInventoryIds)
-                    ->where('is_enabled', true)
-                    ->update(['is_enabled' => false]);
+            if (!$isDryRun && $this->confirm('Delete these orphaned/corrupted inventory records permanently?', true)) {
+                $deleted = Inventory::where(function ($query) use ($allLinkedInventoryIds) {
+                    $query->whereNotIn('id', $allLinkedInventoryIds)
+                        ->orWhereNull('company_id');
+                })->delete();
 
-                $this->info("✅ Disabled {$disabled} orphaned inventory records");
-                $totalFixed += $disabled;
+                $this->info("✅ Deleted {$deleted} orphaned/corrupted inventory records");
+                $totalFixed += $deleted;
             }
         } else {
             $this->info('✅ No orphaned inventories found');
