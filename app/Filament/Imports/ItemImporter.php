@@ -51,7 +51,7 @@ class ItemImporter
                 DB::beginTransaction();
                 $result = $this->processItem($itemName, $itemRows);
                 DB::commit();
-                
+
                 // Track result type
                 if ($result === 'created') {
                     $this->createdCount++;
@@ -64,7 +64,7 @@ class ItemImporter
                 DB::rollBack();
                 $rowNumber = $itemRows[0]['row_number'] ?? 0;
                 $errorMessage = $this->formatErrorMessage($e, $itemName, $rowNumber);
-                
+
                 $this->errors[] = [
                     'row' => $rowNumber,
                     'item' => $itemName,
@@ -151,18 +151,18 @@ class ItemImporter
     {
         $grouped = [];
         $lastItemName = '';
-        
+
         foreach ($rows as $index => $row) {
             $row['row_number'] = $index + 2; // Excel 1-indexed + header
-            
+
             $itemName = trim($row['item_name'] ?? $row['name'] ?? '');
             $variantName = trim($row['variant_name'] ?? '');
-            
+
             // If no item name but has variant name, use the last item name
             if (empty($itemName) && !empty($variantName) && !empty($lastItemName)) {
                 $itemName = $lastItemName;
             }
-            
+
             if (empty($itemName)) {
                 // Skip completely empty rows
                 if (empty($variantName)) {
@@ -185,11 +185,11 @@ class ItemImporter
                 }
                 continue;
             }
-            
+
             $lastItemName = $itemName;
             $grouped[$itemName][] = $row;
         }
-        
+
         return $grouped;
     }
 
@@ -214,14 +214,14 @@ class ItemImporter
                 ->whereHas('outlets', fn($q) => $q->where('company_id', $companyId))
                 ->first();
         }
-        
+
         // Then try to match by barcode
         if (!$existingItem && !empty($barcode)) {
             $existingItem = Item::where('barcode', $barcode)
                 ->whereHas('outlets', fn($q) => $q->where('company_id', $companyId))
                 ->first();
         }
-        
+
         // Finally, try to match by item name (same company)
         if (!$existingItem) {
             $existingItem = Item::where('name', $itemName)
@@ -262,10 +262,10 @@ class ItemImporter
         // Handle variants
         $hasVariants = false;
         $variants = [];
-        
+
         foreach ($itemRows as $row) {
             $variantName = trim($row['variant_name'] ?? '');
-            
+
             if (!empty($variantName)) {
                 $hasVariants = true;
                 $variants[] = [
@@ -293,11 +293,11 @@ class ItemImporter
         // Create or update item - collect changes but don't log yet
         $actionType = 'created';
         $fieldChanges = [];
-        
+
         if ($existingItem) {
             // Get the changes
             $fieldChanges = $this->getChanges($existingItem, $itemData);
-            
+
             if (!empty($fieldChanges)) {
                 $existingItem->update($itemData);
                 $actionType = 'updated';
@@ -317,7 +317,7 @@ class ItemImporter
         $outletNames = trim($firstRow['outlets'] ?? '');
         $allOutlets = Outlet::where('company_id', $companyId)->pluck('id', 'name');
         $currentOutletIds = $item->outlets()->pluck('outlets.id')->toArray();
-        
+
         // Check for "All Outlets" keyword (case-insensitive)
         if (empty($outletNames) || strtolower($outletNames) === 'all outlets' || strtolower($outletNames) === 'all') {
             $newOutletIds = $allOutlets->values()->toArray();
@@ -325,18 +325,18 @@ class ItemImporter
             $requestedNames = array_map('trim', explode('|', $outletNames));
             $foundOutlets = $allOutlets->filter(fn($id, $name) => in_array($name, $requestedNames));
             $notFoundNames = array_diff($requestedNames, $allOutlets->keys()->toArray());
-            
+
             if ($foundOutlets->isEmpty()) {
                 throw new \Exception("Outlets not found: " . implode(', ', $requestedNames));
             }
-            
+
             if (!empty($notFoundNames)) {
                 $this->addWarning($firstRow['row_number'] ?? 0, "Outlets not found: " . implode(', ', $notFoundNames));
             }
-            
+
             $newOutletIds = $foundOutlets->values()->toArray();
         }
-        
+
         // Track outlet changes
         $addedOutlets = array_diff($newOutletIds, $currentOutletIds);
         if (!empty($addedOutlets)) {
@@ -351,30 +351,30 @@ class ItemImporter
             $requestedNames = array_map('trim', explode('|', $taxNames));
             $companyOutletIds = Outlet::where('company_id', $companyId)->pluck('id');
             $currentTaxIds = $item->taxes()->pluck('taxes.id')->toArray();
-            
+
             $foundTaxes = Tax::whereIn('name', $requestedNames)
                 ->whereHas('outlets', function ($query) use ($companyOutletIds) {
                     $query->whereIn('outlets.id', $companyOutletIds);
                 })
                 ->pluck('id', 'name');
-            
+
             $notFoundNames = array_diff($requestedNames, $foundTaxes->keys()->toArray());
-            
+
             if ($foundTaxes->isEmpty()) {
                 throw new \Exception("Taxes not found: " . implode(', ', $requestedNames) . ". Make sure the tax is assigned to at least one outlet.");
             }
-            
+
             if (!empty($notFoundNames)) {
                 $this->addWarning($firstRow['row_number'] ?? 0, "Taxes not found: " . implode(', ', $notFoundNames));
             }
-            
+
             $newTaxIds = $foundTaxes->values()->toArray();
             $addedTaxes = array_diff($newTaxIds, $currentTaxIds);
             if (!empty($addedTaxes)) {
                 $addedNames = Tax::whereIn('id', $addedTaxes)->pluck('name')->toArray();
                 $relationshipChanges['Taxes Added'] = implode(', ', $addedNames);
             }
-            
+
             $item->taxes()->syncWithoutDetaching($newTaxIds);
         }
 
@@ -384,30 +384,30 @@ class ItemImporter
             $requestedNames = array_map('trim', explode('|', $modifierNames));
             $companyOutletIds = Outlet::where('company_id', $companyId)->pluck('id');
             $currentModifierIds = $item->modifiers()->pluck('modifiers.id')->toArray();
-            
+
             $foundModifiers = Modifier::whereIn('name', $requestedNames)
                 ->whereHas('outlets', function ($query) use ($companyOutletIds) {
                     $query->whereIn('outlets.id', $companyOutletIds);
                 })
                 ->pluck('id', 'name');
-            
+
             $notFoundNames = array_diff($requestedNames, $foundModifiers->keys()->toArray());
-            
+
             if ($foundModifiers->isEmpty()) {
                 throw new \Exception("Modifiers not found: " . implode(', ', $requestedNames));
             }
-            
+
             if (!empty($notFoundNames)) {
                 $this->addWarning($firstRow['row_number'] ?? 0, "Modifiers not found: " . implode(', ', $notFoundNames));
             }
-            
+
             $newModifierIds = $foundModifiers->values()->toArray();
             $addedModifiers = array_diff($newModifierIds, $currentModifierIds);
             if (!empty($addedModifiers)) {
                 $addedNames = Modifier::whereIn('id', $addedModifiers)->pluck('name')->toArray();
                 $relationshipChanges['Modifiers Added'] = implode(', ', $addedNames);
             }
-            
+
             $item->modifiers()->syncWithoutDetaching($newModifierIds);
         }
 
@@ -463,13 +463,13 @@ class ItemImporter
         foreach ($newData as $key => $value) {
             // Skip variant_option_json - we don't track variant changes as they're complex
             if ($key === 'variant_option_json') continue;
-            
+
             // Skip null/empty values
             if ($value === null || $value === '') continue;
-            
+
             $currentValue = $existingItem->$key;
             $label = $fieldLabels[$key] ?? $key;
-            
+
             // Compare values (cast to string for safe comparison)
             if ((string)$currentValue !== (string)$value) {
                 $changes[$label] = [
@@ -478,7 +478,7 @@ class ItemImporter
                 ];
             }
         }
-        
+
         return $changes;
     }
 
@@ -497,19 +497,19 @@ class ItemImporter
     {
         if (!$this->importRecord) return;
         if (empty($fieldChanges) && empty($relationshipChanges)) return;
-        
+
         $changeLines = [];
-        
+
         // Format field changes
         foreach ($fieldChanges as $field => $values) {
             $changeLines[] = "{$field}: {$values['old']} → {$values['new']}";
         }
-        
+
         // Format relationship changes
         foreach ($relationshipChanges as $field => $value) {
             $changeLines[] = "{$field}: {$value}";
         }
-        
+
         FailedImportRow::create([
             'import_id' => $this->importRecord->id,
             'data' => [
@@ -528,7 +528,7 @@ class ItemImporter
     protected function logCreation(int $rowNumber, string $itemName): void
     {
         if (!$this->importRecord) return;
-        
+
         FailedImportRow::create([
             'import_id' => $this->importRecord->id,
             'data' => [
@@ -545,7 +545,7 @@ class ItemImporter
     protected function addWarning(int $rowNumber, string $message): void
     {
         if (!$this->importRecord) return;
-        
+
         FailedImportRow::create([
             'import_id' => $this->importRecord->id,
             'data' => ['type' => 'warning'],

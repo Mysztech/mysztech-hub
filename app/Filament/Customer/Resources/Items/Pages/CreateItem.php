@@ -36,12 +36,12 @@ class CreateItem extends CreateRecord
     protected function afterCreate(): void
     {
         $trackingEnabled = $this->record->tracking_enabled ?? false;
-        
+
         // Only create inventory if tracking is enabled
         if (!$trackingEnabled) {
             return;
         }
-        
+
         $item = $this->record;
         $staff = Auth::user()?->staff;
         $companyId = $staff?->company_id;
