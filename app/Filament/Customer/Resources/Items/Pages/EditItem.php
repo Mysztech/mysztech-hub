@@ -70,6 +70,21 @@ class EditItem extends EditRecord
         return $data;
     }
 
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        // If variant options are enabled, clear parent item price, cost, and inventory
+        if (!empty($data['enable_options'])) {
+            $data['price'] = null;
+            $data['cost'] = null;
+            $data['inventory_id'] = null;
+        } else {
+            // If variant options are disabled, clear the variant_option_json
+            $data['variant_option_json'] = null;
+        }
+
+        return $data;
+    }
+
     protected function beforeSave(): void
     {
         $this->originalVariantOptionJson = $this->record->variant_option_json;
