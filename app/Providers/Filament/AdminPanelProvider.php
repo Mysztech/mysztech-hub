@@ -88,8 +88,8 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->discoverWidgets(in: app_path('Filament/Admin/Widgets'), for: 'App\Filament\Admin\Widgets')
             ->widgets([
-                // Widgets\AccountWidget::class,
-                // Widgets\FilamentInfoWidget::class,
+                Widgets\AccountWidget::class,
+                \App\Filament\Admin\Widgets\SystemOverviewStats::class,
             ])
             ->plugins([
                 AuthUIEnhancerPlugin::make()
