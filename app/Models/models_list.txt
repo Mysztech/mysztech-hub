@@ -11,14 +11,12 @@ Models in app/Models directory:
 | 7   | Customer                |        ✅         |   ✅               |
 | 8   | DepartmentPrinter       |        ✅         |   ✅               |
 | 9   | Discount                |        ✅         |   ✅               |
-| 10  | DiscountCategory        |        ❌         |   ❌               |
 | 11  | DiscountItem            |        ✅         |   ✅               |
 | 12  | DiscountOutlet          |        ❌         |   ❌               |
 | 13  | DiscountSaleItem        |        ❌         |   ❌               |
 | 14  | Feature                 |        ❌         |   ❌               |
 | 15  | CompanyFeature          |        ❌         |   ❌               |
 | 16  | Item                    |        ✅         |   ✅               |
-| 17  | ItemDiscount            |        ❌         |   ❌               |
 | 18  | ItemModifier            |        ✅         |   ✅               |
 | 19  | ItemOutlet              |        ❌         |   ❌               |
 | 20  | ItemRepresentation      |        ✅         |   ✅               |

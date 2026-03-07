@@ -22,6 +22,7 @@ class Item extends Model
     use HasFactory;
     use HasUlids;
     use KeepsDeletedModels;
+    
     protected $fillable = [
         'id',
         'name',
@@ -128,7 +129,7 @@ class Item extends Model
 
     public function discounts(): BelongsToMany
     {
-        return $this->belongsToMany(Discount::class)->using(ItemDiscount::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(Discount::class)->using(DiscountItem::class)->withTimestamps(); //->withPivot(['id'])
     }
 
     public function receipts(): HasManyThrough

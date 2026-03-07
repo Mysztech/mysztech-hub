@@ -12,6 +12,7 @@ class PrintingLog extends Model
 {
     /** @use HasFactory<PrintingLogFactory> */
     use HasFactory, HasUlids;
+    use KeepsDeletedModels;
 
     protected $fillable = [
         'id',

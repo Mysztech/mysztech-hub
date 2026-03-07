@@ -13,6 +13,7 @@ class Slideshow extends Model
 {
     /** @use HasFactory<SlideshowFactory> */
     use HasFactory, HasUlids;
+    use KeepsDeletedModels;
     
     protected $fillable = [
         'id',

@@ -16,6 +16,8 @@ class InventoryTransaction extends Model
 {
     use HasFactory;
     use HasUlids;
+    use KeepsDeletedModels;
+    
     protected $fillable = [
         'id',
         'inventory_id',

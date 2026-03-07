@@ -11,6 +11,7 @@ class AppVersion extends Model
 {
     use HasFactory;
     use HasUlids;
+    use KeepsDeletedModels;
 
     protected $fillable = [
         'version_number',

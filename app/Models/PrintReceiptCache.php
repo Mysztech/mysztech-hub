@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 class PrintReceiptCache extends Model
 {
     use HasFactory, HasUlids;
+    use KeepsDeletedModels;
 
     protected $table = 'print_receipt_cache';
 

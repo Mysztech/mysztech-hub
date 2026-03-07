@@ -21,6 +21,7 @@ class ModifierOption extends Model implements Sortable
     use HasUlids;
     use HasOutletsThroughRelation;
     use KeepsDeletedModels;
+    
     protected $fillable = [
         'id',
         'modifier_id',

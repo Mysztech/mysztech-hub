@@ -12,6 +12,7 @@ class CashDrawerLog extends Model
 {
     /** @use HasFactory<CashDrawerLogFactory> */
     use HasFactory, HasUlids;
+    use KeepsDeletedModels;
 
     protected $fillable = [
         'id',
