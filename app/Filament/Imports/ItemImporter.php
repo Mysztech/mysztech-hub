@@ -434,8 +434,26 @@ class ItemImporter
         }
 
         // Enable tracking if requested
-        if ($item->tracking_enabled && !$item->inventory_id) {
-            $item->enableTracking();
+        if ($item->tracking_enabled) {
+            // Check if item needs inventory creation (non-variant with no inventory OR variants with null inventory_id)
+            $needsInventoryCreation = false;
+            
+            if (empty($item->variant_option_json)) {
+                // Non-variant item - check if inventory_id is null
+                $needsInventoryCreation = empty($item->inventory_id);
+            } else {
+                // Has variants - check if any variant has null inventory_id
+                foreach ($item->variant_option_json as $variant) {
+                    if (empty($variant['inventory_id'] ?? null)) {
+                        $needsInventoryCreation = true;
+                        break;
+                    }
+                }
+            }
+
+            if ($needsInventoryCreation) {
+                $item->enableTracking();
+            }
         }
 
         return $actionType;

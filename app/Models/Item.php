@@ -234,9 +234,27 @@ class Item extends Model
         // dd($inventoryIds, $hasVariants, $this->variant_option_json, $originalVariantOptionJson, empty($inventoryIds));
 
         // If all variants need inventory OR no inventory exists at all, do first-time setup
-        if (empty($inventoryIds) && empty($variantsNeedingInventory)) {
-            // No variants, just non-variant item with no inventory
-            // Skip to re-enable section below
+        if (empty($inventoryIds) && empty($variantsNeedingInventory) && !$hasVariants) {
+            // Non-variant item with no inventory - CREATE NEW INVENTORY
+            DB::transaction(function () use ($staff, $outletIds) {
+                $inventory = Inventory::create([
+                    'name' => $this->name,
+                    'company_id' => $staff->company_id,
+                    'average_cost' => $this->cost ?? 0,
+                    'last_cost' => $this->cost ?? 0,
+                    'created_by_id' => $staff?->id,
+                    'updated_by_id' => $staff?->id,
+                    'selling_price' => $this->price ?? 0,
+                    'category_id' => $this->category_id,
+                    'is_enabled' => true,
+                ]);
+
+                $inventory->outlets()->attach($outletIds);
+
+                $this->inventory_id = $inventory->id;
+                $this->save();
+                $this->refresh();
+            });
         } elseif (empty($inventoryIds) && !empty($variantsNeedingInventory)) {
             // All variants need inventory - first time tracking enabled
             DB::transaction(function () use ($hasVariants, $staff, $outletIds) {
@@ -257,6 +275,7 @@ class Item extends Model
                             'updated_by_id' => $staff?->id,
                             'selling_price' => $variant['price'] ?? 0,
                             'category_id' => $this->category_id,
+                            'is_enabled' => true,
                         ]);
 
                         $inventory->outlets()->attach($outletIds);
@@ -280,6 +299,7 @@ class Item extends Model
                         'updated_by_id' => $staff?->id,
                         'selling_price' => $this->price ?? 0,
                         'category_id' => $this->category_id,
+                        'is_enabled' => true,
                     ]);
 
                     $inventory->outlets()->attach($outletIds);
@@ -354,6 +374,7 @@ class Item extends Model
                         'updated_by_id' => $staff?->id,
                         'selling_price' => $variant['price'] ?? 0,
                         'category_id' => $this->category_id,
+                        'is_enabled' => true,
                     ]);
 
                     $inventory->outlets()->attach($outletIds);
@@ -414,6 +435,7 @@ class Item extends Model
                             'updated_by_id' => $staff?->id,
                             'selling_price' => $variant['price'] ?? 0,
                             'category_id' => $this->category_id,
+                            'is_enabled' => true,
                         ]);
 
                         $inventory->outlets()->attach($outletIds);

@@ -77,6 +77,7 @@ class CreateItem extends CreateRecord
                         'updated_by_id' => $staff?->id,
                         'selling_price' => $variant['price'] ?? 0,
                         'category_id' => $item->category_id,
+                        'is_enabled' => true,
                     ]);
 
                     $inventory->outlets()->attach($outletIds);
@@ -99,6 +100,7 @@ class CreateItem extends CreateRecord
                     'updated_by_id' => $staff?->id,
                     'selling_price' => $item->price ?? 0,
                     'category_id' => $item->category_id,
+                    'is_enabled' => true,
                 ]);
 
                 $inventory->outlets()->attach($outletIds);
