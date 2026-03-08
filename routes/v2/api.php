@@ -12,6 +12,7 @@ use App\Http\Controllers\api\v1\DepartmentPrinterController;
 use App\Http\Controllers\api\v1\DiscountController;
 use App\Http\Controllers\api\v1\DiscountItemController;
 use App\Http\Controllers\api\v1\DiscountOutletController;
+use App\Http\Controllers\api\v1\DiscountSaleItemController;
 use App\Http\Controllers\api\v1\EmailController;
 use App\Http\Controllers\api\v1\CompanyFeatureController;
 use App\Http\Controllers\api\v1\FeatureController;
@@ -133,6 +134,8 @@ Route::prefix('v2')->name('v2.')->group(function () {
         Route::get('discount-items/{id}', [DiscountItemController::class, 'show'])->name('showDiscountItem');
         Route::get('discount-outlet/list', [DiscountOutletController::class, 'list'])->name('listDiscountOutlet');
         Route::get('discount-outlet/{id}', [DiscountOutletController::class, 'show'])->name('showDiscountOutlet');
+        Route::get('discount-sale-items/list', [DiscountSaleItemController::class, 'list'])->name('listDiscountSaleItems');
+        Route::get('discount-sale-items/{id}', [DiscountSaleItemController::class, 'show'])->name('showDiscountSaleItem');
 
         // Inventory and Suppliers
         Route::get('inventories/list', [InventoryController::class, 'list'])->name('listInventories');
