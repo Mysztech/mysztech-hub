@@ -77,9 +77,7 @@ class PermissionController extends Controller
 
     public function list2()
     {
-
         try {
-
             // Get POS permission names using the accessor
             $permissionNames = auth()->user()->pos_permissions;
 

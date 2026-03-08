@@ -53,7 +53,7 @@ class Discount extends Model
 
     public function categories(): BelongsToMany
     {
-        return $this->belongsToMany(Category::class)->using(DiscountCategory::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(Category::class)->using(CategoryDiscount::class)->withTimestamps(); //->withPivot(['id'])
     }
 
 
