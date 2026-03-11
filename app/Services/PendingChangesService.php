@@ -107,7 +107,7 @@ class PendingChangesService extends Controller
             }
         } catch (Exception $e) {
             // If we can't instantiate the model or access appends, just return original data
-            Log::warning("Could not filter appended attributes for model {$modelClass}: ".$e->getMessage());
+            Log::warning("Could not filter appended attributes for model {$modelClass}: " . $e->getMessage());
         }
 
         return $data;
@@ -179,10 +179,9 @@ class PendingChangesService extends Controller
             }
 
             return $sanitizedData;
-
         } catch (Exception $e) {
             // If we can't sanitize, log warning and return original data
-            Log::warning("Could not sanitize data for model {$modelClass}: ".$e->getMessage());
+            Log::warning("Could not sanitize data for model {$modelClass}: " . $e->getMessage());
 
             return $data;
         }
@@ -270,7 +269,7 @@ class PendingChangesService extends Controller
                                 break;
                         }
 
-                        if ($result) {
+                        if ($result !== false) {
                             $processedChanges[] = [
                                 'id' => $id,
                                 'model_name' => $modelName,
@@ -293,7 +292,7 @@ class PendingChangesService extends Controller
                 $this->runCallbacks($this->afterProcessCallbacks);
 
                 $message = empty($errors)
-                    ? ($this->successMessage ?? 'Successfully processed '.count($processedChanges).' changes')
+                    ? ($this->successMessage ?? 'Successfully processed ' . count($processedChanges) . ' changes')
                     : 'Processed with some errors';
 
                 return $this->return_api(
@@ -358,7 +357,7 @@ class PendingChangesService extends Controller
         }
 
         // Otherwise, assume it's in the App\Models namespace
-        return 'App\\Models\\'.$modelName;
+        return 'App\\Models\\' . $modelName;
     }
 
     /**
@@ -487,7 +486,7 @@ class PendingChangesService extends Controller
             }
         } catch (Exception $e) {
             // Log the error for debugging
-            Log::error('Error in handleCreate: '.$e->getMessage(), [
+            Log::error('Error in handleCreate: ' . $e->getMessage(), [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
                 'data' => $data,
@@ -610,7 +609,7 @@ class PendingChangesService extends Controller
             }
         } catch (Exception $e) {
             // Log the error for debugging
-            Log::error('Error in handleUpdate: '.$e->getMessage(), [
+            Log::error('Error in handleUpdate: ' . $e->getMessage(), [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
                 'data' => $data,
@@ -670,7 +669,7 @@ class PendingChangesService extends Controller
             }
         } catch (Exception $e) {
             // Log the error for debugging
-            Log::error('Error in handleDelete: '.$e->getMessage(), [
+            Log::error('Error in handleDelete: ' . $e->getMessage(), [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
             ]);
