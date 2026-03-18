@@ -52,7 +52,7 @@ class EmailController extends Controller
             return $this->return_api(
                 true,
                 Response::HTTP_OK,
-                "Receipt email queued successfully",
+                "The receipt email is being sent and should arrive shortly.",
                 null,
                 null,
             );
