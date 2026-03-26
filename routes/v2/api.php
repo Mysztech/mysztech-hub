@@ -101,16 +101,16 @@ Route::prefix('v2')->name('v2.')->group(function () {
         Route::post('change-password', [ForgotPasswordController::class, 'changePassword'])->name('changePassword');
     });
 
+    // App Versions
+    Route::get('app-versions/list', [AppVersionController::class, 'list'])->name('listAppVersions');
+    Route::get('app-versions/{id}', [AppVersionController::class, 'show'])->name('showAppVersion');
+
     // Protected routes
     Route::middleware('auth:sanctum')->group(function () {
         // To logout
         Route::get('logout', [AuthController::class, 'logout']);
 
         Route::post('login-pin', [AuthController::class, 'loginPin']);
-
-        // App Versions
-        Route::get('app-versions/list', [AppVersionController::class, 'list'])->name('listAppVersions');
-        Route::get('app-versions/{id}', [AppVersionController::class, 'show'])->name('showAppVersion');
 
         // Cash Management
         Route::get('cash-managements/list', [CashManagementController::class, 'list'])->name('listCashManagements');
