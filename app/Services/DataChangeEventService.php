@@ -57,31 +57,33 @@ class DataChangeEventService
         // Prepare model data with appropriate resource
         $modelData = $this->prepareModelData($model, $resourceClass);
 
-        // Dispatch events to all relevant shifts
-        foreach ($shiftIds as $shiftId) {
-            if (! $shiftId) {
-                continue; // Skip null or empty shift IDs
-            }
+        // Filter out null or empty shift IDs
+        $shiftIds = array_filter($shiftIds, fn($id) => !empty($id));
 
-            // Convert JsonResource to array if needed
-            $modelDataForEvent = $modelData;
-            if ($modelData instanceof JsonResource) {
-                $modelDataForEvent = $modelData->toArray(request());
-            }
-
-            // Prepare event data
-            $eventData = [
-                'event' => $event,
-                'modelName' => $modelName,
-                'model' => $modelDataForEvent,
-            ];
-
-            // Check payload size and optimize if needed (8KB limit for Pusher)
-            $eventData = $this->optimizePayloadSize($eventData, $model);
-
-            // Dispatch the event
-            DataChangeOnServer::dispatch($shiftId, $eventData);
+        // If no valid shift IDs, return early
+        if (empty($shiftIds)) {
+            return;
         }
+
+        // Convert JsonResource to array if needed (do this ONCE, not per shift)
+        $modelDataForEvent = $modelData;
+        if ($modelData instanceof JsonResource) {
+            $modelDataForEvent = $modelData->toArray(request());
+        }
+
+        // Prepare event data (do this ONCE, not per shift)
+        $eventData = [
+            'event' => $event,
+            'modelName' => $modelName,
+            'model' => $modelDataForEvent,
+        ];
+
+        // Check payload size and optimize if needed (8KB limit for Pusher)
+        $eventData = $this->optimizePayloadSize($eventData, $model);
+
+        // Dispatch a SINGLE event to ALL shifts (batch broadcasting)
+        // Pusher will broadcast to multiple channels in one API call
+        DataChangeOnServer::dispatch($shiftIds, $eventData);
     }
 
     /**

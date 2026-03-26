@@ -22,7 +22,7 @@ class DataChangeOnServer implements ShouldBroadcast, ShouldDispatchAfterCommit
      * Create a new event instance.
      */
     public function __construct(
-        public String $shiftId,
+        public string|array $shiftId,
         public array $data,
     ) {}
 
@@ -33,9 +33,17 @@ class DataChangeOnServer implements ShouldBroadcast, ShouldDispatchAfterCommit
      */
     public function broadcastOn(): array
     {
-        return [
-            new PrivateChannel('shift-' . $this->shiftId),
-        ];
+        // Support both single shift ID (backward compatibility) and array of shift IDs (batch broadcasting)
+        $shiftIds = is_array($this->shiftId) ? $this->shiftId : [$this->shiftId];
+
+        $channels = [];
+        foreach ($shiftIds as $shiftId) {
+            if ($shiftId) {
+                $channels[] = new PrivateChannel('shift-' . $shiftId);
+            }
+        }
+
+        return $channels;
     }
 
     /**
