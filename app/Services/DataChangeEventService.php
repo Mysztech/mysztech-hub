@@ -259,22 +259,33 @@ class DataChangeEventService
 
     /**
      * Get all active shifts across all companies
+     * Returns only the latest shift per active device
      *
      * @return array Array of all active shift IDs
      */
     private function getAllActiveShifts(): array
     {
-        // Get all active shifts (shifts that are not closed)
-        $shiftIds = Shift::whereNull('closed_at')
-            ->withoutGlobalScopes()
-            ->whereHas('posDevice', function ($query) {
-                $query->withoutGlobalScopes();
-                $query->where('is_active', true);
-            })
-            ->pluck('id')
-            ->toArray();
+        $shiftIds = [];
 
-        return array_unique($shiftIds);
+        // Get all active POS devices across all companies
+        $activePosDevices = \App\Models\PosDevice::withoutGlobalScopes()
+            ->where('is_active', true)
+            ->get();
+
+        // For each active device, get only the latest unclosed shift
+        foreach ($activePosDevices as $posDevice) {
+            $latestShift = Shift::where('pos_device_id', $posDevice->id)
+                ->whereNull('closed_at')
+                ->withoutGlobalScopes()
+                ->latest()
+                ->first();
+
+            if ($latestShift) {
+                $shiftIds[] = $latestShift->id;
+            }
+        }
+
+        return $shiftIds;
     }
 
     /**
