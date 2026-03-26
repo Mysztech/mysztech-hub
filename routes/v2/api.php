@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\api\v1\AppVersionController;
 use App\Http\Controllers\api\v1\AuthController;
 use App\Http\Controllers\api\v1\CashDrawerLogController;
 use App\Http\Controllers\api\v1\CashManagementController;
@@ -106,6 +107,10 @@ Route::prefix('v2')->name('v2.')->group(function () {
         Route::get('logout', [AuthController::class, 'logout']);
 
         Route::post('login-pin', [AuthController::class, 'loginPin']);
+
+        // App Versions
+        Route::get('app-versions/list', [AppVersionController::class, 'list'])->name('listAppVersions');
+        Route::get('app-versions/{id}', [AppVersionController::class, 'show'])->name('showAppVersion');
 
         // Cash Management
         Route::get('cash-managements/list', [CashManagementController::class, 'list'])->name('listCashManagements');
