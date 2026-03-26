@@ -507,13 +507,20 @@ class ItemResource extends Resource
             ->columns([
                 TextColumn::make('name')
                     ->sortable()
-                    ->searchable(),
+                    ->searchable(query: function ($query, $search) {
+                        return $query->where('items.name', 'like', "%{$search}%");
+                    }),
                 // ->description(fn($record) => $record->description ?? null)
                 // ->words(2)
                 // ->wrap(),
                 TextColumn::make('category.name')
                     ->sortable()
-                    ->placeholder('Uncategorized')->searchable(),
+                    ->placeholder('Uncategorized')
+                    ->searchable(query: function ($query, $search) {
+                        return $query->orWhereHas('category', function ($q) use ($search) {
+                            $q->where('categories.name', 'like', "%{$search}%");
+                        });
+                    }),
                 TextColumn::make('price')
                     ->placeholder('Not set')
                     ->sortable()->numeric(
@@ -531,7 +538,9 @@ class ItemResource extends Resource
                 TextColumn::make('sku')
                     ->wrap()
                     ->placeholder('N/A')
-                    ->searchable(),
+                    ->searchable(query: function ($query, $search) {
+                        return $query->where('items.sku', 'like', "%{$search}%");
+                    }),
                 ToggleColumn::make('tracking_enabled')
                     ->label('Tracking')
                     ->sortable()
