@@ -12,8 +12,14 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
 class InventoryOutlet extends Pivot
 {
     use HasFactory;
-    
+
     protected $table = 'inventory_outlet';
+
+    // Disable auto-incrementing since we use composite keys
+    public $incrementing = false;
+
+    // No single primary key - using composite key (inventory_id, outlet_id)
+    protected $primaryKey = null;
 
     protected $fillable = [
         'outlet_id',

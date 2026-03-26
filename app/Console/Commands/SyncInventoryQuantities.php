@@ -69,7 +69,7 @@ class SyncInventoryQuantities extends Command
             } else {
                 $totalUpdated++;
                 $difference = $latestStockAfter - $currentQuantity;
-                
+
                 $discrepancies[] = [
                     'inventory_outlet_id' => $inventoryOutlet->id,
                     'inventory_name' => $inventoryName,
@@ -87,9 +87,14 @@ class SyncInventoryQuantities extends Command
                 $this->line("  Last transaction: {$discrepancies[count($discrepancies) - 1]['last_transaction_date']}");
 
                 if (!$dryRun) {
-                    // Update the current_quantity
-                    $inventoryOutlet->current_quantity = $latestStockAfter;
-                    $inventoryOutlet->save();
+                    // Update the current_quantity using direct query since this is a composite key table
+                    DB::table('inventory_outlet')
+                        ->where('inventory_id', $inventoryOutlet->inventory_id)
+                        ->where('outlet_id', $inventoryOutlet->outlet_id)
+                        ->update([
+                            'current_quantity' => $latestStockAfter,
+                            'updated_at' => now(),
+                        ]);
                     $this->info("  → Updated to {$latestStockAfter}");
                 } else {
                     $this->comment("  [DRY RUN] Would update to {$latestStockAfter}");
