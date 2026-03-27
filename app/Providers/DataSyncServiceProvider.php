@@ -61,11 +61,6 @@ class DataSyncServiceProvider extends ServiceProvider
     {
         // Register created event
         $modelClass::created(function ($model) {
-            // Skip if Filament is handling this event - check global flag
-            if (isset($GLOBALS['filament_handling_events']) && $GLOBALS['filament_handling_events'] === true) {
-                return;
-            }
-
             // Skip if this is a Filament request - will be handled by FilamentDataSyncProvider
             if ($this->isFilamentRequest()) {
                 return;
@@ -76,46 +71,18 @@ class DataSyncServiceProvider extends ServiceProvider
 
         // Register updated event
         $modelClass::updated(function ($model) {
-            // Skip if Filament is handling this event - check global flag
-            if (isset($GLOBALS['filament_handling_events']) && $GLOBALS['filament_handling_events'] === true) {
-                Log::debug('DataSyncServiceProvider: Skipped (flag set)', [
-                    'model' => get_class($model),
-                    'id' => $model->id
-                ]);
-                return;
-            }
-
             // Skip if this is a Filament request - will be handled by FilamentDataSyncProvider
             if ($this->isFilamentRequest()) {
-                Log::debug('DataSyncServiceProvider: Skipped (Filament request)', [
-                    'model' => get_class($model),
-                    'id' => $model->id
-                ]);
                 return;
             }
 
-            Log::debug('DataSyncServiceProvider: Dispatching updated event', [
-                'model' => get_class($model),
-                'id' => $model->id,
-                'route' => request()->route() ? request()->route()->getName() : 'no-route'
-            ]);
             $this->dispatchDataChangeEvent($model, 'updated');
         });
 
         // Register deleted event
         $modelClass::deleted(function ($model) {
-            // Skip if Filament is handling this event - check global flag
-            if (isset($GLOBALS['filament_handling_events']) && $GLOBALS['filament_handling_events'] === true) {
-                return;
-            }
-
             // For deleted events, we don't skip Filament requests
             // This ensures deleted events are always dispatched regardless of the source
-            // Log::debug('DataSyncServiceProvider: Model deleted event triggered', [
-            //     'model_class' => get_class($model),
-            //     'model_id' => $model->id ?? 'unknown',
-            //     'is_filament_request' => $this->isFilamentRequest()
-            // ]);
 
             $this->dispatchDataChangeEvent($model, 'deleted');
         });
@@ -156,11 +123,6 @@ class DataSyncServiceProvider extends ServiceProvider
 
         // For deleted events, we need to dispatch immediately before the model is gone
         if ($event === 'deleted') {
-            Log::debug('DataSyncServiceProvider: Dispatching deleted event immediately', [
-                'model_class' => $modelClass,
-                'model_id' => $model->id ?? 'unknown',
-                'event' => $event
-            ]);
 
             app(DataChangeEventService::class)
                 ->dispatchDataChangeEvent($model, $event);
@@ -172,11 +134,6 @@ class DataSyncServiceProvider extends ServiceProvider
             // Get a fresh instance with all relationships loaded
             $freshModel = $model->fresh();
             if ($freshModel) {
-                Log::debug('DataSyncServiceProvider: Dispatching delayed event', [
-                    'model_class' => $modelClass,
-                    'model_id' => $model->id ?? 'unknown',
-                    'event' => $event
-                ]);
 
                 app(DataChangeEventService::class)
                     ->dispatchDataChangeEvent($freshModel, $event);
