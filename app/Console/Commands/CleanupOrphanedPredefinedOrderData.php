@@ -119,9 +119,7 @@ class CleanupOrphanedPredefinedOrderData extends Command
                 } else {
                     // Delete the sale (cascade should handle related data)
                     // Disable deleted models tracking to avoid duplicate key errors
-                    Sale::withoutKeepingDeletedModels(function () use ($sale) {
-                        $sale->delete();
-                    });
+                    $sale->deleteWithoutKeeping();
                     $this->line("  ✓ Deleted sale and related data");
                 }
 
