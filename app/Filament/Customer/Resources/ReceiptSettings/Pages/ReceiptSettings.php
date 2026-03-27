@@ -89,8 +89,8 @@ class ReceiptSettings extends Page implements HasForms
                                 // Create ImageManager instance with GD driver
                                 $manager = new ImageManager(new Driver());
 
-                                // Load and manipulate image - use path() method instead of getRealPath()
-                                $image = $manager->read($file->path())
+                                // Load and manipulate image - read from file contents
+                                $image = $manager->read($file->get())
                                     ->scale(width: 200, height: 200)
                                     ->greyscale()
                                     ->toJpeg(quality: 85);
