@@ -41,11 +41,15 @@ class FilamentDataSyncProvider extends ServiceProvider
             // Set global flag to indicate Filament is handling events
             // This prevents DataSyncServiceProvider from duplicating events
             $GLOBALS['filament_handling_events'] = true;
+            Log::debug('FilamentDataSyncProvider: Flag set, Filament is serving');
 
             // This hook runs after a record is created in Filament
             Filament::registerRenderHook(
                 'panels::page.create-record.after-create',
                 function ($record) use ($trackedModelMap) {
+                    Log::debug('FilamentDataSyncProvider: Create hook triggered', [
+                        'record' => $record ? get_class($record) : 'null'
+                    ]);
                     $this->handleModelChange($record, 'created', $trackedModelMap);
                     return null;
                 }
@@ -55,6 +59,10 @@ class FilamentDataSyncProvider extends ServiceProvider
             Filament::registerRenderHook(
                 'panels::page.edit-record.after-save',
                 function ($record) use ($trackedModelMap) {
+                    Log::debug('FilamentDataSyncProvider: Edit hook triggered', [
+                        'record' => $record ? get_class($record) : 'null',
+                        'id' => $record ? ($record->id ?? 'no-id') : 'null'
+                    ]);
                     $this->handleModelChange($record, 'updated', $trackedModelMap);
                     return null;
                 }
@@ -94,11 +102,16 @@ class FilamentDataSyncProvider extends ServiceProvider
 
         // Listen for database transactions to detect when Filament has completed saving
         DB::afterCommit(function () {
+            Log::debug('FilamentDataSyncProvider: DB afterCommit triggered', [
+                'is_filament' => $this->isFilamentRequest(),
+                'has_pending' => isset($GLOBALS['filament_pending_model_events']),
+                'pending_count' => isset($GLOBALS['filament_pending_model_events']) ? count($GLOBALS['filament_pending_model_events']) : 0
+            ]);
+
             // This runs after a database transaction is committed
             // At this point, all relationships should be saved
             if ($this->isFilamentRequest() && isset($GLOBALS['filament_pending_model_events'])) {
-                // Set flag to prevent DataSyncServiceProvider from also dispatching
-                $GLOBALS['filament_handling_events'] = true;
+                Log::debug('FilamentDataSyncProvider: Processing pending events');
 
                 // Sort events by timestamp to ensure proper order
                 uasort($GLOBALS['filament_pending_model_events'], function ($a, $b) {
@@ -129,6 +142,7 @@ class FilamentDataSyncProvider extends ServiceProvider
                 // Clear the pending events and flag
                 unset($GLOBALS['filament_pending_model_events']);
                 unset($GLOBALS['filament_handling_events']);
+                Log::debug('FilamentDataSyncProvider: Cleared pending events and flag');
             }
         });
     }
