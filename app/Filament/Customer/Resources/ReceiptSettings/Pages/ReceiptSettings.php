@@ -14,6 +14,10 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Illuminate\Support\Facades\Storage;
+use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\ImageManager;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Throwable;
 
 class ReceiptSettings extends Page implements HasForms
@@ -67,18 +71,9 @@ class ReceiptSettings extends Page implements HasForms
                             }),
 
                         FileUpload::make('printed_logo')
-                            // ->hidden(fn($get) => $get('outlet_id') == null)
                             ->required()
                             ->nullable()
-                            ->moveFiles()
                             ->image()
-                            ->imageResizeMode('contain')
-                            ->imageCropAspectRatio('1:1')
-                            ->imageResizeTargetWidth('225')
-                            ->imageResizeTargetHeight('225')
-                            // ->afterStateUpdated(function ($state) {
-
-                            // })
                             ->maxSize(10024)
                             ->disk('receipt')
                             ->downloadable()
@@ -86,22 +81,25 @@ class ReceiptSettings extends Page implements HasForms
                             ->visibility('public')
                             ->storeFileNamesIn('printed_logo_name')
                             ->directory(auth()->user()->staff->company_id . '/receipt-setting')
-                            ->hint('Allowed file: jpg, jpeg, png'),
+                            ->saveUploadedFileUsing(function (TemporaryUploadedFile $file, $get): ?string {
+                                $directory = auth()->user()->staff->company_id . '/receipt-setting';
+                                $filename = uniqid() . '.jpg';
+                                $path = $directory . '/' . $filename;
 
-                        FileUpload::make('emailed_logo')
-                            ->required()
-                            ->nullable()
-                            ->moveFiles()
-                            ->image()
-                            ->imageResizeMode('contain')
-                            ->imageCropAspectRatio('1:1')
-                            ->imageResizeTargetWidth('225')
-                            ->imageResizeTargetHeight('225')
-                            ->maxSize(10024)
-                            ->disk('receipt')
-                            ->downloadable()
-                            ->openable()
-                            ->visibility('public')
+                                // Create ImageManager instance with GD driver
+                                $manager = new ImageManager(new Driver());
+
+                                // Load and manipulate image
+                                $image = $manager->read($file->getRealPath())
+                                    ->scale(width: 200, height: 200)
+                                    ->greyscale()
+                                    ->toJpeg(quality: 85);
+
+                                // Save to storage
+                                Storage::disk('receipt')->put($path, (string) $image);
+
+                                return $path;
+                            })
                             ->storeFileNamesIn('emailed_logo_name')
                             ->directory(auth()->user()->staff->company_id . '/receipt-setting')
                             ->hint('Allowed file: jpg, jpeg, png')
