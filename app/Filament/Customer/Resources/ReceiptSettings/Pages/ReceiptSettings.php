@@ -100,6 +100,22 @@ class ReceiptSettings extends Page implements HasForms
 
                                 return $path;
                             })
+                            ->hint('Allowed file: jpg, jpeg, png (max 10MB). Will be compressed and converted to grayscale for optimal printing.'),
+
+                        FileUpload::make('emailed_logo')
+                            ->required()
+                            ->nullable()
+                            ->moveFiles()
+                            ->image()
+                            ->imageResizeMode('contain')
+                            ->imageCropAspectRatio('1:1')
+                            ->imageResizeTargetWidth('225')
+                            ->imageResizeTargetHeight('225')
+                            ->maxSize(10024)
+                            ->disk('receipt')
+                            ->downloadable()
+                            ->openable()
+                            ->visibility('public')
                             ->storeFileNamesIn('emailed_logo_name')
                             ->directory(auth()->user()->staff->company_id . '/receipt-setting')
                             ->hint('Allowed file: jpg, jpeg, png')
