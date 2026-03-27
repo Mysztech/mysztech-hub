@@ -93,6 +93,9 @@ class FilamentDataSyncProvider extends ServiceProvider
             // This runs after a database transaction is committed
             // At this point, all relationships should be saved
             if ($this->isFilamentRequest() && isset($GLOBALS['filament_pending_model_events'])) {
+                // Set flag to prevent DataSyncServiceProvider from also dispatching
+                $GLOBALS['filament_handling_events'] = true;
+
                 // Sort events by timestamp to ensure proper order
                 uasort($GLOBALS['filament_pending_model_events'], function ($a, $b) {
                     return $a['timestamp'] <=> $b['timestamp'];
@@ -119,8 +122,9 @@ class FilamentDataSyncProvider extends ServiceProvider
                     }
                 }
 
-                // Clear the pending events
+                // Clear the pending events and flag
                 unset($GLOBALS['filament_pending_model_events']);
+                unset($GLOBALS['filament_handling_events']);
             }
         });
     }
@@ -146,6 +150,9 @@ class FilamentDataSyncProvider extends ServiceProvider
         if (!isset($trackedModelMap[$modelBaseName])) {
             return;
         }
+
+        // Set flag to prevent DataSyncServiceProvider from handling Eloquent events
+        $GLOBALS['filament_handling_events'] = true;
 
         Log::debug('FilamentDataSyncProvider: Queueing model for data change event', [
             'model_class' => $modelClass,
