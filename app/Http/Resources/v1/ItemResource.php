@@ -11,7 +11,7 @@ class ItemResource extends BaseResource
      * Transform the resource into an array.
      *
      * @return array<string, mixed>
-     */
+    */
     public function toArray($request)
     {
         return [
@@ -34,8 +34,8 @@ class ItemResource extends BaseResource
             'inventory_id' => ($this->tracking_enabled && !$this->variants_enabled)
                 ? $this->inventory_id
                 : null,
-            'created_at' => $this->formatTimestamp($this->created_at),
-            'updated_at' => $this->formatTimestamp($this->updated_at),
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
         ];
     }
 }
