@@ -38,6 +38,10 @@ class FilamentDataSyncProvider extends ServiceProvider
 
         // Register a callback to be executed after Filament saves a record
         Filament::serving(function () use ($trackedModelMap) {
+            // Set global flag to indicate Filament is handling events
+            // This prevents DataSyncServiceProvider from duplicating events
+            $GLOBALS['filament_handling_events'] = true;
+
             // This hook runs after a record is created in Filament
             Filament::registerRenderHook(
                 'panels::page.create-record.after-create',
@@ -150,9 +154,6 @@ class FilamentDataSyncProvider extends ServiceProvider
         if (!isset($trackedModelMap[$modelBaseName])) {
             return;
         }
-
-        // Set flag to prevent DataSyncServiceProvider from handling Eloquent events
-        $GLOBALS['filament_handling_events'] = true;
 
         Log::debug('FilamentDataSyncProvider: Queueing model for data change event', [
             'model_class' => $modelClass,

@@ -78,14 +78,27 @@ class DataSyncServiceProvider extends ServiceProvider
         $modelClass::updated(function ($model) {
             // Skip if Filament is handling this event - check global flag
             if (isset($GLOBALS['filament_handling_events']) && $GLOBALS['filament_handling_events'] === true) {
+                Log::debug('DataSyncServiceProvider: Skipped (flag set)', [
+                    'model' => get_class($model),
+                    'id' => $model->id
+                ]);
                 return;
             }
 
             // Skip if this is a Filament request - will be handled by FilamentDataSyncProvider
             if ($this->isFilamentRequest()) {
+                Log::debug('DataSyncServiceProvider: Skipped (Filament request)', [
+                    'model' => get_class($model),
+                    'id' => $model->id
+                ]);
                 return;
             }
 
+            Log::debug('DataSyncServiceProvider: Dispatching updated event', [
+                'model' => get_class($model),
+                'id' => $model->id,
+                'route' => request()->route() ? request()->route()->getName() : 'no-route'
+            ]);
             $this->dispatchDataChangeEvent($model, 'updated');
         });
 
@@ -143,11 +156,11 @@ class DataSyncServiceProvider extends ServiceProvider
 
         // For deleted events, we need to dispatch immediately before the model is gone
         if ($event === 'deleted') {
-            // Log::debug('DataSyncServiceProvider: Dispatching deleted event immediately', [
-            //     'model_class' => $modelClass,
-            //     'model_id' => $model->id ?? 'unknown',
-            //     'event' => $event
-            // ]);
+            Log::debug('DataSyncServiceProvider: Dispatching deleted event immediately', [
+                'model_class' => $modelClass,
+                'model_id' => $model->id ?? 'unknown',
+                'event' => $event
+            ]);
 
             app(DataChangeEventService::class)
                 ->dispatchDataChangeEvent($model, $event);
@@ -159,11 +172,11 @@ class DataSyncServiceProvider extends ServiceProvider
             // Get a fresh instance with all relationships loaded
             $freshModel = $model->fresh();
             if ($freshModel) {
-                // Log::debug('DataSyncServiceProvider: Dispatching delayed event', [
-                //     'model_class' => $modelClass,
-                //     'model_id' => $model->id ?? 'unknown',
-                //     'event' => $event
-                // ]);
+                Log::debug('DataSyncServiceProvider: Dispatching delayed event', [
+                    'model_class' => $modelClass,
+                    'model_id' => $model->id ?? 'unknown',
+                    'event' => $event
+                ]);
 
                 app(DataChangeEventService::class)
                     ->dispatchDataChangeEvent($freshModel, $event);
