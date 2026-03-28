@@ -28,7 +28,6 @@ class SaleResource extends BaseResource
             'name' => $this->name,
             'remarks' => $this->remarks,
             'total_price' => $this->total_price,
-            'sale_item_count' => $this->sale_item_count,
             'charged_at' => $this->charged_at,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,

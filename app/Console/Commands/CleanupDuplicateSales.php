@@ -93,7 +93,7 @@ class CleanupDuplicateSales extends Command
             $this->line("  {$column}: {$columnValue}");
             $this->line("  Created: {$sale->created_at}");
             $this->line("  Total Price: {$sale->total_price}");
-            $this->line("  Sale Items: {$sale->sale_item_count}");
+            $this->line("  Sale Items: {$sale->saleItems()->count()}");
 
             if ($dryRun) {
                 $this->line("  [DRY RUN] Would delete this sale");

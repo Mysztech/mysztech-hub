@@ -36,7 +36,6 @@ class Sale extends Model
         'name',
         'remarks',
         'total_price',
-        'sale_item_count',
         'charged_at',
         'created_at',
         'updated_at',
@@ -95,13 +94,5 @@ class Sale extends Model
     public function saleItems()
     {
         return $this->hasMany(SaleItem::class);
-    }
-
-    protected function saleItemCount(): Attribute
-    {
-        return Attribute::make(
-            get: fn($value) => $value ?? $this->saleItems()->count(),
-            set: fn($value) => $value,
-        );
     }
 }
