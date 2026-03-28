@@ -58,6 +58,15 @@ class AppVersionResource extends Resource
                             ->rows(4)
                             ->placeholder('Describe the changes or features in this version')
                             ->columnSpanFull(),
+
+                        TextInput::make('download_url')
+                            ->label('Download URL')
+                            ->nullable()
+                            ->url()
+                            ->maxLength(255)
+                            ->placeholder('https://example.com/app-v1.0.0.apk')
+                            ->helperText('Enter the URL where this app version can be downloaded')
+                            ->columnSpanFull(),
                     ])
                     ->columns(2),
 
@@ -107,6 +116,13 @@ class AppVersionResource extends Resource
                     })
                     ->placeholder('No description'),
 
+                TextColumn::make('download_url')
+                    ->label('Download URL')
+                    ->limit(40)
+                    ->url(fn($record) => $record->download_url, shouldOpenInNewTab: true)
+                    ->placeholder('No download URL')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('valid_from')
                     ->label('Valid From')
                     ->date('d/m/Y')
@@ -122,35 +138,35 @@ class AppVersionResource extends Resource
                         if (!$record->valid_until) {
                             return 'success'; // No expiration = always active
                         }
-                        
+
                         $now = now()->startOfDay();
                         $validUntil = Carbon::parse($record->valid_until)->startOfDay();
-                        
+
                         if ($validUntil->isPast()) {
                             return 'danger'; // Expired
                         }
-                        
+
                         // Calculate days from now until valid_until
                         $daysUntilExpiration = $now->diffInDays($validUntil, false);
-                        
+
                         if ($daysUntilExpiration <= 7 && $daysUntilExpiration >= 0) {
                             return 'warning'; // Expiring within 7 days
                         }
-                        
+
                         return 'success'; // Active
                     })
                     ->formatStateUsing(function ($state, $record): string {
                         if (!$state) {
                             return 'Active';
                         }
-                        
+
                         $now = now()->startOfDay();
                         $validUntil = Carbon::parse($state)->startOfDay();
-                        
+
                         if ($validUntil->isPast()) {
                             return 'Expired';
                         }
-                        
+
                         return $validUntil->format('d/m/Y');
                     }),
 
@@ -163,19 +179,21 @@ class AppVersionResource extends Resource
             ->filters([
                 Filter::make('active')
                     ->label('Active Versions')
-                    ->query(fn (Builder $query): Builder => $query
-                        ->where(function ($q) {
-                            $q->whereNull('valid_until')
-                              ->orWhere('valid_until', '>=', now());
-                        })
-                        ->where('valid_from', '<=', now())
+                    ->query(
+                        fn(Builder $query): Builder => $query
+                            ->where(function ($q) {
+                                $q->whereNull('valid_until')
+                                    ->orWhere('valid_until', '>=', now());
+                            })
+                            ->where('valid_from', '<=', now())
                     ),
 
                 Filter::make('expired')
                     ->label('Expired Versions')
-                    ->query(fn (Builder $query): Builder => $query
-                        ->whereNotNull('valid_until')
-                        ->where('valid_until', '<', now())
+                    ->query(
+                        fn(Builder $query): Builder => $query
+                            ->whereNotNull('valid_until')
+                            ->where('valid_until', '<', now())
                     ),
 
                 Filter::make('valid_from')
@@ -189,11 +207,11 @@ class AppVersionResource extends Resource
                         return $query
                             ->when(
                                 $data['from'],
-                                fn (Builder $query, $date): Builder => $query->whereDate('valid_from', '>=', $date),
+                                fn(Builder $query, $date): Builder => $query->whereDate('valid_from', '>=', $date),
                             )
                             ->when(
                                 $data['until'],
-                                fn (Builder $query, $date): Builder => $query->whereDate('valid_from', '<=', $date),
+                                fn(Builder $query, $date): Builder => $query->whereDate('valid_from', '<=', $date),
                             );
                     })
                     ->indicateUsing(function (array $data): array {

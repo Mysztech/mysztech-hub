@@ -16,6 +16,7 @@ class AppVersion extends Model
     protected $fillable = [
         'version_number',
         'description',
+        'download_url',
         'valid_from',
         'valid_until',
     ];

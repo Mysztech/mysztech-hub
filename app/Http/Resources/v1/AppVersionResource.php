@@ -18,6 +18,7 @@ class AppVersionResource extends BaseResource
             'id' => $this->id,
             'version_number' => $this->version_number,
             'description' => $this->description,
+            'download_url' => $this->download_url,
             'valid_from' => $this->valid_from,
             'valid_until' => $this->valid_until,
             'created_at' => $this->created_at,
