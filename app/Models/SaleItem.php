@@ -61,17 +61,6 @@ class SaleItem extends Model
         'variant_option_json' => 'array'
     ];
 
-    protected static function booted()
-    {
-        static::saved(function ($saleItem) {
-            $saleItem->sale->updateSaleItemCount();
-        });
-
-        static::deleted(function ($saleItem) {
-            $saleItem->sale->updateSaleItemCount();
-        });
-    }
-
     public function sale()
     {
         return $this->belongsTo(Sale::class);

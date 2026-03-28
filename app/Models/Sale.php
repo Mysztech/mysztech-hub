@@ -97,12 +97,6 @@ class Sale extends Model
         return $this->hasMany(SaleItem::class);
     }
 
-    public function updateSaleItemCount(): void
-    {
-        $this->sale_item_count = $this->saleItems()->count();
-        $this->saveQuietly();
-    }
-
     protected function saleItemCount(): Attribute
     {
         return Attribute::make(
