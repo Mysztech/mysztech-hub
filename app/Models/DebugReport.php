@@ -67,7 +67,7 @@ class DebugReport extends Model
             return null;
         }
 
-        return env('APP_URL') . '/debug-report/serve/' . $this->log_file_path;
+        return Storage::disk('debug_report')->url($this->log_file_path);
     }
 
     public function getLogFileSizeHumanAttribute(): string
