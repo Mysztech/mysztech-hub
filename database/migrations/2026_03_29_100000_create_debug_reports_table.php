@@ -19,7 +19,7 @@ return new class extends Migration
 
             // Issue details
             $table->text('issue_description');
-            $table->string('status')->default('pending')->index(); // pending, investigating, resolved
+            $table->string('status')->default('pending'); // pending, investigating, resolved
 
             // App information
             $table->string('app_version')->nullable();
