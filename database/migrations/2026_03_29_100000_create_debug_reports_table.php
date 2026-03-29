@@ -12,10 +12,10 @@ return new class extends Migration
             $table->id();
 
             // User and device information
-            $table->foreignId('user_id')->nullable()->constrained('users')->onDelete('set null');
+            $table->foreignUlid('user_id')->nullable()->constrained('users')->onDelete('set null');
             $table->string('user_name')->nullable();
             $table->string('device_id')->nullable()->index();
-            $table->foreignId('outlet_id')->nullable()->constrained('outlets')->onDelete('set null');
+            $table->foreignUlid('outlet_id')->nullable()->constrained('outlets')->onDelete('set null');
 
             // Issue details
             $table->text('issue_description');
@@ -40,7 +40,7 @@ return new class extends Migration
 
             // Admin notes
             $table->text('admin_notes')->nullable();
-            $table->foreignId('assigned_to')->nullable()->constrained('users')->onDelete('set null');
+            $table->foreignUlid('assigned_to')->nullable()->constrained('users')->onDelete('set null');
 
             $table->timestamps();
             $table->softDeletes(); // For archiving old reports
