@@ -41,7 +41,7 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => env('APP_URL').'/storage',
+            'url' => env('APP_URL') . '/storage',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
@@ -63,7 +63,7 @@ return [
         'receipt' => [
             'driver' => 'local',
             'root' => storage_path('app'),
-            'url' => env('APP_URL').'/img/receipt/serve',
+            'url' => env('APP_URL') . '/img/receipt/serve',
             'visibility' => 'public',
             'throw' => false,
         ],
@@ -71,7 +71,7 @@ return [
         'slideshow' => [
             'driver' => 'local',
             'root' => storage_path('app'),
-            'url' => env('APP_URL').'/img/slideshow/serve',
+            'url' => env('APP_URL') . '/img/slideshow/serve',
             'visibility' => 'public',
             'throw' => false,
         ],
@@ -79,7 +79,15 @@ return [
         'item' => [
             'driver' => 'local',
             'root' => storage_path('app'),
-            'url' => env('APP_URL').'/img/item-rep/serve',
+            'url' => env('APP_URL') . '/img/item-rep/serve',
+            'visibility' => 'public',
+            'throw' => false,
+        ],
+
+        'debug_report' => [
+            'driver' => 'local',
+            'root' => storage_path('app'),
+            'url' => env('APP_URL') . '/debug-report/serve',
             'visibility' => 'public',
             'throw' => false,
         ],

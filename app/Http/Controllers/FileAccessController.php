@@ -9,13 +9,13 @@ class FileAccessController extends Controller
 {
     public function receiptServe($path)
     {
-    $filepath = Storage::disk("receipt")->path($path);
-    
-    if (!file_exists($filepath)) {
-        abort(404);
-    }
-    
-    return response()->file($filepath);
+        $filepath = Storage::disk("receipt")->path($path);
+
+        if (!file_exists($filepath)) {
+            abort(404);
+        }
+
+        return response()->file($filepath);
     }
     /* public function receiptServe($fileName)
     {
@@ -32,6 +32,17 @@ class FileAccessController extends Controller
     public function itemRep($fileName)
     {
         $filepath = Storage::disk("item")->path($fileName);
+        return response()->file($filepath);
+    }
+
+    public function debugReportServe($path)
+    {
+        $filepath = Storage::disk("debug_report")->path($path);
+
+        if (!file_exists($filepath)) {
+            abort(404);
+        }
+
         return response()->file($filepath);
     }
 }

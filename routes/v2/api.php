@@ -65,6 +65,7 @@ use App\Http\Controllers\api\v1\VariantOptionController;
 use App\Http\Controllers\api\v1\WorldCityController;
 use App\Http\Controllers\api\v1\WorldCountryController;
 use App\Http\Controllers\api\v1\WorldDivisionController;
+use App\Http\Controllers\api\v2\DebugReportController;
 use Illuminate\Support\Facades\Route;
 
 // Only authorize developer can use this API by providing the API key using X-Authorization key in the header
@@ -282,5 +283,8 @@ Route::prefix('v2')->name('v2.')->group(function () {
             // Process pending changes from the mobile app
             Route::post('pending-changes', [PendingChangesController::class, 'sync'])->name('syncPendingChanges');
         });
+
+        // Debug Reports - Mobile app endpoint to submit debug reports
+        Route::post('debug-reports', [DebugReportController::class, 'store'])->name('storeDebugReport');
     });
 });

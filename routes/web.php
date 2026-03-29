@@ -27,6 +27,9 @@ Route::get('/img/receipt/serve/{path}', [FileAccessController::class, 'receiptSe
 Route::get('/img/item-rep/serve/{fileName}', [FileAccessController::class, 'itemRep']);
 Route::get('/img/slideshow/serve/{fileName}', [FileAccessController::class, 'slideShowServe']);
 
+// Debug report file serving
+Route::get('/debug-report/serve/{path}', [FileAccessController::class, 'debugReportServe'])->where('path', '.*');
+
 // Test route to preview PDF design
 Route::get('/test-receipt-pdf/{receiptId}', [EmailController::class, 'testReceiptPdf']);
 Route::get('/test-invoice-pdf/{receiptId}', [EmailController::class, 'testInvoicePdf']);
