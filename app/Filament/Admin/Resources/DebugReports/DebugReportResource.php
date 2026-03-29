@@ -268,7 +268,7 @@ class DebugReportResource extends Resource
                     ->icon('heroicon-o-arrow-down-tray')
                     ->color('primary')
                     ->action(function (DebugReport $record) {
-                        if (!$record->log_file_path) {
+                        if (!$record->log_file_path || !Storage::disk('debug_report')->exists($record->log_file_path)) {
                             Notification::make()
                                 ->title('Log file not found')
                                 ->danger()
@@ -276,18 +276,8 @@ class DebugReportResource extends Resource
                             return;
                         }
 
-                        $filepath = Storage::disk('debug_report')->path($record->log_file_path);
-
-                        if (!file_exists($filepath)) {
-                            Notification::make()
-                                ->title('Log file not found')
-                                ->danger()
-                                ->send();
-                            return;
-                        }
-
-                        return response()->download(
-                            $filepath,
+                        return Storage::disk('debug_report')->download(
+                            $record->log_file_path,
                             'debug_report_' . $record->id . '.txt'
                         );
                     }),
@@ -306,17 +296,11 @@ class DebugReportResource extends Resource
                                 TextEntry::make('log_content')
                                     ->label('')
                                     ->state(function (DebugReport $record) {
-                                        if (!$record->log_file_path) {
+                                        if (!$record->log_file_path || !Storage::disk('debug_report')->exists($record->log_file_path)) {
                                             return '<div style="padding: 2rem; text-align: center;"><svg style="margin: 0 auto; height: 3rem; width: 3rem; color: #9ca3af;" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg><h3 style="margin-top: 0.5rem; font-size: 0.875rem; font-weight: 500; color: #111827;">No log file available</h3><p style="margin-top: 0.25rem; font-size: 0.875rem; color: #6b7280;">The log file could not be found or has been deleted.</p></div>';
                                         }
 
-                                        $filepath = Storage::disk('debug_report')->path($record->log_file_path);
-
-                                        if (!file_exists($filepath)) {
-                                            return '<div style="padding: 2rem; text-align: center;"><svg style="margin: 0 auto; height: 3rem; width: 3rem; color: #9ca3af;" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg><h3 style="margin-top: 0.5rem; font-size: 0.875rem; font-weight: 500; color: #111827;">No log file available</h3><p style="margin-top: 0.25rem; font-size: 0.875rem; color: #6b7280;">The log file could not be found or has been deleted.</p></div>';
-                                        }
-
-                                        $logContents = file_get_contents($filepath);
+                                        $logContents = Storage::disk('debug_report')->get($record->log_file_path);
                                         $escaped = htmlspecialchars($logContents, ENT_QUOTES, 'UTF-8');
                                         return '<div style="background-color: #1e1e1e; color: #4ade80; padding: 1rem; border-radius: 0.5rem; font-family: monospace; font-size: 0.875rem; overflow-x: auto; max-height: 32rem; overflow-y: auto;"><pre style="margin: 0; white-space: pre-wrap; word-break: break-all;">' . $escaped . '</pre></div>';
                                     })
