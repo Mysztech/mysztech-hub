@@ -12,14 +12,14 @@ return new class extends Migration
             $table->id();
 
             // User and device information
-            $table->foreignUlid('user_id')->nullable()->constrained('users')->onDelete('set null');
+            $table->ulid('user_id')->nullable()->index();
             $table->string('user_name')->nullable();
             $table->string('device_id')->nullable()->index();
-            $table->foreignUlid('outlet_id')->nullable()->constrained('outlets')->onDelete('set null');
+            $table->ulid('outlet_id')->nullable()->index();
 
             // Issue details
             $table->text('issue_description');
-            $table->string('status')->default('pending'); // pending, investigating, resolved
+            $table->string('status')->default('pending')->index(); // pending, investigating, resolved
 
             // App information
             $table->string('app_version')->nullable();
@@ -40,7 +40,7 @@ return new class extends Migration
 
             // Admin notes
             $table->text('admin_notes')->nullable();
-            $table->foreignUlid('assigned_to')->nullable()->constrained('users')->onDelete('set null');
+            $table->ulid('assigned_to')->nullable();
 
             $table->timestamps();
             $table->softDeletes(); // For archiving old reports
