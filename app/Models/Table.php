@@ -24,6 +24,7 @@ class Table extends Model
         'sale_id',
         'predefined_order_id',
         'seats',
+        'remarks',
         'outlet_id',
         'created_at',
         'updated_at'

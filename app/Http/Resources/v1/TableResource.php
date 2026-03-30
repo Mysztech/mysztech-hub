@@ -28,6 +28,7 @@ class TableResource extends BaseResource
             'sale_id' => $this->sale_id,
             'predefined_order_id' => $this->predefined_order_id,
             'seats' => $this->seats,
+            'remarks' => $this->remarks,
             'outlet_id' => $this->outlet_id,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
