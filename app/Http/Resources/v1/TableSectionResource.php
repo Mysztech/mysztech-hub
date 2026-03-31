@@ -17,9 +17,10 @@ class TableSectionResource extends BaseResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'bg_color' => $this->bg_color,
             'outlet_id' => $this->outlet_id,
-            'created_at' =>$this->created_at,
-            'updated_at' =>$this->updated_at,
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
             // 'tables' => TableResource::collection($this->whenLoaded('tables')),
         ];
     }

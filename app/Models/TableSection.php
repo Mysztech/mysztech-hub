@@ -15,6 +15,7 @@ class TableSection extends Model
     protected $fillable = [
         'id',
         'name',
+        'bg_color',
         'outlet_id',
         'created_at',
         'updated_at'
