@@ -20,6 +20,8 @@ class TableResource extends BaseResource
             'top' => $this->top,
             'scale' => $this->scale,
             'rotation' => $this->rotation,
+            'width' => $this->width,
+            'height' => $this->height,
             'left_percent' => $this->left_percent,
             'top_percent' => $this->top_percent,
             'name' => $this->name,
