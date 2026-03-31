@@ -50,6 +50,9 @@ class Receipt extends Model
         'running_number',
         'is_change_payment_type',
         'table_name',
+        'order_start_time',
+        'order_end_time',
+        'duration',
         'created_at',
         'updated_at',
         'customer_id',
@@ -70,6 +73,9 @@ class Receipt extends Model
         'total_included_taxes' => 'double',
         'total_cash_rounding' => 'double',
         'is_change_payment_type' => 'boolean',
+        'order_start_time' => 'datetime',
+        'order_end_time' => 'datetime',
+        'duration' => 'integer',
 
     ];
 

@@ -49,6 +49,9 @@ class ReceiptResource extends BaseResource
             'running_number' => (string) $this->running_number,
             'is_change_payment_type' => $this->is_change_payment_type,
             'table_name' => $this->table_name,
+            'order_start_time' => $this->order_start_time,
+            'order_end_time' => $this->order_end_time,
+            'duration' => $this->duration,
             'created_at' =>$this->created_at,
             'updated_at' =>$this->updated_at,
         ];
