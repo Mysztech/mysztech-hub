@@ -16,6 +16,7 @@ class TableSection extends Model
         'id',
         'name',
         'bg_color',
+        'bg_texture_type',
         'outlet_id',
         'created_at',
         'updated_at'
