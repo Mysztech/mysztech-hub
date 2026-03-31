@@ -17,14 +17,19 @@ class Table extends Model
         'table_section_id',
         'left',
         'top',
+        'scale',
+        'rotation',
         'name',
         'type',
+        'color',
         'status',
         'staff_id',
         'sale_id',
         'predefined_order_id',
         'seats',
         'remarks',
+        'order_start_time',
+        'order_end_time',
         'outlet_id',
         'created_at',
         'updated_at'
@@ -33,8 +38,12 @@ class Table extends Model
     protected $casts = [
         'left' => 'double',
         'top' => 'double',
+        'scale' => 'double',
+        'rotation' => 'double',
         'status' => 'integer',
         'seats' => 'integer',
+        'order_start_time' => 'datetime',
+        'order_end_time' => 'datetime',
     ];
     public function outlet()
     {
