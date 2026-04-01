@@ -110,7 +110,10 @@ class ItemResource extends Resource
                             ->maxLength(50)
                             ->required(fn(Get $get): bool => $get('sold_by') === ItemSoldByEnum::Measurement()->value)
                             ->hidden(function (Get $get) {
-                                return boolval($get('variants_enabled'));
+                                if (boolval($get('variants_enabled'))) {
+                                    return true;
+                                }
+                                return $get('sold_by') !== ItemSoldByEnum::Measurement()->value;
                             }),
 
                         TextInput::make('price')->numeric()->label('Price')
