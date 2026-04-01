@@ -67,7 +67,7 @@ class DeletedSaleItemResource extends Resource
                 TextColumn::make('item_name')
                     ->label('Item')
                     ->formatStateUsing(function ($state, $record) {
-                        return $state . ($record->item_sku !== null ? ' - ' . $record->item_sku : "N/A");
+                        return $state . ($record->item_sku !== null ? (' - ' . $record->item_sku) : '');
                     })
                     ->sortable()->searchable(),
                 TextColumn::make('item_quantity')
