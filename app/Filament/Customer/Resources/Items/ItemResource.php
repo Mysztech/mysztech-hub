@@ -496,6 +496,7 @@ class ItemResource extends Resource
                             ->hidden(fn($get) => $get('use_image') == false)
                             ->label('Image')
                             ->image()
+                            ->imageEditor()
                             ->imageResizeMode('cover')
                             ->imageCropAspectRatio('1')
                             ->imageResizeTargetWidth('500')
