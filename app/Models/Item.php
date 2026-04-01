@@ -22,7 +22,7 @@ class Item extends Model
     use HasFactory;
     use HasUlids;
     use KeepsDeletedModels;
-    
+
     protected $fillable = [
         'id',
         'name',
@@ -32,6 +32,7 @@ class Item extends Model
         'barcode',
         'description',
         'sold_by',
+        'unit',
         'sku',
         'price',
         'cost',

@@ -32,6 +32,7 @@ class ReceiptItemResource extends BaseResource
             'is_refunded' => $this->is_refunded,
             'comment' => $this->comment,
             'sold_by' => $this->sold_by,
+            'unit' => $this->unit,
             'modifiers' => $this->modifiers != null ?  json_encode($this->modifiers) : null,
             'variants' => $this->variants != null ? json_encode($this->variants) : null,
             'discounts' =>  $this->discounts != null ? json_encode($this->discounts) : null,
@@ -39,8 +40,8 @@ class ReceiptItemResource extends BaseResource
             'tax_included_after_discount' => $this->tax_included_after_discount,
             'category_id' => $this->category_id,
             'gross_amount' => $this->gross_amount,
-            'created_at' =>$this->created_at,
-            'updated_at' =>$this->updated_at,
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
         ];
     }
 }

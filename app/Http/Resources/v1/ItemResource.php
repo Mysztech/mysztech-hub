@@ -11,7 +11,7 @@ class ItemResource extends BaseResource
      * Transform the resource into an array.
      *
      * @return array<string, mixed>
-    */
+     */
     public function toArray($request)
     {
         return [
@@ -26,6 +26,7 @@ class ItemResource extends BaseResource
             'barcode' => $this->barcode,
             'description' => $this->description,
             'sold_by' => $this->sold_by,
+            'unit' => $this->unit,
             'sku' => $this->sku,
             'price' => $this->price,
             'cost' => $this->cost,

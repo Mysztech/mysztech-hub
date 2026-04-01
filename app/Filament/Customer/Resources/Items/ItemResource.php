@@ -101,7 +101,17 @@ class ItemResource extends Resource
                         Radio::make('sold_by')
                             ->options(ItemSoldByEnum::toArray())
                             ->gridDirection(gridDirection: 'row')
+                            ->live()
                             ->required(),
+
+                        TextInput::make('unit')
+                            ->label('Unit')
+                            ->placeholder('e.g., kg, g, ml, l')
+                            ->maxLength(50)
+                            ->required(fn(Get $get): bool => $get('sold_by') === ItemSoldByEnum::Measurement()->value)
+                            ->hidden(function (Get $get) {
+                                return boolval($get('variants_enabled'));
+                            }),
 
                         TextInput::make('price')->numeric()->label('Price')
                             ->prefix('RM')

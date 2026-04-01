@@ -38,6 +38,7 @@ class ReceiptItem extends Model
         'category_id',
         'cost', //cost per item
         'sold_by',
+        'unit',
         'comment',
         'gross_amount', //qty * price
         'total_refunded',
