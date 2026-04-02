@@ -18,15 +18,15 @@ class OrderOptionTaxController extends Controller
     public function list()
     {
         $take = request()->get('take', 10);
-        $lastSyncAt = request()->header('last-sync-at');
+        // $lastSyncAt = request()->header('last-sync-at');
 
         try {
             $query = OrderOptionTax::whereHas('orderOption')
                 ->whereHas('tax');
                 
-            if ($lastSyncAt) {
-                $query->where('updated_at', '>', $lastSyncAt);
-            }
+            // if ($lastSyncAt) {
+            //     $query->where('updated_at', '>', $lastSyncAt);
+            // }
             
             $data = $query->paginate($take);
 

@@ -21,7 +21,7 @@ class InventoryOutletController extends Controller
     public function list()
     {
         $take = request()->get('take', 10);
-        $lastSyncAt = request()->header('last-sync-at');
+        // $lastSyncAt = request()->header('last-sync-at');
         // $outletId = request()->get('outlet', null);
 
         try {
@@ -33,9 +33,9 @@ class InventoryOutletController extends Controller
             //     $query->whereHas('outlets', fn($q) => $q->where('outlets.id', $outletId));
             // }
 
-            if ($lastSyncAt) {
-                $query->where('updated_at', '>', $lastSyncAt);
-            }
+            // if ($lastSyncAt) {
+            //     $query->where('updated_at', '>', $lastSyncAt);
+            // }
 
             // Paginate the results
             $data = $query->paginate($take);

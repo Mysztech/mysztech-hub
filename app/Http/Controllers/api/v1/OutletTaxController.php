@@ -17,7 +17,7 @@ class OutletTaxController extends Controller
     public function list()
     {
         $take = request()->get('take', 10);  // Default limit to 1000 records
-        $lastSyncAt = request()->header('last-sync-at');
+        // $lastSyncAt = request()->header('last-sync-at');
 
         $query = OutletTax::query()
             ->whereHas('outlet')
@@ -25,9 +25,9 @@ class OutletTaxController extends Controller
 
         try {
 
-            if ($lastSyncAt) {
-                $query->where('updated_at', '>', $lastSyncAt);
-            }
+            // if ($lastSyncAt) {
+            //     $query->where('updated_at', '>', $lastSyncAt);
+            // }
 
             $data = $query->paginate($take);
 

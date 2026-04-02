@@ -17,15 +17,15 @@ class CategoryTaxController extends Controller
     public function list()
     {
         $take = request()->get('take', 10);  // Default limit to 1000 records
-        $lastSyncAt = request()->header('last-sync-at');
+        // $lastSyncAt = request()->header('last-sync-at');
         $discountItems = CategoryTax::query()
             ->whereHas('tax')
             ->whereHas('category');  // Fetching all discount items
 
         try {
-            if ($lastSyncAt) {
-                $discountItems->where('updated_at', '>', $lastSyncAt);
-            }
+            // if ($lastSyncAt) {
+            //     $discountItems->where('updated_at', '>', $lastSyncAt);
+            // }
             
             $data = $discountItems->paginate($take);
 

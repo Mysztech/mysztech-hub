@@ -23,9 +23,9 @@ class CategoryDiscountController extends Controller
             ->whereHas('category');  // Fetching all discount items
 
         try {
-            if ($lastSyncAt) {
-                $discountItems->where('updated_at', '>', $lastSyncAt);
-            }
+            // if ($lastSyncAt) {
+            //     $discountItems->where('updated_at', '>', $lastSyncAt);
+            // }
             
             $data = $discountItems->paginate($take);
 

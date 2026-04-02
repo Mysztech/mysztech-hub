@@ -17,15 +17,15 @@ class DiscountSaleItemController extends Controller
     public function list()
     {
         $take = request()->get('take', 10);  // Default limit to 1000 records
-        $lastSyncAt = request()->header('last-sync-at');
+        // $lastSyncAt = request()->header('last-sync-at');
         $discountSaleItems = DiscountSaleItem::query()
             ->whereHas('discount')
             ->whereHas('saleItem');  // Fetching all discount sale items
 
         try {
-            if ($lastSyncAt) {
-                $discountSaleItems->where('updated_at', '>', $lastSyncAt);
-            }
+            // if ($lastSyncAt) {
+            //     $discountSaleItems->where('updated_at', '>', $lastSyncAt);
+            // }
 
             $data = $discountSaleItems->paginate($take);
 
