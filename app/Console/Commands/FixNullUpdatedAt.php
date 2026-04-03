@@ -37,7 +37,7 @@ class FixNullUpdatedAt extends Command
 
         $db = DB::connection();
         $schemaManager = $db->getDoctrineSchemaManager();
-        
+
         if (!empty($specificTables)) {
             $tables = $specificTables;
             $this->info("Processing specific tables: " . implode(', ', $tables) . "\n");
@@ -96,7 +96,6 @@ class FixNullUpdatedAt extends Command
                         'rows' => $nullCount
                     ];
                 }
-
             } catch (\Exception $e) {
                 $this->error("✗ Error processing {$table}: {$e->getMessage()}");
             }
