@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class FixNullUpdatedAt extends Command
 {
@@ -36,13 +37,17 @@ class FixNullUpdatedAt extends Command
         }
 
         $db = DB::connection();
-        $schemaManager = $db->getDoctrineSchemaManager();
 
         if (!empty($specificTables)) {
             $tables = $specificTables;
             $this->info("Processing specific tables: " . implode(', ', $tables) . "\n");
         } else {
-            $tables = $schemaManager->listTableNames();
+            // Get all tables from the database
+            $databaseName = $db->getDatabaseName();
+            $tables = collect($db->select("SHOW TABLES"))->map(function ($table) use ($databaseName) {
+                $key = "Tables_in_{$databaseName}";
+                return $table->$key;
+            })->toArray();
         }
 
         $totalFixed = 0;
@@ -57,9 +62,8 @@ class FixNullUpdatedAt extends Command
 
             try {
                 // Check if table has both created_at and updated_at columns
-                $columns = $schemaManager->listTableColumns($table);
-                $hasCreatedAt = isset($columns['created_at']);
-                $hasUpdatedAt = isset($columns['updated_at']);
+                $hasCreatedAt = Schema::hasColumn($table, 'created_at');
+                $hasUpdatedAt = Schema::hasColumn($table, 'updated_at');
 
                 if (!$hasCreatedAt || !$hasUpdatedAt) {
                     continue;
