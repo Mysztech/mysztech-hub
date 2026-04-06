@@ -3,8 +3,10 @@
 namespace App\Filament\Customer\Widgets;
 
 use App\Enums\ReceiptStatusEnum;
+use App\Filament\Exports\SalesSummaryExporter;
 use App\Models\Receipt;
 use Carbon\Carbon;
+use Filament\Actions\ExportAction;
 use Filament\Tables;
 use Filament\Tables\Columns\Summarizers\Count;
 use Filament\Tables\Columns\TextColumn;
@@ -78,15 +80,25 @@ class SalesSummaryTable extends BaseWidget
     {
         return $table
             ->heading('')
+
             ->query($this->queryData())
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No sales')
             ->groupsOnly()
+
             ->groups([
                 Group::make('created_at')
                     ->date(),
             ])
             ->defaultGroup('created_at')
+            ->toolbarActions([
+                ExportAction::make()
+                    ->exporter(SalesSummaryExporter::class)
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('primary')
+                    ->label('Export')
+                    ->maxRows(100000),
+            ])
             ->columns([
                 TextColumn::make('created_at')
                     ->label('Date'),
