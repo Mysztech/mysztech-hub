@@ -81,7 +81,7 @@ class SalesSummaryTable extends BaseWidget
         return $table
             ->heading('')
 
-            ->query($this->queryData())
+            ->query(fn () => $this->queryData())
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No sales')
             ->groupsOnly()
@@ -91,14 +91,6 @@ class SalesSummaryTable extends BaseWidget
                     ->date(),
             ])
             ->defaultGroup('created_at')
-            ->toolbarActions([
-                ExportAction::make()
-                    ->exporter(SalesSummaryExporter::class)
-                    ->icon('heroicon-o-document-arrow-down')
-                    ->color('primary')
-                    ->label('Export')
-                    ->maxRows(100000),
-            ])
             ->columns([
                 TextColumn::make('created_at')
                     ->label('Date'),
@@ -247,9 +239,14 @@ class SalesSummaryTable extends BaseWidget
                                 ReceiptStatusEnum::Cancelled()->value
                             ]))
                     ]),
-
-
-
+            ])
+            ->toolbarActions([
+                ExportAction::make()
+                    ->exporter(SalesSummaryExporter::class)
+                    ->icon('heroicon-o-document-arrow-down')
+                    ->color('primary')
+                    ->label('Export')
+                    ->maxRows(100000),
             ]);
     }
 }
