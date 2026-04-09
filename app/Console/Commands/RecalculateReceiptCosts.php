@@ -24,15 +24,15 @@ class RecalculateReceiptCosts extends Command
         $this->info('Recalculating receipt costs from receipt items...');
         $this->newLine();
 
-        // Get all receipts with their items
-        $receipts = Receipt::with('receiptItems')->get();
+        // Get total count for progress bar
+        $totalCount = Receipt::count();
 
-        if ($receipts->isEmpty()) {
+        if ($totalCount === 0) {
             $this->info('No receipts found.');
             return self::SUCCESS;
         }
 
-        $this->info("Found {$receipts->count()} receipts to process");
+        $this->info("Found {$totalCount} receipts to process");
         $this->newLine();
 
         $totalProcessed = 0;
@@ -41,47 +41,58 @@ class RecalculateReceiptCosts extends Command
         $totalNoItems = 0;
         $discrepancies = [];
 
-        $progressBar = $this->output->createProgressBar($receipts->count());
+        $progressBar = $this->output->createProgressBar($totalCount);
         $progressBar->start();
 
-        foreach ($receipts as $receipt) {
-            $totalProcessed++;
+        // Process receipts in chunks to avoid memory issues
+        Receipt::with('receiptItems')->chunk(500, function ($receipts) use (
+            &$totalProcessed,
+            &$totalUpdated,
+            &$totalMatched,
+            &$totalNoItems,
+            &$discrepancies,
+            $progressBar,
+            $dryRun
+        ) {
+            foreach ($receipts as $receipt) {
+                $totalProcessed++;
 
-            // Calculate total cost from receipt items (cost * quantity)
-            $calculatedCost = $receipt->receiptItems->sum(function ($item) {
-                return ($item->cost ?? 0) * ($item->quantity ?? 0);
-            });
+                // Calculate total cost from receipt items (cost * quantity)
+                $calculatedCost = $receipt->receiptItems->sum(function ($item) {
+                    return ($item->cost ?? 0) * ($item->quantity ?? 0);
+                });
 
-            // Round to 2 decimal places for comparison
-            $calculatedCost = round($calculatedCost, 2);
-            $currentCost = round($receipt->cost ?? 0, 2);
+                // Round to 2 decimal places for comparison
+                $calculatedCost = round($calculatedCost, 2);
+                $currentCost = round($receipt->cost ?? 0, 2);
 
-            if ($receipt->receiptItems->isEmpty()) {
-                $totalNoItems++;
-            } elseif ($currentCost == $calculatedCost) {
-                $totalMatched++;
-            } else {
-                $totalUpdated++;
-                $difference = $calculatedCost - $currentCost;
+                if ($receipt->receiptItems->isEmpty()) {
+                    $totalNoItems++;
+                } elseif ($currentCost == $calculatedCost) {
+                    $totalMatched++;
+                } else {
+                    $totalUpdated++;
+                    $difference = $calculatedCost - $currentCost;
 
-                $discrepancies[] = [
-                    'receipt_id' => $receipt->id,
-                    'show_uuid' => $receipt->show_uuid ?? 'N/A',
-                    'current_cost' => $currentCost,
-                    'calculated_cost' => $calculatedCost,
-                    'difference' => $difference,
-                    'items_count' => $receipt->receiptItems->count(),
-                    'created_at' => $receipt->created_at->format('Y-m-d H:i:s'),
-                ];
+                    $discrepancies[] = [
+                        'receipt_id' => $receipt->id,
+                        'show_uuid' => $receipt->show_uuid ?? 'N/A',
+                        'current_cost' => $currentCost,
+                        'calculated_cost' => $calculatedCost,
+                        'difference' => $difference,
+                        'items_count' => $receipt->receiptItems->count(),
+                        'created_at' => $receipt->created_at->format('Y-m-d H:i:s'),
+                    ];
 
-                // Update the receipt cost if not in dry-run mode
-                if (!$dryRun) {
-                    $receipt->update(['cost' => $calculatedCost]);
+                    // Update the receipt cost if not in dry-run mode
+                    if (!$dryRun) {
+                        $receipt->update(['cost' => $calculatedCost]);
+                    }
                 }
-            }
 
-            $progressBar->advance();
-        }
+                $progressBar->advance();
+            }
+        });
 
         $progressBar->finish();
         $this->newLine(2);
