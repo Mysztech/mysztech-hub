@@ -10,7 +10,7 @@ class RecalculateReceiptCosts extends Command
 {
     protected $signature = 'receipts:recalculate-costs {--dry-run : Show what would be updated without actually updating}';
 
-    protected $description = 'Recalculate receipt cost field by summing up costs from all receipt items';
+    protected $description = 'Recalculate receipt cost and gross_profit fields by summing costs from receipt items';
 
     public function handle(): int
     {
@@ -21,7 +21,7 @@ class RecalculateReceiptCosts extends Command
             $this->newLine();
         }
 
-        $this->info('Recalculating receipt costs from receipt items...');
+        $this->info('Recalculating receipt costs and gross profits from receipt items...');
         $this->newLine();
 
         // Get total count for progress bar
@@ -66,27 +66,39 @@ class RecalculateReceiptCosts extends Command
                 $calculatedCost = round($calculatedCost, 2);
                 $currentCost = round($receipt->cost ?? 0, 2);
 
+                // Calculate gross profit (net_sale - cost)
+                $netSale = round($receipt->net_sale ?? 0, 2);
+                $calculatedGrossProfit = round($netSale - $calculatedCost, 2);
+                $currentGrossProfit = round($receipt->gross_profit ?? 0, 2);
+
                 if ($receipt->receiptItems->isEmpty()) {
                     $totalNoItems++;
-                } elseif ($currentCost == $calculatedCost) {
+                } elseif ($currentCost == $calculatedCost && $currentGrossProfit == $calculatedGrossProfit) {
                     $totalMatched++;
                 } else {
                     $totalUpdated++;
-                    $difference = $calculatedCost - $currentCost;
+                    $costDifference = $calculatedCost - $currentCost;
+                    $profitDifference = $calculatedGrossProfit - $currentGrossProfit;
 
                     $discrepancies[] = [
                         'receipt_id' => $receipt->id,
                         'show_uuid' => $receipt->show_uuid ?? 'N/A',
                         'current_cost' => $currentCost,
                         'calculated_cost' => $calculatedCost,
-                        'difference' => $difference,
+                        'cost_difference' => $costDifference,
+                        'current_gross_profit' => $currentGrossProfit,
+                        'calculated_gross_profit' => $calculatedGrossProfit,
+                        'profit_difference' => $profitDifference,
                         'items_count' => $receipt->receiptItems->count(),
                         'created_at' => $receipt->created_at->format('Y-m-d H:i:s'),
                     ];
 
-                    // Update the receipt cost if not in dry-run mode
+                    // Update the receipt cost and gross profit if not in dry-run mode
                     if (!$dryRun) {
-                        $receipt->update(['cost' => $calculatedCost]);
+                        $receipt->update([
+                            'cost' => $calculatedCost,
+                            'gross_profit' => $calculatedGrossProfit,
+                        ]);
                     }
                 }
 
@@ -117,9 +129,8 @@ class RecalculateReceiptCosts extends Command
                 $this->line("Receipt: {$disc['show_uuid']} ({$disc['receipt_id']})");
                 $this->line("  Created: {$disc['created_at']}");
                 $this->line("  Items: {$disc['items_count']}");
-                $this->line("  Current cost: " . number_format($disc['current_cost'], 2));
-                $this->line("  Calculated cost: " . number_format($disc['calculated_cost'], 2));
-                $this->line("  Difference: " . number_format($disc['difference'], 2));
+                $this->line("  Cost: " . number_format($disc['current_cost'], 2) . " → " . number_format($disc['calculated_cost'], 2) . " (Δ " . number_format($disc['cost_difference'], 2) . ")");
+                $this->line("  Gross Profit: " . number_format($disc['current_gross_profit'], 2) . " → " . number_format($disc['calculated_gross_profit'], 2) . " (Δ " . number_format($disc['profit_difference'], 2) . ")");
                 $this->newLine();
             }
 
