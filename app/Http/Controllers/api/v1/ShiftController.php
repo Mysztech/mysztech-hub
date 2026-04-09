@@ -29,7 +29,8 @@ class ShiftController extends Controller
 
         try {
             // Initialize the query
-            $query = Shift::query()->activeShift()->where('pos_device_id', $posDeviceId);
+            // $query = Shift::query()->activeShift()->where('pos_device_id', $posDeviceId);
+            $query = Shift::query()->where('pos_device_id', $posDeviceId);
 
             if ($lastSyncAt) {
                 $query->where('updated_at', '>', $lastSyncAt);
