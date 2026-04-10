@@ -30,6 +30,7 @@ class UpdatePaymentTypeFormat extends Command
 
         if ($isDryRun) {
             $this->info('🔍 DRY RUN MODE - No changes will be made');
+            $this->info('   (Will show up to 3 transformation examples)');
             $this->newLine();
         }
 
@@ -49,6 +50,8 @@ class UpdatePaymentTypeFormat extends Command
         $updatedCount = 0;
         $skippedCount = 0;
         $errorCount = 0;
+        $examplesShown = 0;
+        $maxExamples = 3;
 
         $progressBar = $this->output->createProgressBar($shifts->count());
         $progressBar->start();
@@ -83,6 +86,21 @@ class UpdatePaymentTypeFormat extends Command
                 // Transform to new format
                 $newPaymentTypes = $this->transformToNewFormat($paymentTypes);
 
+                // Show examples during dry-run
+                if ($isDryRun && $examplesShown < $maxExamples) {
+                    $progressBar->clear();
+                    $this->newLine();
+                    $exampleNum = $examplesShown + 1;
+                    $this->info("Example #{$exampleNum} - Shift ID: {$shift->id}");
+                    $this->line('BEFORE:');
+                    $this->line(json_encode($paymentTypes, JSON_PRETTY_PRINT));
+                    $this->line('AFTER:');
+                    $this->line(json_encode($newPaymentTypes, JSON_PRETTY_PRINT));
+                    $this->newLine();
+                    $examplesShown++;
+                    $progressBar->display();
+                }
+
                 // Update the sales_summary_json
                 $salesSummary['payment_type'] = $newPaymentTypes;
 
@@ -116,6 +134,7 @@ class UpdatePaymentTypeFormat extends Command
 
         if ($isDryRun && $updatedCount > 0) {
             $this->newLine();
+            $this->info("Showed {$examplesShown} example transformation(s) above.");
             $this->warn("This was a dry run. Run without --dry-run to apply changes.");
         }
 
