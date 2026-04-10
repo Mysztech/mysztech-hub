@@ -16,7 +16,7 @@ class SalesSummaryStatsOverview extends BaseWidget
 
     protected function getColumns(): int
     {
-        return 3; // 6 cards will be displayed in 2 rows with 3 columns each
+        return 3; // 9 cards will be displayed in 3 rows with 3 columns each
     }
 
     private function getTrendValue($prevVal, $currentValue)
@@ -35,12 +35,12 @@ class SalesSummaryStatsOverview extends BaseWidget
 
         if ($difference > 0) {
             return [
-                'trend' => 'RM '.number_format($difference, 2).' increase from yesterday',
+                'trend' => 'RM ' . number_format($difference, 2) . ' increase from yesterday',
                 'trendIcon' => 'heroicon-m-arrow-trending-up',
             ];
         } elseif ($difference < 0) {
             return [
-                'trend' => 'RM '.number_format(abs($difference), 2).' decrease from yesterday',
+                'trend' => 'RM ' . number_format(abs($difference), 2) . ' decrease from yesterday',
                 'trendIcon' => 'heroicon-m-arrow-trending-down',
             ];
         } else {
@@ -254,14 +254,18 @@ class SalesSummaryStatsOverview extends BaseWidget
     {
 
         $grossSale = $this->getData('gross_sale');
-        $netSale = $this->getData('net_sale');
-        $grossProfit = $this->getData('gross_profit');
-        $totalDiscount = $this->getData('total_discount');
         $refunds = $this->getData('payable_amount', ReceiptStatusEnum::Refunded()->value);
+        $totalDiscount = $this->getData('total_discount');
         $adjustments = $this->getData('adjusted_price');
+        $netSale = $this->getData('net_sale');
+        $totalCollected = $this->getData('total_collected');
+        $totalCost = $this->getData('cost');
+        $grossProfit = $this->getData('gross_profit');
+        $netProfit = $this->getData('net_profit');
 
         return [
-            Stat::make('Gross Sales', 'RM '.number_format($grossSale['currVal'], 2))
+            // 1. Gross Sales (Total sales before deduction)
+            Stat::make('Gross Sales', 'RM ' . number_format($grossSale['currVal'], 2))
                 ->chart($grossSale['trendChart'])
                 ->descriptionIcon($grossSale['trendIcon'])
                 ->description($grossSale['trend'])
@@ -270,7 +274,8 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'gross_sales' })",
                 ]),
-            Stat::make('Refunds', 'RM '.number_format($refunds['currVal'], 2))
+            // 2. Refunds
+            Stat::make('Refunds', 'RM ' . number_format($refunds['currVal'], 2))
                 ->chart($refunds['trendChart'])
                 ->description($refunds['trend'])
                 ->descriptionIcon($refunds['trendIcon'])
@@ -279,7 +284,8 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'refunds' })",
                 ]),
-            Stat::make('Discounts', 'RM '.number_format($totalDiscount['currVal'], 2))
+            // 3. Discounts
+            Stat::make('Discounts', 'RM ' . number_format($totalDiscount['currVal'], 2))
                 ->chart($totalDiscount['trendChart'])
                 ->descriptionIcon($totalDiscount['trendIcon'])
                 ->description($totalDiscount['trend'])
@@ -288,7 +294,18 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'discounts' })",
                 ]),
-            Stat::make('Net Sales', 'RM '.number_format($netSale['currVal'], 2))
+            // 4. Adjustments
+            Stat::make('Adjustments', 'RM ' . number_format($adjustments['currVal'], 2))
+                ->descriptionIcon($adjustments['trendIcon'])
+                ->description($adjustments['trend'])
+                ->chart($adjustments['trendChart'])
+                ->color('warning')
+                ->extraAttributes([
+                    'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
+                    'wire:click' => "\$dispatch('changeFilter', { filter: 'adjustments' })",
+                ]),
+            // 5. Net Sales (After discounts, refunds & adjustment)
+            Stat::make('Net Sales', 'RM ' . number_format($netSale['currVal'], 2))
                 ->descriptionIcon($netSale['trendIcon'])
                 ->description($netSale['trend'])
                 ->chart($netSale['trendChart'])
@@ -297,7 +314,28 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'net_sales' })",
                 ]),
-            Stat::make('Gross Profit', 'RM '.number_format($grossProfit['currVal'], 2))
+            // 6. Total Collected (Total amount received from customers)
+            Stat::make('Total Collected', 'RM ' . number_format($totalCollected['currVal'], 2))
+                ->descriptionIcon($totalCollected['trendIcon'])
+                ->description($totalCollected['trend'])
+                ->chart($totalCollected['trendChart'])
+                ->color('primary')
+                ->extraAttributes([
+                    'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
+                    'wire:click' => "\$dispatch('changeFilter', { filter: 'total_collected' })",
+                ]),
+            // 7. Total Cost (Cost of goods sold - COGS)
+            Stat::make('Total Cost', 'RM ' . number_format($totalCost['currVal'], 2))
+                ->descriptionIcon($totalCost['trendIcon'])
+                ->description($totalCost['trend'])
+                ->chart($totalCost['trendChart'])
+                ->color('danger')
+                ->extraAttributes([
+                    'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
+                    'wire:click' => "\$dispatch('changeFilter', { filter: 'total_cost' })",
+                ]),
+            // 8. Gross Profit (Profit before expenses)
+            Stat::make('Gross Profit', 'RM ' . number_format($grossProfit['currVal'], 2))
                 ->descriptionIcon($grossProfit['trendIcon'])
                 ->description($grossProfit['trend'])
                 ->chart($grossProfit['trendChart'])
@@ -306,14 +344,15 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'gross_profit' })",
                 ]),
-            Stat::make('Adjustments', 'RM '.number_format($adjustments['currVal'], 2))
-                ->descriptionIcon($adjustments['trendIcon'])
-                ->description($adjustments['trend'])
-                ->chart($adjustments['trendChart'])
-                ->color('warning')
+            // 9. Net Profit (Final profit after all expenses)
+            Stat::make('Net Profit', 'RM ' . number_format($netProfit['currVal'], 2))
+                ->descriptionIcon($netProfit['trendIcon'])
+                ->description($netProfit['trend'])
+                ->chart($netProfit['trendChart'])
+                ->color('success')
                 ->extraAttributes([
                     'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
-                    'wire:click' => "\$dispatch('changeFilter', { filter: 'adjustments' })",
+                    'wire:click' => "\$dispatch('changeFilter', { filter: 'net_profit' })",
                 ]),
         ];
     }

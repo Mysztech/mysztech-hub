@@ -1,35 +1,94 @@
 {
-    "taxes": 8.05,
-    "pay_in": 4,
-    "pay_out": 8,
-    "refunds": 24.15,
-    "rounding": 0,
-    "discounts": 7.08,
-    "net_sales": 118.12,
+    "taxes": 0.59,
+    "pay_in": 20,
+    "pay_out": 1,
+    "refunds": 0,
+    "rounding": -0.01,
+    "discounts": 2.63,
+    "net_sales": 10.45,
     "adjustment": 0,
-    "total_cost": 32,
-    "gross_sales": 141.3,
-    "rounding_up": 0.01,
-    "cash_refunds": 24.15,
-    "gross_profit": 86.12,
+    "net_profit": 9.87,
+    "short_cash": -29.44,
+    "total_cost": 0,
+    "actual_cash": 100,
+    "gross_sales": 12.5,
+    "rounding_up": 0,
+    "cash_refunds": 0,
+    "gross_profit": 12.5,
     "payment_type": [
         {
-            "amount": 87.5,
+            "amount": 10.46,
             "paymentTypeName": "Cash"
         },
         {
-            "amount": 54.77,
+            "amount": 0,
             "paymentTypeName": "TnG"
         }
     ],
     "tax_included": 0,
-    "cash_payments": 87.5,
-    "expected_cash": 59.349999999999994,
+    "cash_payments": 10.44,
+    "expected_cash": 129.44,
     "rounding_down": 0.01,
-    "total_collected": 118.12,
+    "total_collected": 10.45,
     "non_cash_refunds": 0,
-    "subtotal_after_refunds": 110.07,
-    "subtotal_after_discount": 134.22,
-    "subtotal_after_rounding": 110.07,
-    "subtotal_after_adjustment": 134.22
+    "subtotal_after_refunds": 9.87,
+    "subtotal_after_discount": 9.87,
+    "subtotal_after_rounding": 9.86,
+    "total_items_sold_by_item": 1,
+    "subtotal_after_adjustment": 9.87,
+    "consolidated_items_by_item": [
+        {
+            "name": "Latte LARHHH",
+            "price": 12.5,
+            "sold_by": "1",
+            "quantity": 1,
+            "variant_option": {
+                "id": "01KK0H4N4N2EF6K25DV4ZS3HGB",
+                "sku": "COF-LAT-001-HM",
+                "cost": 4.8,
+                "name": "Hot - M",
+                "price": 12.5,
+                "barcode": null,
+                "item_id": null,
+                "created_at": "2026-04-10 05:17:51.000",
+                "image_path": null,
+                "updated_at": "2026-04-10 05:17:51.000",
+                "variant_id": null,
+                "column_order": null,
+                "inventory_id": "01kk3ar20p4vddcfbpgvj3zp4r"
+            }
+        }
+    ],
+    "total_items_sold_by_measurement": 0,
+    "consolidated_items_by_measurement": []
+}
+
+
+{
+    "taxes": 0,
+    "pay_in": 0,
+    "pay_out": 0,
+    "refunds": 0,
+    "rounding": 0,
+    "discounts": 0,
+    "net_sales": 0,
+    "adjustment": 0,
+    "gross_sales": 0,
+    "cash_refunds": 0,
+    "payment_type": [
+        {
+            "Cash": 0
+        },
+        {
+            "QR Pay": 0
+        },
+        {
+            "Touch N Go": 0
+        },
+        {
+            "Online Transfer": 0
+        }
+    ],
+    "cash_payments": 0,
+    "expected_cash": 0
 }

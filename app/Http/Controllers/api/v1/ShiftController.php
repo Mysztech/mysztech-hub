@@ -37,7 +37,7 @@ class ShiftController extends Controller
             }
 
             // Paginate the results
-            $data = $query->orderByDesc('created_at')->paginate($take);
+            $data = $query->orderByDesc('created_at')->limit(1000)->paginate($take);
 
             // Return paginated response using ApiPaginatorTrait and ShiftResource
             return $this->return_paginated_api(
