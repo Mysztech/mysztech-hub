@@ -15,7 +15,7 @@ class CleanupOrphanedPredefinedOrderData extends Command
 {
     protected $signature = 'sales:cleanup-orphaned-predefined-orders {--dry-run : Show what would be deleted without actually deleting}';
 
-    protected $description = 'Cleanup charged sales, orphaned sales/tables data, and invalid predefined orders';
+    protected $description = 'Cleanup charged sales, orphaned sales/tables data, duplicate table references, and invalid predefined orders';
 
     public function handle(): int
     {
@@ -54,10 +54,24 @@ class CleanupOrphanedPredefinedOrderData extends Command
             })
             ->get();
 
+        // Find sales with duplicate table_id
+        $duplicateTableSales = Sale::whereNotNull('table_id')
+            ->select('table_id')
+            ->groupBy('table_id')
+            ->havingRaw('COUNT(*) > 1')
+            ->pluck('table_id')
+            ->toArray();
+
+        $duplicateSalesData = [];
+        foreach ($duplicateTableSales as $tableId) {
+            $duplicateSalesData[$tableId] = Sale::where('table_id', $tableId)->get();
+        }
+
         // Check if anything needs cleanup
         if (
             $chargedSales->isEmpty() && $orphanedSales->isEmpty() && $orphanedTables->isEmpty() &&
-            $customPredefinedOrders->isEmpty() && $invalidTablePredefinedOrders->isEmpty()
+            $customPredefinedOrders->isEmpty() && $invalidTablePredefinedOrders->isEmpty() &&
+            empty($duplicateSalesData)
         ) {
             $this->info('✓ No orphaned or invalid data found. Everything is clean!');
             return self::SUCCESS;
@@ -79,6 +93,10 @@ class CleanupOrphanedPredefinedOrderData extends Command
         }
         if (!$invalidTablePredefinedOrders->isEmpty()) {
             $this->warn("Found {$invalidTablePredefinedOrders->count()} non-custom predefined orders with invalid table_id");
+        }
+        if (!empty($duplicateSalesData)) {
+            $totalDuplicateSales = array_sum(array_map(fn($sales) => $sales->count(), $duplicateSalesData));
+            $this->warn("Found {$totalDuplicateSales} sales sharing " . count($duplicateSalesData) . " table(s) (duplicates)");
         }
         $this->newLine();
 
@@ -344,6 +362,69 @@ class CleanupOrphanedPredefinedOrderData extends Command
             $this->newLine();
         }
 
+        // Process sales with duplicate table_id
+        if (!empty($duplicateSalesData)) {
+            $this->info('--- Processing Sales with Duplicate Table References ---');
+            $this->newLine();
+
+            $totalSalesDeleted = 0;
+            $totalSalesNullified = 0;
+
+            foreach ($duplicateSalesData as $tableId => $duplicateSales) {
+                $this->info("Table ID: {$tableId} - {$duplicateSales->count()} sales referencing it");
+
+                // Get the actual table
+                $table = Table::find($tableId);
+
+                if (!$table) {
+                    $this->line("  - Table not found, will handle all sales");
+
+                    foreach ($duplicateSales as $sale) {
+                        $this->line("    Sale ID: {$sale->id} - Created: {$sale->created_at}");
+
+                        if ($dryRun) {
+                            $this->line("      [DRY RUN] Would delete this sale and all related data");
+                        } else {
+                            $sale->deleteWithoutKeeping();
+                            $totalSalesDeleted++;
+                            $this->line("      ✓ Deleted sale and related data");
+                        }
+                    }
+                } else {
+                    $this->line("  - Table exists (Status: {$table->status}, Sale ID: " . ($table->sale_id ?? 'NULL') . ")");
+
+                    foreach ($duplicateSales as $sale) {
+                        $isCorrectSale = $table->sale_id === $sale->id;
+
+                        $this->line("    Sale ID: {$sale->id} - Created: {$sale->created_at}" .
+                            ($isCorrectSale ? " [CORRECT - Table points to this]" : ""));
+
+                        if ($isCorrectSale) {
+                            $this->line("      → Keeping this sale (table.sale_id matches)");
+                        } else {
+                            if ($dryRun) {
+                                $this->line("      [DRY RUN] Would delete this sale and all related data");
+                            } else {
+                                $sale->deleteWithoutKeeping();
+                                $totalSalesDeleted++;
+                                $this->line("      ✓ Deleted sale and related data");
+                            }
+                        }
+                    }
+                }
+
+                $this->newLine();
+            }
+
+            $this->info('Duplicate Table Sales Summary:');
+            $this->line("  - Tables with duplicates: " . count($duplicateSalesData));
+            $this->line("  - Sales deleted: {$totalSalesDeleted}");
+            if ($totalSalesNullified > 0) {
+                $this->line("  - Sales nullified: {$totalSalesNullified}");
+            }
+            $this->newLine();
+        }
+
         // Final summary
         $this->newLine();
         if ($dryRun) {
@@ -364,6 +445,10 @@ class CleanupOrphanedPredefinedOrderData extends Command
             if (!$invalidTablePredefinedOrders->isEmpty()) {
                 $this->info("  - {$invalidTablePredefinedOrders->count()} non-custom predefined orders with invalid table_id would be deleted");
             }
+            if (!empty($duplicateSalesData)) {
+                $totalDuplicates = array_sum(array_map(fn($sales) => $sales->count() - 1, $duplicateSalesData));
+                $this->info("  - {$totalDuplicates} duplicate table reference sales would be deleted");
+            }
             $this->newLine();
             $this->info('Run without --dry-run to actually perform the cleanup');
         } else {
@@ -382,6 +467,9 @@ class CleanupOrphanedPredefinedOrderData extends Command
             }
             if (!$invalidTablePredefinedOrders->isEmpty()) {
                 $this->info("  ✓ Deleted {$invalidTablePredefinedOrders->count()} non-custom predefined orders with invalid table_id");
+            }
+            if (!empty($duplicateSalesData)) {
+                $this->info("  ✓ Cleaned up sales with duplicate table references");
             }
         }
 
