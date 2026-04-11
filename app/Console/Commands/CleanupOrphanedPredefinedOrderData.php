@@ -323,7 +323,7 @@ class CleanupOrphanedPredefinedOrderData extends Command
                 if ($dryRun) {
                     $this->line("  [DRY RUN] Would delete this predefined order");
                 } else {
-                    $predefinedOrder->delete();
+                    $predefinedOrder->deleteWithoutKeeping();
                     $this->line("  ✓ Deleted predefined order");
                 }
 
@@ -350,7 +350,7 @@ class CleanupOrphanedPredefinedOrderData extends Command
                 if ($dryRun) {
                     $this->line("  [DRY RUN] Would delete this predefined order");
                 } else {
-                    $predefinedOrder->delete();
+                    $predefinedOrder->deleteWithoutKeeping();
                     $this->line("  ✓ Deleted predefined order");
                 }
 
