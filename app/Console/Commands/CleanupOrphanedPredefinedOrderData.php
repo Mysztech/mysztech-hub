@@ -15,7 +15,7 @@ class CleanupOrphanedPredefinedOrderData extends Command
 {
     protected $signature = 'sales:cleanup-orphaned-predefined-orders {--dry-run : Show what would be deleted without actually deleting}';
 
-    protected $description = 'Cleanup charged sales, orphaned sales/tables data, duplicate table references, and invalid predefined orders';
+    protected $description = 'Cleanup charged sales, orphaned sales/tables data, unoccupied predefined order sales, duplicate table references (keeps latest), and invalid predefined orders (deletes custom, nullifies non-custom)';
 
     public function handle(): int
     {
@@ -45,13 +45,11 @@ class CleanupOrphanedPredefinedOrderData extends Command
             ->whereDoesntHave('sales')
             ->get();
 
-        // Find non-custom predefined orders with null or non-existent table_id
+        // Find non-custom predefined orders with invalid table_id (will nullify table_id)
         $validTableIds = Table::pluck('id')->toArray();
         $invalidTablePredefinedOrders = PredefinedOrder::where('is_custom', false)
-            ->where(function ($query) use ($validTableIds) {
-                $query->whereNull('table_id')
-                    ->orWhereNotIn('table_id', $validTableIds);
-            })
+            ->whereNotNull('table_id')
+            ->whereNotIn('table_id', $validTableIds)
             ->get();
 
         // Find sales with duplicate table_id
@@ -67,11 +65,19 @@ class CleanupOrphanedPredefinedOrderData extends Command
             $duplicateSalesData[$tableId] = Sale::where('table_id', $tableId)->get();
         }
 
+        // Find sales related to unoccupied predefined orders
+        $unoccupiedPredefinedOrderSales = Sale::whereNotNull('predefined_order_id')
+            ->whereHas('predefinedOrder', function ($query) {
+                $query->where('is_occupied', false);
+            })
+            ->with('predefinedOrder')
+            ->get();
+
         // Check if anything needs cleanup
         if (
             $chargedSales->isEmpty() && $orphanedSales->isEmpty() && $orphanedTables->isEmpty() &&
             $customPredefinedOrders->isEmpty() && $invalidTablePredefinedOrders->isEmpty() &&
-            empty($duplicateSalesData)
+            empty($duplicateSalesData) && $unoccupiedPredefinedOrderSales->isEmpty()
         ) {
             $this->info('✓ No orphaned or invalid data found. Everything is clean!');
             return self::SUCCESS;
@@ -97,6 +103,9 @@ class CleanupOrphanedPredefinedOrderData extends Command
         if (!empty($duplicateSalesData)) {
             $totalDuplicateSales = array_sum(array_map(fn($sales) => $sales->count(), $duplicateSalesData));
             $this->warn("Found {$totalDuplicateSales} sales sharing " . count($duplicateSalesData) . " table(s) (duplicates)");
+        }
+        if (!$unoccupiedPredefinedOrderSales->isEmpty()) {
+            $this->warn("Found {$unoccupiedPredefinedOrderSales->count()} sales related to unoccupied predefined orders");
         }
         $this->newLine();
 
@@ -335,30 +344,31 @@ class CleanupOrphanedPredefinedOrderData extends Command
             $this->newLine();
         }
 
-        // Process non-custom predefined orders with null or non-existent table_id
+        // Process non-custom predefined orders with invalid table_id
         if (!$invalidTablePredefinedOrders->isEmpty()) {
             $this->info('--- Processing Non-Custom Predefined Orders with Invalid Table ---');
             $this->newLine();
 
             foreach ($invalidTablePredefinedOrders as $predefinedOrder) {
                 $this->info("Predefined Order ID: {$predefinedOrder->id}");
-                $this->line("  - Table ID: " . ($predefinedOrder->table_id ?? 'NULL'));
+                $this->line("  - Table ID (invalid): " . ($predefinedOrder->table_id ?? 'NULL'));
                 $this->line("  - Is Custom: false");
                 $this->line("  - Outlet ID: {$predefinedOrder->outlet_id}");
                 $this->line("  - Created at: {$predefinedOrder->created_at}");
 
                 if ($dryRun) {
-                    $this->line("  [DRY RUN] Would delete this predefined order");
+                    $this->line("  [DRY RUN] Would set table_id to NULL");
                 } else {
-                    $predefinedOrder->deleteWithoutKeeping();
-                    $this->line("  ✓ Deleted predefined order");
+                    $predefinedOrder->table_id = null;
+                    $predefinedOrder->save();
+                    $this->line("  ✓ Set table_id to NULL");
                 }
 
                 $this->newLine();
             }
 
             $this->info('Invalid Table Predefined Orders Summary:');
-            $this->line("  - Total: {$invalidTablePredefinedOrders->count()}");
+            $this->line("  - Total updated: {$invalidTablePredefinedOrders->count()}");
             $this->newLine();
         }
 
@@ -368,19 +378,26 @@ class CleanupOrphanedPredefinedOrderData extends Command
             $this->newLine();
 
             $totalSalesDeleted = 0;
-            $totalSalesNullified = 0;
+            $totalSalesKept = 0;
 
             foreach ($duplicateSalesData as $tableId => $duplicateSales) {
                 $this->info("Table ID: {$tableId} - {$duplicateSales->count()} sales referencing it");
 
-                // Get the actual table
-                $table = Table::find($tableId);
+                // Sort by updated_at descending (latest first)
+                $sortedSales = $duplicateSales->sortByDesc('updated_at')->values();
 
-                if (!$table) {
-                    $this->line("  - Table not found, will handle all sales");
+                // Keep the latest (first after sorting)
+                $latestSale = $sortedSales->first();
+                $salesToDelete = $sortedSales->slice(1);
 
-                    foreach ($duplicateSales as $sale) {
-                        $this->line("    Sale ID: {$sale->id} - Created: {$sale->created_at}");
+                $this->line("  - Latest sale (keeping): ID {$latestSale->id} - Updated: {$latestSale->updated_at}");
+                $totalSalesKept++;
+
+                if ($salesToDelete->isNotEmpty()) {
+                    $this->line("  - Older sales (deleting):");
+
+                    foreach ($salesToDelete as $sale) {
+                        $this->line("    Sale ID: {$sale->id} - Updated: {$sale->updated_at}");
 
                         if ($dryRun) {
                             $this->line("      [DRY RUN] Would delete this sale and all related data");
@@ -390,26 +407,18 @@ class CleanupOrphanedPredefinedOrderData extends Command
                             $this->line("      ✓ Deleted sale and related data");
                         }
                     }
-                } else {
-                    $this->line("  - Table exists (Status: {$table->status}, Sale ID: " . ($table->sale_id ?? 'NULL') . ")");
+                }
 
-                    foreach ($duplicateSales as $sale) {
-                        $isCorrectSale = $table->sale_id === $sale->id;
-
-                        $this->line("    Sale ID: {$sale->id} - Created: {$sale->created_at}" .
-                            ($isCorrectSale ? " [CORRECT - Table points to this]" : ""));
-
-                        if ($isCorrectSale) {
-                            $this->line("      → Keeping this sale (table.sale_id matches)");
-                        } else {
-                            if ($dryRun) {
-                                $this->line("      [DRY RUN] Would delete this sale and all related data");
-                            } else {
-                                $sale->deleteWithoutKeeping();
-                                $totalSalesDeleted++;
-                                $this->line("      ✓ Deleted sale and related data");
-                            }
-                        }
+                // Update table to point to the latest sale if it doesn't already
+                $table = Table::find($tableId);
+                if ($table && $table->sale_id !== $latestSale->id) {
+                    if ($dryRun) {
+                        $this->line("  [DRY RUN] Would update table.sale_id to {$latestSale->id}");
+                    } else {
+                        $table->sale_id = $latestSale->id;
+                        $table->status = 1; // Set to Occupied
+                        $table->save();
+                        $this->line("  ✓ Updated table.sale_id to {$latestSale->id}");
                     }
                 }
 
@@ -418,9 +427,55 @@ class CleanupOrphanedPredefinedOrderData extends Command
 
             $this->info('Duplicate Table Sales Summary:');
             $this->line("  - Tables with duplicates: " . count($duplicateSalesData));
-            $this->line("  - Sales deleted: {$totalSalesDeleted}");
-            if ($totalSalesNullified > 0) {
-                $this->line("  - Sales nullified: {$totalSalesNullified}");
+            $this->line("  - Sales kept (latest): {$totalSalesKept}");
+            $this->line("  - Sales deleted (older): {$totalSalesDeleted}");
+            $this->newLine();
+        }
+
+        // Process sales related to unoccupied predefined orders
+        if (!$unoccupiedPredefinedOrderSales->isEmpty()) {
+            $this->info('--- Processing Sales Related to Unoccupied Predefined Orders ---');
+            $this->newLine();
+
+            $totalSalesDeleted = 0;
+            $totalCustomOrdersDeleted = 0;
+            $processedOrderIds = [];
+
+            foreach ($unoccupiedPredefinedOrderSales as $sale) {
+                $predefinedOrder = $sale->predefinedOrder;
+
+                $this->info("Sale ID: {$sale->id}");
+                $this->line("  - Predefined Order ID: {$predefinedOrder->id}");
+                $this->line("  - Predefined Order is_occupied: " . ($predefinedOrder->is_occupied ? 'true' : 'false'));
+                $this->line("  - Predefined Order is_custom: " . ($predefinedOrder->is_custom ? 'true' : 'false'));
+                $this->line("  - Created at: {$sale->created_at}");
+
+                if ($dryRun) {
+                    $this->line("  [DRY RUN] Would delete this sale and all related data");
+                    if ($predefinedOrder->is_custom && !in_array($predefinedOrder->id, $processedOrderIds)) {
+                        $this->line("  [DRY RUN] Would also delete the custom predefined order");
+                    }
+                } else {
+                    $sale->deleteWithoutKeeping();
+                    $totalSalesDeleted++;
+                    $this->line("  ✓ Deleted sale and related data");
+
+                    // Delete custom predefined order if not already processed
+                    if ($predefinedOrder->is_custom && !in_array($predefinedOrder->id, $processedOrderIds)) {
+                        $predefinedOrder->deleteWithoutKeeping();
+                        $totalCustomOrdersDeleted++;
+                        $processedOrderIds[] = $predefinedOrder->id;
+                        $this->line("  ✓ Deleted custom predefined order");
+                    }
+                }
+
+                $this->newLine();
+            }
+
+            $this->info('Unoccupied Predefined Order Sales Summary:');
+            $this->line("  - Total sales deleted: {$totalSalesDeleted}");
+            if ($totalCustomOrdersDeleted > 0) {
+                $this->line("  - Custom predefined orders deleted: {$totalCustomOrdersDeleted}");
             }
             $this->newLine();
         }
@@ -443,11 +498,18 @@ class CleanupOrphanedPredefinedOrderData extends Command
                 $this->info("  - {$customPredefinedOrders->count()} custom predefined orders would be deleted");
             }
             if (!$invalidTablePredefinedOrders->isEmpty()) {
-                $this->info("  - {$invalidTablePredefinedOrders->count()} non-custom predefined orders with invalid table_id would be deleted");
+                $this->info("  - {$invalidTablePredefinedOrders->count()} non-custom predefined orders would have table_id set to NULL");
             }
             if (!empty($duplicateSalesData)) {
                 $totalDuplicates = array_sum(array_map(fn($sales) => $sales->count() - 1, $duplicateSalesData));
-                $this->info("  - {$totalDuplicates} duplicate table reference sales would be deleted");
+                $this->info("  - {$totalDuplicates} older duplicate table reference sales would be deleted (keeping latest)");
+            }
+            if (!$unoccupiedPredefinedOrderSales->isEmpty()) {
+                $customCount = $unoccupiedPredefinedOrderSales->filter(fn($s) => $s->predefinedOrder->is_custom)->unique('predefined_order_id')->count();
+                $this->info("  - {$unoccupiedPredefinedOrderSales->count()} sales related to unoccupied predefined orders would be deleted");
+                if ($customCount > 0) {
+                    $this->info("  - {$customCount} custom predefined orders (unoccupied) would also be deleted");
+                }
             }
             $this->newLine();
             $this->info('Run without --dry-run to actually perform the cleanup');
@@ -466,10 +528,13 @@ class CleanupOrphanedPredefinedOrderData extends Command
                 $this->info("  ✓ Deleted {$customPredefinedOrders->count()} custom predefined orders");
             }
             if (!$invalidTablePredefinedOrders->isEmpty()) {
-                $this->info("  ✓ Deleted {$invalidTablePredefinedOrders->count()} non-custom predefined orders with invalid table_id");
+                $this->info("  ✓ Updated {$invalidTablePredefinedOrders->count()} non-custom predefined orders (table_id set to NULL)");
             }
             if (!empty($duplicateSalesData)) {
-                $this->info("  ✓ Cleaned up sales with duplicate table references");
+                $this->info("  ✓ Cleaned up sales with duplicate table references (kept latest)");
+            }
+            if (!$unoccupiedPredefinedOrderSales->isEmpty()) {
+                $this->info("  ✓ Deleted sales related to unoccupied predefined orders (and custom orders)");
             }
         }
 
