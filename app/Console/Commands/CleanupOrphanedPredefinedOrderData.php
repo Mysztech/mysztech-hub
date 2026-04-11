@@ -21,7 +21,7 @@ class CleanupOrphanedPredefinedOrderData extends Command
     {
         $dryRun = $this->option('dry-run');
 
-        $this->info('Searching for orphaned sales and tables data...');
+        $this->info('Searching for orphaned and invalid data...');
         $this->newLine();
 
         // Get all valid predefined order IDs
@@ -37,18 +37,42 @@ class CleanupOrphanedPredefinedOrderData extends Command
             ->whereNotIn('predefined_order_id', $validPredefinedOrderIds)
             ->get();
 
-        if ($orphanedSales->isEmpty() && $orphanedTables->isEmpty()) {
-            $this->info('✓ No orphaned data found. Everything is clean!');
+        // Find custom predefined orders not attached to any sale
+        $customPredefinedOrders = PredefinedOrder::where('is_custom', true)
+            ->whereDoesntHave('sales')
+            ->get();
+
+        // Find non-custom predefined orders with null or non-existent table_id
+        $validTableIds = Table::pluck('id')->toArray();
+        $invalidTablePredefinedOrders = PredefinedOrder::where('is_custom', false)
+            ->where(function ($query) use ($validTableIds) {
+                $query->whereNull('table_id')
+                    ->orWhereNotIn('table_id', $validTableIds);
+            })
+            ->get();
+
+        // Check if anything needs cleanup
+        if (
+            $orphanedSales->isEmpty() && $orphanedTables->isEmpty() &&
+            $customPredefinedOrders->isEmpty() && $invalidTablePredefinedOrders->isEmpty()
+        ) {
+            $this->info('✓ No orphaned or invalid data found. Everything is clean!');
             return self::SUCCESS;
         }
 
         // Display summary
-        $this->warn('=== ORPHANED DATA FOUND ===');
+        $this->warn('=== ORPHANED/INVALID DATA FOUND ===');
         if (!$orphanedSales->isEmpty()) {
             $this->warn("Found {$orphanedSales->count()} orphaned sales");
         }
         if (!$orphanedTables->isEmpty()) {
             $this->warn("Found {$orphanedTables->count()} orphaned tables");
+        }
+        if (!$customPredefinedOrders->isEmpty()) {
+            $this->warn("Found {$customPredefinedOrders->count()} custom predefined orders without sales");
+        }
+        if (!$invalidTablePredefinedOrders->isEmpty()) {
+            $this->warn("Found {$invalidTablePredefinedOrders->count()} non-custom predefined orders with invalid table_id");
         }
         $this->newLine();
 
@@ -172,17 +196,8 @@ class CleanupOrphanedPredefinedOrderData extends Command
         }
 
         // Process custom predefined orders not attached to any sale
-        $this->info('--- Processing Custom Predefined Orders Not Attached to Any Sale ---');
-        $this->newLine();
-
-        $customPredefinedOrders = PredefinedOrder::where('is_custom', true)
-            ->whereDoesntHave('sales')
-            ->get();
-
-        if ($customPredefinedOrders->isEmpty()) {
-            $this->info('✓ No custom predefined orders without sales found.');
-        } else {
-            $this->warn("Found {$customPredefinedOrders->count()} custom predefined orders not attached to any sale");
+        if (!$customPredefinedOrders->isEmpty()) {
+            $this->info('--- Processing Custom Predefined Orders Not Attached to Any Sale ---');
             $this->newLine();
 
             foreach ($customPredefinedOrders as $predefinedOrder) {
@@ -207,23 +222,8 @@ class CleanupOrphanedPredefinedOrderData extends Command
         }
 
         // Process non-custom predefined orders with null or non-existent table_id
-        $this->info('--- Processing Non-Custom Predefined Orders with Invalid Table ---');
-        $this->newLine();
-
-        // Get all valid table IDs
-        $validTableIds = Table::pluck('id')->toArray();
-
-        $invalidTablePredefinedOrders = PredefinedOrder::where('is_custom', false)
-            ->where(function ($query) use ($validTableIds) {
-                $query->whereNull('table_id')
-                    ->orWhereNotIn('table_id', $validTableIds);
-            })
-            ->get();
-
-        if ($invalidTablePredefinedOrders->isEmpty()) {
-            $this->info('✓ No non-custom predefined orders with invalid table_id found.');
-        } else {
-            $this->warn("Found {$invalidTablePredefinedOrders->count()} non-custom predefined orders with null or non-existent table_id");
+        if (!$invalidTablePredefinedOrders->isEmpty()) {
+            $this->info('--- Processing Non-Custom Predefined Orders with Invalid Table ---');
             $this->newLine();
 
             foreach ($invalidTablePredefinedOrders as $predefinedOrder) {
