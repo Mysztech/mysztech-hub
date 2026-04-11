@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 use Spatie\EloquentSortable\Sortable;
 use Spatie\EloquentSortable\SortableTrait;
@@ -16,7 +17,7 @@ class PredefinedOrder extends Model implements Sortable
     use SortableTrait;
     use HasUlids;
     use KeepsDeletedModels;
-    
+
     protected $fillable = [
         'id',
         'outlet_id',
@@ -47,5 +48,10 @@ class PredefinedOrder extends Model implements Sortable
     public function outlet(): BelongsTo
     {
         return $this->belongsTo(Outlet::class);
+    }
+
+    public function sales(): HasMany
+    {
+        return $this->hasMany(Sale::class, 'predefined_order_id');
     }
 }
