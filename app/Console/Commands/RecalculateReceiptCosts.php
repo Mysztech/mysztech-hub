@@ -40,7 +40,9 @@ class RecalculateReceiptCosts extends Command
         $totalMatched = 0;
         $totalNoItems = 0;
         $totalItemsUpdated = 0;
+        $totalSkipped = 0;
         $discrepancies = [];
+        $errors = [];
 
         $progressBar = $this->output->createProgressBar($totalCount);
         $progressBar->start();
@@ -52,7 +54,9 @@ class RecalculateReceiptCosts extends Command
             &$totalMatched,
             &$totalNoItems,
             &$totalItemsUpdated,
+            &$totalSkipped,
             &$discrepancies,
+            &$errors,
             $progressBar,
             $dryRun
         ) {
@@ -120,6 +124,52 @@ class RecalculateReceiptCosts extends Command
                 $calculatedGrossProfit = round($calculatedGrossProfit, 2);
                 $calculatedNetProfit = round($calculatedNetProfit, 2);
 
+                // Validate values are within decimal(10,2) range: -99999999.99 to 99999999.99
+                $maxValue = 99999999.99;
+                $minValue = -99999999.99;
+                $valuesOutOfRange = false;
+                $outOfRangeFields = [];
+
+                if ($calculatedGrossSale > $maxValue || $calculatedGrossSale < $minValue) {
+                    $valuesOutOfRange = true;
+                    $outOfRangeFields[] = "gross_sale: " . number_format($calculatedGrossSale, 2);
+                }
+                if ($calculatedCost > $maxValue || $calculatedCost < $minValue) {
+                    $valuesOutOfRange = true;
+                    $outOfRangeFields[] = "cost: " . number_format($calculatedCost, 2);
+                }
+                if ($calculatedNetSale > $maxValue || $calculatedNetSale < $minValue) {
+                    $valuesOutOfRange = true;
+                    $outOfRangeFields[] = "net_sale: " . number_format($calculatedNetSale, 2);
+                }
+                if ($calculatedTotalCollected > $maxValue || $calculatedTotalCollected < $minValue) {
+                    $valuesOutOfRange = true;
+                    $outOfRangeFields[] = "total_collected: " . number_format($calculatedTotalCollected, 2);
+                }
+                if ($calculatedGrossProfit > $maxValue || $calculatedGrossProfit < $minValue) {
+                    $valuesOutOfRange = true;
+                    $outOfRangeFields[] = "gross_profit: " . number_format($calculatedGrossProfit, 2);
+                }
+                if ($calculatedNetProfit > $maxValue || $calculatedNetProfit < $minValue) {
+                    $valuesOutOfRange = true;
+                    $outOfRangeFields[] = "net_profit: " . number_format($calculatedNetProfit, 2);
+                }
+
+                // Skip receipts with out-of-range values
+                if ($valuesOutOfRange) {
+                    $totalSkipped++;
+                    $errors[] = [
+                        'receipt_id' => $receipt->id,
+                        'show_uuid' => $receipt->show_uuid ?? 'N/A',
+                        'created_at' => $receipt->created_at->format('Y-m-d H:i:s'),
+                        'items_count' => $receipt->receiptItems->count(),
+                        'out_of_range_fields' => implode(', ', $outOfRangeFields),
+                        'reason' => 'Values exceed decimal(10,2) range',
+                    ];
+                    $progressBar->advance();
+                    return; // Skip this receipt
+                }
+
                 // Get current values for comparison
                 $currentGrossSale = round($receipt->gross_sale ?? 0, 2);
                 $currentCost = round($receipt->cost ?? 0, 2);
@@ -163,14 +213,27 @@ class RecalculateReceiptCosts extends Command
 
                     // Update the receipt financial fields if not in dry-run mode
                     if (!$dryRun) {
-                        $receipt->update([
-                            'gross_sale' => $calculatedGrossSale,
-                            'cost' => $calculatedCost,
-                            'net_sale' => $calculatedNetSale,
-                            'total_collected' => $calculatedTotalCollected,
-                            'gross_profit' => $calculatedGrossProfit,
-                            'net_profit' => $calculatedNetProfit,
-                        ]);
+                        try {
+                            $receipt->update([
+                                'gross_sale' => $calculatedGrossSale,
+                                'cost' => $calculatedCost,
+                                'net_sale' => $calculatedNetSale,
+                                'total_collected' => $calculatedTotalCollected,
+                                'gross_profit' => $calculatedGrossProfit,
+                                'net_profit' => $calculatedNetProfit,
+                            ]);
+                        } catch (\Exception $e) {
+                            $errors[] = [
+                                'receipt_id' => $receipt->id,
+                                'show_uuid' => $receipt->show_uuid ?? 'N/A',
+                                'created_at' => $receipt->created_at->format('Y-m-d H:i:s'),
+                                'items_count' => $receipt->receiptItems->count(),
+                                'error' => $e->getMessage(),
+                                'reason' => 'Database update failed',
+                            ];
+                            $totalSkipped++;
+                            $totalUpdated--; // Decrement since update failed
+                        }
                     }
                 }
 
@@ -188,6 +251,7 @@ class RecalculateReceiptCosts extends Command
         $this->line("Receipts already correct: {$totalMatched}");
         $this->line("Receipts " . ($dryRun ? "that would be " : "") . "updated: {$totalUpdated}");
         $this->line("Receipts with no items: {$totalNoItems}");
+        $this->line("Receipts skipped (errors/out-of-range): {$totalSkipped}");
         $this->newLine();
 
         // Display discrepancies if any
@@ -217,10 +281,33 @@ class RecalculateReceiptCosts extends Command
             }
         }
 
+        // Display errors if any
+        if (!empty($errors)) {
+            $this->error('Receipts with errors:');
+            $this->newLine();
+
+            foreach ($errors as $error) {
+                $this->line("Receipt: {$error['show_uuid']} ({$error['receipt_id']})");
+                $this->line("  Created: {$error['created_at']} | Items: {$error['items_count']}");
+                $this->line("  Reason: {$error['reason']}");
+                if (isset($error['out_of_range_fields'])) {
+                    $this->line("  Out of range: {$error['out_of_range_fields']}");
+                }
+                if (isset($error['error'])) {
+                    $this->line("  Error: {$error['error']}");
+                }
+                $this->newLine();
+            }
+        }
+
         if ($dryRun && $totalUpdated > 0) {
             $this->warn("Run without --dry-run to apply these changes");
         } elseif (!$dryRun && $totalUpdated > 0) {
             $this->info("Successfully updated {$totalUpdated} receipts");
+        }
+
+        if ($totalSkipped > 0) {
+            $this->warn("Skipped {$totalSkipped} receipts due to errors or out-of-range values");
         }
 
         return self::SUCCESS;
