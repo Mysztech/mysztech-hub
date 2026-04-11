@@ -15,7 +15,7 @@ class CleanupOrphanedPredefinedOrderData extends Command
 {
     protected $signature = 'sales:cleanup-orphaned-predefined-orders {--dry-run : Show what would be deleted without actually deleting}';
 
-    protected $description = 'Cleanup sales and tables data where predefined_order_id no longer exists in predefined_orders table';
+    protected $description = 'Cleanup orphaned sales/tables data and invalid predefined orders (custom orders without sales, non-custom orders with invalid table_id)';
 
     public function handle(): int
     {
@@ -171,6 +171,83 @@ class CleanupOrphanedPredefinedOrderData extends Command
             $this->newLine();
         }
 
+        // Process custom predefined orders not attached to any sale
+        $this->info('--- Processing Custom Predefined Orders Not Attached to Any Sale ---');
+        $this->newLine();
+
+        $customPredefinedOrders = PredefinedOrder::where('is_custom', true)
+            ->whereDoesntHave('sales')
+            ->get();
+
+        if ($customPredefinedOrders->isEmpty()) {
+            $this->info('✓ No custom predefined orders without sales found.');
+        } else {
+            $this->warn("Found {$customPredefinedOrders->count()} custom predefined orders not attached to any sale");
+            $this->newLine();
+
+            foreach ($customPredefinedOrders as $predefinedOrder) {
+                $this->info("Predefined Order ID: {$predefinedOrder->id}");
+                $this->line("  - Is Custom: true");
+                $this->line("  - Outlet ID: {$predefinedOrder->outlet_id}");
+                $this->line("  - Created at: {$predefinedOrder->created_at}");
+
+                if ($dryRun) {
+                    $this->line("  [DRY RUN] Would delete this predefined order");
+                } else {
+                    $predefinedOrder->delete();
+                    $this->line("  ✓ Deleted predefined order");
+                }
+
+                $this->newLine();
+            }
+
+            $this->info('Custom Predefined Orders Summary:');
+            $this->line("  - Total: {$customPredefinedOrders->count()}");
+            $this->newLine();
+        }
+
+        // Process non-custom predefined orders with null or non-existent table_id
+        $this->info('--- Processing Non-Custom Predefined Orders with Invalid Table ---');
+        $this->newLine();
+
+        // Get all valid table IDs
+        $validTableIds = Table::pluck('id')->toArray();
+
+        $invalidTablePredefinedOrders = PredefinedOrder::where('is_custom', false)
+            ->where(function ($query) use ($validTableIds) {
+                $query->whereNull('table_id')
+                    ->orWhereNotIn('table_id', $validTableIds);
+            })
+            ->get();
+
+        if ($invalidTablePredefinedOrders->isEmpty()) {
+            $this->info('✓ No non-custom predefined orders with invalid table_id found.');
+        } else {
+            $this->warn("Found {$invalidTablePredefinedOrders->count()} non-custom predefined orders with null or non-existent table_id");
+            $this->newLine();
+
+            foreach ($invalidTablePredefinedOrders as $predefinedOrder) {
+                $this->info("Predefined Order ID: {$predefinedOrder->id}");
+                $this->line("  - Table ID: " . ($predefinedOrder->table_id ?? 'NULL'));
+                $this->line("  - Is Custom: false");
+                $this->line("  - Outlet ID: {$predefinedOrder->outlet_id}");
+                $this->line("  - Created at: {$predefinedOrder->created_at}");
+
+                if ($dryRun) {
+                    $this->line("  [DRY RUN] Would delete this predefined order");
+                } else {
+                    $predefinedOrder->delete();
+                    $this->line("  ✓ Deleted predefined order");
+                }
+
+                $this->newLine();
+            }
+
+            $this->info('Invalid Table Predefined Orders Summary:');
+            $this->line("  - Total: {$invalidTablePredefinedOrders->count()}");
+            $this->newLine();
+        }
+
         // Final summary
         $this->newLine();
         if ($dryRun) {
@@ -182,6 +259,12 @@ class CleanupOrphanedPredefinedOrderData extends Command
             if (!$orphanedTables->isEmpty()) {
                 $this->info("  - {$orphanedTables->count()} tables would have predefined_order_id set to NULL");
             }
+            if (!$customPredefinedOrders->isEmpty()) {
+                $this->info("  - {$customPredefinedOrders->count()} custom predefined orders would be deleted");
+            }
+            if (!$invalidTablePredefinedOrders->isEmpty()) {
+                $this->info("  - {$invalidTablePredefinedOrders->count()} non-custom predefined orders with invalid table_id would be deleted");
+            }
             $this->newLine();
             $this->info('Run without --dry-run to actually perform the cleanup');
         } else {
@@ -191,6 +274,12 @@ class CleanupOrphanedPredefinedOrderData extends Command
             }
             if (!$orphanedTables->isEmpty()) {
                 $this->info("  ✓ Updated {$orphanedTables->count()} tables");
+            }
+            if (!$customPredefinedOrders->isEmpty()) {
+                $this->info("  ✓ Deleted {$customPredefinedOrders->count()} custom predefined orders");
+            }
+            if (!$invalidTablePredefinedOrders->isEmpty()) {
+                $this->info("  ✓ Deleted {$invalidTablePredefinedOrders->count()} non-custom predefined orders with invalid table_id");
             }
         }
 
