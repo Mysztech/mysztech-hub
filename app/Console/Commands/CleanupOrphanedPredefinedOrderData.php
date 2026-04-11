@@ -15,7 +15,7 @@ class CleanupOrphanedPredefinedOrderData extends Command
 {
     protected $signature = 'sales:cleanup-orphaned-predefined-orders {--dry-run : Show what would be deleted without actually deleting}';
 
-    protected $description = 'Cleanup orphaned sales/tables data and invalid predefined orders (custom orders without sales, non-custom orders with invalid table_id)';
+    protected $description = 'Cleanup charged sales, orphaned sales/tables data, and invalid predefined orders';
 
     public function handle(): int
     {
@@ -23,6 +23,9 @@ class CleanupOrphanedPredefinedOrderData extends Command
 
         $this->info('Searching for orphaned and invalid data...');
         $this->newLine();
+
+        // Find sales with charged_at not null (completed/charged sales)
+        $chargedSales = Sale::whereNotNull('charged_at')->get();
 
         // Get all valid predefined order IDs
         $validPredefinedOrderIds = PredefinedOrder::pluck('id')->toArray();
@@ -53,7 +56,7 @@ class CleanupOrphanedPredefinedOrderData extends Command
 
         // Check if anything needs cleanup
         if (
-            $orphanedSales->isEmpty() && $orphanedTables->isEmpty() &&
+            $chargedSales->isEmpty() && $orphanedSales->isEmpty() && $orphanedTables->isEmpty() &&
             $customPredefinedOrders->isEmpty() && $invalidTablePredefinedOrders->isEmpty()
         ) {
             $this->info('✓ No orphaned or invalid data found. Everything is clean!');
@@ -62,6 +65,9 @@ class CleanupOrphanedPredefinedOrderData extends Command
 
         // Display summary
         $this->warn('=== ORPHANED/INVALID DATA FOUND ===');
+        if (!$chargedSales->isEmpty()) {
+            $this->warn("Found {$chargedSales->count()} charged sales");
+        }
         if (!$orphanedSales->isEmpty()) {
             $this->warn("Found {$orphanedSales->count()} orphaned sales");
         }
@@ -75,6 +81,96 @@ class CleanupOrphanedPredefinedOrderData extends Command
             $this->warn("Found {$invalidTablePredefinedOrders->count()} non-custom predefined orders with invalid table_id");
         }
         $this->newLine();
+
+        // Process charged sales (sales with charged_at not null)
+        if (!$chargedSales->isEmpty()) {
+            $this->info('--- Processing Charged Sales ---');
+            $this->newLine();
+
+            $totalSaleItems = 0;
+            $totalSaleModifiers = 0;
+            $totalSaleModifierOptions = 0;
+            $totalSaleVariants = 0;
+            $totalSaleVariantOptions = 0;
+
+            foreach ($chargedSales as $sale) {
+                $this->info("Sale ID: {$sale->id}");
+                $this->line("  - Charged At: {$sale->charged_at}");
+                $this->line("  - Outlet ID: {$sale->outlet_id}");
+                $this->line("  - Created at: {$sale->created_at}");
+                $this->line("  - Running Number: {$sale->running_number}");
+
+                // Count related records
+                $saleItemsCount = $sale->saleItems()->count();
+                $totalSaleItems += $saleItemsCount;
+
+                if ($saleItemsCount > 0) {
+                    $this->line("  - Sale Items: {$saleItemsCount}");
+
+                    // Count modifiers and variants using Eloquent
+                    $saleItemIds = $sale->saleItems()->pluck('id');
+
+                    $saleModifiersCount = SaleModifier::whereIn('sale_item_id', $saleItemIds)->count();
+
+                    $saleModifierOptionsCount = 0;
+                    if ($saleModifiersCount > 0) {
+                        $saleModifierIds = SaleModifier::whereIn('sale_item_id', $saleItemIds)->pluck('id');
+
+                        $saleModifierOptionsCount = SaleModifierOption::whereIn('sale_modifier_id', $saleModifierIds)->count();
+
+                        $totalSaleModifiers += $saleModifiersCount;
+                        $totalSaleModifierOptions += $saleModifierOptionsCount;
+
+                        $this->line("    - Sale Modifiers: {$saleModifiersCount}");
+                        $this->line("    - Sale Modifier Options: {$saleModifierOptionsCount}");
+                    }
+
+                    $saleVariantsCount = SaleVariant::whereIn('sale_item_id', $saleItemIds)->count();
+
+                    $saleVariantOptionsCount = 0;
+                    if ($saleVariantsCount > 0) {
+                        $saleVariantOptionIds = SaleVariant::whereIn('sale_item_id', $saleItemIds)
+                            ->pluck('sale_variant_option_id');
+
+                        $saleVariantOptionsCount = SaleVariantOption::whereIn('id', $saleVariantOptionIds)->count();
+
+                        $totalSaleVariants += $saleVariantsCount;
+                        $totalSaleVariantOptions += $saleVariantOptionsCount;
+
+                        $this->line("    - Sale Variants: {$saleVariantsCount}");
+                        if ($saleVariantOptionsCount > 0) {
+                            $this->line("    - Sale Variant Options: {$saleVariantOptionsCount}");
+                        }
+                    }
+                }
+
+                if ($dryRun) {
+                    $this->line("  [DRY RUN] Would delete this sale and all related data");
+                } else {
+                    // Delete the sale (cascade should handle related data)
+                    // Disable deleted models tracking to avoid duplicate key errors
+                    $sale->deleteWithoutKeeping();
+                    $this->line("  ✓ Deleted sale and related data");
+                }
+
+                $this->newLine();
+            }
+
+            $this->info('Charged Sales Summary:');
+            $this->line("  - Total Sales: {$chargedSales->count()}");
+            $this->line("  - Total Sale Items: {$totalSaleItems}");
+            if ($totalSaleModifiers > 0) {
+                $this->line("  - Total Sale Modifiers: {$totalSaleModifiers}");
+                $this->line("  - Total Sale Modifier Options: {$totalSaleModifierOptions}");
+            }
+            if ($totalSaleVariants > 0) {
+                $this->line("  - Total Sale Variants: {$totalSaleVariants}");
+                if ($totalSaleVariantOptions > 0) {
+                    $this->line("  - Total Sale Variant Options: {$totalSaleVariantOptions}");
+                }
+            }
+            $this->newLine();
+        }
 
         // Process orphaned sales
         if (!$orphanedSales->isEmpty()) {
@@ -253,8 +349,11 @@ class CleanupOrphanedPredefinedOrderData extends Command
         if ($dryRun) {
             $this->warn('=== DRY RUN COMPLETE ===');
             $this->info('Summary of what would be cleaned up:');
+            if (!$chargedSales->isEmpty()) {
+                $this->info("  - {$chargedSales->count()} charged sales (and all related data) would be deleted");
+            }
             if (!$orphanedSales->isEmpty()) {
-                $this->info("  - {$orphanedSales->count()} sales (and all related data) would be deleted");
+                $this->info("  - {$orphanedSales->count()} orphaned sales (and all related data) would be deleted");
             }
             if (!$orphanedTables->isEmpty()) {
                 $this->info("  - {$orphanedTables->count()} tables would have predefined_order_id set to NULL");
@@ -269,6 +368,9 @@ class CleanupOrphanedPredefinedOrderData extends Command
             $this->info('Run without --dry-run to actually perform the cleanup');
         } else {
             $this->info('=== CLEANUP COMPLETE ===');
+            if (!$chargedSales->isEmpty()) {
+                $this->info("  ✓ Deleted {$chargedSales->count()} charged sales and related data");
+            }
             if (!$orphanedSales->isEmpty()) {
                 $this->info("  ✓ Deleted {$orphanedSales->count()} orphaned sales and related data");
             }
