@@ -48,7 +48,7 @@ class RecalculateReceiptCosts extends Command
         $progressBar->start();
 
         // Process receipts in chunks to avoid memory issues
-        Receipt::with('receiptItems')->chunk(500, function ($receipts) use (
+        Receipt::with('receiptItems')->orderBy('created_at', 'desc')->chunk(500, function ($receipts) use (
             &$totalProcessed,
             &$totalUpdated,
             &$totalMatched,
