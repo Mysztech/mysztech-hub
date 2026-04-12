@@ -192,6 +192,8 @@ class RecalculateReceiptCosts extends Command
                         'calculated_gross_profit' => $calculatedGrossProfit,
                         'items_count' => $receipt->receiptItems->count(),
                         'created_at' => $receipt->created_at->format('Y-m-d H:i:s'),
+                        'total_rounding' => $totalCashRounding,
+                        'total_taxes' => $totalTaxes,
                     ];
 
                     // Update the receipt financial fields if not in dry-run mode
@@ -241,16 +243,14 @@ class RecalculateReceiptCosts extends Command
             $this->info('Receipts with discrepancies:');
             $this->newLine();
 
-            // Show top 10 discrepancies
-            $displayCount = min(10, count($discrepancies));
-            for ($i = 0; $i < $displayCount; $i++) {
-                $disc = $discrepancies[$i];
+            // Show all discrepancies
+            foreach ($discrepancies as $disc) {
                 $this->line("Receipt: {$disc['show_uuid']} ({$disc['receipt_id']})");
-                $this->line("  Created: {$disc['created_at']} | Items: {$disc['items_count']}");
+                $this->line("  Created: {$disc['created_at']} | Items: {$disc['items_count']} | Rounding: " . number_format($disc['total_rounding'], 2));
                 $this->line("  Gross Sale: " . number_format($disc['current_gross_sale'], 2) . " → " . number_format($disc['calculated_gross_sale'], 2));
                 $this->line("  Cost: " . number_format($disc['current_cost'], 2) . " → " . number_format($disc['calculated_cost'], 2));
                 $this->line("  Net Sale: " . number_format($disc['current_net_sale'], 2) . " → " . number_format($disc['calculated_net_sale'], 2));
-                $this->line("  Total Collected: " . number_format($disc['current_total_collected'], 2) . " → " . number_format($disc['calculated_total_collected'], 2));
+                $this->line("  Total Collected: " . number_format($disc['current_total_collected'], 2) . " → " . number_format($disc['calculated_total_collected'], 2) . " (Net: {$disc['calculated_net_sale']} + Tax: {$disc['total_taxes']})");
                 $this->line("  Gross Profit: " . number_format($disc['current_gross_profit'], 2) . " → " . number_format($disc['calculated_gross_profit'], 2));
                 $this->newLine();
             }
