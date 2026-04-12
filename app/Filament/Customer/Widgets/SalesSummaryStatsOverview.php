@@ -226,15 +226,44 @@ class SalesSummaryStatsOverview extends BaseWidget
         }
         $prevVal = null;
         if ($isToday) {
+            // Clone the base query and rebuild it for yesterday's data
+            $yesterdayQuery = Receipt::query();
+
+            // Apply the same filters except the date filter
+            if (isset($this->pageFilters['filterFromHour'])) {
+                $yesterdayQuery = $yesterdayQuery->whereTime('created_at', '>=', $this->pageFilters['filterFromHour']);
+            }
+
+            if (isset($this->pageFilters['filterToHour'])) {
+                $yesterdayQuery = $yesterdayQuery->whereTime('created_at', '<=', $this->pageFilters['filterToHour']);
+            }
+
+            if (isset($this->pageFilters['filterOutlet']) && count($this->pageFilters['filterOutlet']) > 0) {
+                $yesterdayQuery = $yesterdayQuery->whereIn('outlet_id', $this->pageFilters['filterOutlet']);
+            }
+
+            if (isset($this->pageFilters['filterStaff']) && count($this->pageFilters['filterStaff']) > 0) {
+                $yesterdayQuery = $yesterdayQuery->whereIn('staff_id', $this->pageFilters['filterStaff']);
+            }
+
+            if (isset($this->pageFilters['filterOrderOption']) && count($this->pageFilters['filterOrderOption']) > 0) {
+                $yesterdayQuery = $yesterdayQuery->whereIn('order_option_id', $this->pageFilters['filterOrderOption']);
+            }
+
+            if (isset($this->pageFilters['filterPosDevice']) && count($this->pageFilters['filterPosDevice']) > 0) {
+                $yesterdayQuery = $yesterdayQuery->whereIn('pos_device_id', $this->pageFilters['filterPosDevice']);
+            }
+
+            // Add yesterday's date filter
+            $yesterdayQuery = $yesterdayQuery->whereBetween('created_at', [Carbon::now()->yesterday()->startOfDay(), Carbon::now()->yesterday()->endOfDay()]);
+
             if ($receiptStatus == ReceiptStatusEnum::Normal()->value) {
-                $prevVal = $query->whereNotIn('receipt_status', [
+                $prevVal = $yesterdayQuery->whereNotIn('receipt_status', [
                     ReceiptStatusEnum::Cancelled()->value,
                     ReceiptStatusEnum::Refunded()->value,
-                ])->whereBetween('created_at', [Carbon::now()->yesterday()->startOfDay(), Carbon::now()->yesterday()->endOfDay()])
-                    ->get()->sum($sumField);
+                ])->get()->sum($sumField);
             } else {
-                $prevVal = $query->where('receipt_status', $receiptStatus)
-                    ->whereBetween('created_at', [Carbon::now()->yesterday()->startOfDay(), Carbon::now()->yesterday()->endOfDay()])
+                $prevVal = $yesterdayQuery->where('receipt_status', $receiptStatus)
                     ->get()->sum($sumField);
             }
         }
