@@ -100,11 +100,11 @@ class RecalculateReceiptCosts extends Command
                     return ($item->total_refunded ?? 0);
                 });
 
-                // 4. Subtotal after deductions (net_sale) = Gross sales - total discount - total adjustment - total refunds - total rounding
+                // 4. Subtotal after deductions (net_sale) = Gross sales - total discount - total adjustment - total rounding
                 $totalDiscount = $receipt->total_discount ?? 0;
                 $adjustedPrice = $receipt->adjusted_price ?? 0;
                 $totalCashRounding = $receipt->total_cash_rounding ?? 0;
-                $calculatedNetSale = $calculatedGrossSale - $totalDiscount - $adjustedPrice - $totalRefunds - $totalCashRounding;
+                $calculatedNetSale = $calculatedGrossSale - $totalDiscount - $adjustedPrice - $totalCashRounding;
 
                 // 5. Total collected = Subtotal + Tax Added
                 $totalTaxes = $receipt->total_taxes ?? 0;

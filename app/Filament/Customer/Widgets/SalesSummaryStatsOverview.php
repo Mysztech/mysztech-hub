@@ -257,10 +257,42 @@ class SalesSummaryStatsOverview extends BaseWidget
         $refunds = $this->getData('payable_amount', ReceiptStatusEnum::Refunded()->value);
         $totalDiscount = $this->getData('total_discount');
         $adjustments = $this->getData('adjusted_price');
-        $netSale = $this->getData('net_sale');
+
+        // Net sale and gross profit need to subtract refunded amounts
+        $netSaleNormal = $this->getData('net_sale');
+        $netSaleRefunded = $this->getData('net_sale', ReceiptStatusEnum::Refunded()->value);
+        $netSale = [
+            'currVal' => $netSaleNormal['currVal'] - $netSaleRefunded['currVal'],
+            'prevVal' => $netSaleNormal['prevVal'] !== null ? $netSaleNormal['prevVal'] - ($netSaleRefunded['prevVal'] ?? 0) : null,
+            'trend' => null,
+            'trendIcon' => null,
+            'trendChart' => array_map(function ($normal, $refunded) {
+                return $normal - $refunded;
+            }, $netSaleNormal['trendChart'], $netSaleRefunded['trendChart']),
+        ];
+        // Recalculate trend for net sale
+        $netSaleTrend = $this->getTrendValue($netSale['prevVal'], $netSale['currVal']);
+        $netSale['trend'] = $netSaleTrend['trend'];
+        $netSale['trendIcon'] = $netSaleTrend['trendIcon'];
+
         $totalCollected = $this->getData('total_collected');
         $totalCost = $this->getData('cost');
-        $grossProfit = $this->getData('gross_profit');
+
+        $grossProfitNormal = $this->getData('gross_profit');
+        $grossProfitRefunded = $this->getData('gross_profit', ReceiptStatusEnum::Refunded()->value);
+        $grossProfit = [
+            'currVal' => $grossProfitNormal['currVal'] - $grossProfitRefunded['currVal'],
+            'prevVal' => $grossProfitNormal['prevVal'] !== null ? $grossProfitNormal['prevVal'] - ($grossProfitRefunded['prevVal'] ?? 0) : null,
+            'trend' => null,
+            'trendIcon' => null,
+            'trendChart' => array_map(function ($normal, $refunded) {
+                return $normal - $refunded;
+            }, $grossProfitNormal['trendChart'], $grossProfitRefunded['trendChart']),
+        ];
+        // Recalculate trend for gross profit
+        $grossProfitTrend = $this->getTrendValue($grossProfit['prevVal'], $grossProfit['currVal']);
+        $grossProfit['trend'] = $grossProfitTrend['trend'];
+        $grossProfit['trendIcon'] = $grossProfitTrend['trendIcon'];
 
         return [
             // 1. Gross Sales (Total sales before deduction)
