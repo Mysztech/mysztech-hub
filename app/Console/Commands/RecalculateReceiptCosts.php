@@ -10,7 +10,7 @@ class RecalculateReceiptCosts extends Command
 {
     protected $signature = 'receipts:recalculate-costs {--dry-run : Show what would be updated without actually updating}';
 
-    protected $description = 'Recalculate receipt items gross_amount and all receipt financial fields (gross_sale, cost, gross_profit, net_profit, net_sale, total_collected)';
+    protected $description = 'Recalculate receipt items gross_amount and all receipt financial fields (gross_sale, cost, gross_profit, net_sale, total_collected)';
 
     public function handle(): int
     {
@@ -110,11 +110,8 @@ class RecalculateReceiptCosts extends Command
                 $totalTaxes = $receipt->total_taxes ?? 0;
                 $calculatedTotalCollected = $calculatedNetSale + $totalTaxes;
 
-                // 6. Gross profit = Gross sales - Total Cost
-                $calculatedGrossProfit = $calculatedGrossSale - $calculatedCost;
-
-                // 7. Net Profit = Gross Profit - Discounts - Adjustments
-                $calculatedNetProfit = $calculatedGrossProfit - $totalDiscount - $adjustedPrice;
+                // 6. Gross profit = Net sales - Total Cost
+                $calculatedGrossProfit = $calculatedNetSale - $calculatedCost;
 
                 // Round all calculated values to 2 decimal places
                 $calculatedGrossSale = round($calculatedGrossSale, 2);
@@ -122,7 +119,6 @@ class RecalculateReceiptCosts extends Command
                 $calculatedNetSale = round($calculatedNetSale, 2);
                 $calculatedTotalCollected = round($calculatedTotalCollected, 2);
                 $calculatedGrossProfit = round($calculatedGrossProfit, 2);
-                $calculatedNetProfit = round($calculatedNetProfit, 2);
 
                 // Validate values are within decimal(10,2) range: -99999999.99 to 99999999.99
                 $maxValue = 99999999.99;
@@ -150,10 +146,6 @@ class RecalculateReceiptCosts extends Command
                     $valuesOutOfRange = true;
                     $outOfRangeFields[] = "gross_profit: " . number_format($calculatedGrossProfit, 2);
                 }
-                if ($calculatedNetProfit > $maxValue || $calculatedNetProfit < $minValue) {
-                    $valuesOutOfRange = true;
-                    $outOfRangeFields[] = "net_profit: " . number_format($calculatedNetProfit, 2);
-                }
 
                 // Skip receipts with out-of-range values
                 if ($valuesOutOfRange) {
@@ -176,7 +168,6 @@ class RecalculateReceiptCosts extends Command
                 $currentNetSale = round($receipt->net_sale ?? 0, 2);
                 $currentTotalCollected = round($receipt->total_collected ?? 0, 2);
                 $currentGrossProfit = round($receipt->gross_profit ?? 0, 2);
-                $currentNetProfit = round($receipt->net_profit ?? 0, 2);
 
                 if ($receipt->receiptItems->isEmpty()) {
                     $totalNoItems++;
@@ -185,8 +176,7 @@ class RecalculateReceiptCosts extends Command
                     $currentCost == $calculatedCost &&
                     $currentNetSale == $calculatedNetSale &&
                     $currentTotalCollected == $calculatedTotalCollected &&
-                    $currentGrossProfit == $calculatedGrossProfit &&
-                    $currentNetProfit == $calculatedNetProfit
+                    $currentGrossProfit == $calculatedGrossProfit
                 ) {
                     $totalMatched++;
                 } else {
@@ -205,8 +195,6 @@ class RecalculateReceiptCosts extends Command
                         'calculated_total_collected' => $calculatedTotalCollected,
                         'current_gross_profit' => $currentGrossProfit,
                         'calculated_gross_profit' => $calculatedGrossProfit,
-                        'current_net_profit' => $currentNetProfit,
-                        'calculated_net_profit' => $calculatedNetProfit,
                         'items_count' => $receipt->receiptItems->count(),
                         'created_at' => $receipt->created_at->format('Y-m-d H:i:s'),
                     ];
@@ -220,7 +208,6 @@ class RecalculateReceiptCosts extends Command
                                 'net_sale' => $calculatedNetSale,
                                 'total_collected' => $calculatedTotalCollected,
                                 'gross_profit' => $calculatedGrossProfit,
-                                'net_profit' => $calculatedNetProfit,
                             ]);
                         } catch (\Exception $e) {
                             $errors[] = [
@@ -270,7 +257,6 @@ class RecalculateReceiptCosts extends Command
                 $this->line("  Net Sale: " . number_format($disc['current_net_sale'], 2) . " → " . number_format($disc['calculated_net_sale'], 2));
                 $this->line("  Total Collected: " . number_format($disc['current_total_collected'], 2) . " → " . number_format($disc['calculated_total_collected'], 2));
                 $this->line("  Gross Profit: " . number_format($disc['current_gross_profit'], 2) . " → " . number_format($disc['calculated_gross_profit'], 2));
-                $this->line("  Net Profit: " . number_format($disc['current_net_profit'], 2) . " → " . number_format($disc['calculated_net_profit'], 2));
                 $this->newLine();
             }
 

@@ -16,7 +16,7 @@ class SalesSummaryStatsOverview extends BaseWidget
 
     protected function getColumns(): int
     {
-        return 3; // 9 cards will be displayed in 3 rows with 3 columns each
+        return 3; // 8 cards will be displayed in 3 rows with 3 columns each
     }
 
     private function getTrendValue($prevVal, $currentValue)
@@ -261,7 +261,6 @@ class SalesSummaryStatsOverview extends BaseWidget
         $totalCollected = $this->getData('total_collected');
         $totalCost = $this->getData('cost');
         $grossProfit = $this->getData('gross_profit');
-        $netProfit = $this->getData('net_profit');
 
         return [
             // 1. Gross Sales (Total sales before deduction)
@@ -344,16 +343,6 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'gross_profit' })",
                 ]),
-            // // 9. Net Profit (Final profit after all expenses)
-            // Stat::make('Net Profit', 'RM ' . number_format($netProfit['currVal'], 2))
-            //     ->descriptionIcon($netProfit['trendIcon'])
-            //     ->description($netProfit['trend'])
-            //     ->chart($netProfit['trendChart'])
-            //     ->color('success')
-            //     ->extraAttributes([
-            //         'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
-            //         'wire:click' => "\$dispatch('changeFilter', { filter: 'net_profit' })",
-            //     ]),
         ];
     }
 }
