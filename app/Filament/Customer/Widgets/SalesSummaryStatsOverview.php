@@ -344,16 +344,16 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'gross_profit' })",
                 ]),
-            // 9. Net Profit (Final profit after all expenses)
-            Stat::make('Net Profit', 'RM ' . number_format($netProfit['currVal'], 2))
-                ->descriptionIcon($netProfit['trendIcon'])
-                ->description($netProfit['trend'])
-                ->chart($netProfit['trendChart'])
-                ->color('success')
-                ->extraAttributes([
-                    'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
-                    'wire:click' => "\$dispatch('changeFilter', { filter: 'net_profit' })",
-                ]),
+            // // 9. Net Profit (Final profit after all expenses)
+            // Stat::make('Net Profit', 'RM ' . number_format($netProfit['currVal'], 2))
+            //     ->descriptionIcon($netProfit['trendIcon'])
+            //     ->description($netProfit['trend'])
+            //     ->chart($netProfit['trendChart'])
+            //     ->color('success')
+            //     ->extraAttributes([
+            //         'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
+            //         'wire:click' => "\$dispatch('changeFilter', { filter: 'net_profit' })",
+            //     ]),
         ];
     }
 }

@@ -38,7 +38,6 @@ class ReceiptResource extends BaseResource
             'net_sale' => $this->net_sale,
             'total_collected' => $this->total_collected,
             'gross_profit' => $this->gross_profit,
-            'net_profit' => $this->net_profit,
             'pos_device_name' => $this->pos_device_name,
             'pos_device_id' => $this->pos_device_id,
             'open_order_name' => $this->open_order_name,
