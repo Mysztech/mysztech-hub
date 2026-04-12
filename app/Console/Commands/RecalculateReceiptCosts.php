@@ -92,15 +92,15 @@ class RecalculateReceiptCosts extends Command
                     return ($item->cost ?? 0) * ($item->quantity ?? 0);
                 });
 
-                // 4. Subtotal after deductions (net_sale) = Gross sales - total discount - total adjustment - total rounding
+                // 4. Net sale (before rounding) = Gross sales - total discount - total adjustment
                 $totalDiscount = $receipt->total_discount ?? 0;
                 $adjustedPrice = $receipt->adjusted_price ?? 0;
                 $totalCashRounding = $receipt->total_cash_rounding ?? 0;
-                $calculatedNetSale = $calculatedGrossSale - $totalDiscount - $adjustedPrice + $totalCashRounding;
+                $calculatedNetSale = $calculatedGrossSale - $totalDiscount - $adjustedPrice;
 
-                // 5. Total collected = Subtotal + Tax Added
+                // 5. Total collected = Net sale + Rounding + Tax
                 $totalTaxes = $receipt->total_taxes ?? 0;
-                $calculatedTotalCollected = $calculatedNetSale + $totalTaxes;
+                $calculatedTotalCollected = $calculatedNetSale + $totalCashRounding + $totalTaxes;
 
                 // 6. Gross profit = Net sales - Total Cost
                 $calculatedGrossProfit = $calculatedNetSale - $calculatedCost;
@@ -247,7 +247,7 @@ class RecalculateReceiptCosts extends Command
                 $this->line("  Gross Sale: " . number_format($disc['current_gross_sale'], 2) . " → " . number_format($disc['calculated_gross_sale'], 2));
                 $this->line("  Cost: " . number_format($disc['current_cost'], 2) . " → " . number_format($disc['calculated_cost'], 2));
                 $this->line("  Net Sale: " . number_format($disc['current_net_sale'], 2) . " → " . number_format($disc['calculated_net_sale'], 2));
-                $this->line("  Total Collected: " . number_format($disc['current_total_collected'], 2) . " → " . number_format($disc['calculated_total_collected'], 2) . " (Net: {$disc['calculated_net_sale']} + Tax: {$disc['total_taxes']})");
+                $this->line("  Total Collected: " . number_format($disc['current_total_collected'], 2) . " → " . number_format($disc['calculated_total_collected'], 2) . " (Net: {$disc['calculated_net_sale']} + Rounding: {$disc['total_rounding']} + Tax: {$disc['total_taxes']})");
                 $this->line("  Gross Profit: " . number_format($disc['current_gross_profit'], 2) . " → " . number_format($disc['calculated_gross_profit'], 2));
                 $this->newLine();
             }
