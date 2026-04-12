@@ -68,7 +68,7 @@
         <p>RM{{ number_format($record->sales_summary_json['discounts'] ?? 0, 2) }}</p>
     </div>
     <div class="flex justify-between text-sm text-gray-600 dark:text-gray-300">
-        <p>Adjusments</p>
+        <p>Adjustments</p>
         <p>RM{{ number_format($record->sales_summary_json['adjustment'] ?? 0, 2) }}</p>
     </div>
     <div class="flex justify-between text-sm font-bold">
