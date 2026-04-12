@@ -10,6 +10,8 @@ use App\Filament\Customer\Resources\DeletedSaleItems\Pages\ListDeletedSaleItems;
 use App\Filament\Customer\Resources\DeletedSaleItemResource\Pages;
 use App\Filament\Customer\Resources\DeletedSaleItemResource\RelationManagers;
 use App\Models\DeletedSaleItem;
+use App\Models\Outlet;
+use App\Models\PosDevice;
 use Filament\Forms;
 use Filament\Forms\Components\DatePicker;
 use Filament\Infolists\Components\TextEntry;
@@ -80,13 +82,13 @@ class DeletedSaleItemResource extends Resource
             ->filters([
                 SelectFilter::make('pos_device_name')
                     ->multiple()
-                    ->options(DeletedSaleItem::pluck('pos_device_name', 'pos_device_name')->toArray())
+                    ->options(PosDevice::pluck('name', 'name')->toArray())
                     ->label('Pos device')
                     ->native(false),
 
                 SelectFilter::make('outlet_name')
                     ->multiple()
-                    ->options(DeletedSaleItem::pluck('outlet_name', 'outlet_name')->toArray())
+                    ->options(Outlet::pluck('name', 'name')->toArray())
                     ->label('Outlet')
                     ->native(false),
 
