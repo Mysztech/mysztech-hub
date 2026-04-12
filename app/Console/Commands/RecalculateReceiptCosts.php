@@ -95,11 +95,6 @@ class RecalculateReceiptCosts extends Command
                     return ($item->cost ?? 0) * ($item->quantity ?? 0);
                 });
 
-                // 3. Calculate total refunds from receipt items
-                $totalRefunds = $receipt->receiptItems->sum(function ($item) {
-                    return ($item->total_refunded ?? 0);
-                });
-
                 // 4. Subtotal after deductions (net_sale) = Gross sales - total discount - total adjustment - total rounding
                 $totalDiscount = $receipt->total_discount ?? 0;
                 $adjustedPrice = $receipt->adjusted_price ?? 0;

@@ -255,6 +255,7 @@ class SalesSummaryStatsOverview extends BaseWidget
 
         $grossSale = $this->getData('gross_sale');
         $refunds = $this->getData('payable_amount', ReceiptStatusEnum::Refunded()->value);
+        $rounding = $this->getData('total_cash_rounding');
         $totalDiscount = $this->getData('total_discount');
         $adjustments = $this->getData('adjusted_price');
 
@@ -305,16 +306,6 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'gross_sales' })",
                 ]),
-            // 2. Refunds
-            Stat::make('Refunds', 'RM ' . number_format($refunds['currVal'], 2))
-                ->chart($refunds['trendChart'])
-                ->description($refunds['trend'])
-                ->descriptionIcon($refunds['trendIcon'])
-                ->color('danger')
-                ->extraAttributes([
-                    'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
-                    'wire:click' => "\$dispatch('changeFilter', { filter: 'refunds' })",
-                ]),
             // 3. Discounts
             Stat::make('Discounts', 'RM ' . number_format($totalDiscount['currVal'], 2))
                 ->chart($totalDiscount['trendChart'])
@@ -325,6 +316,7 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'discounts' })",
                 ]),
+
             // 4. Adjustments
             Stat::make('Adjustments', 'RM ' . number_format($adjustments['currVal'], 2))
                 ->descriptionIcon($adjustments['trendIcon'])
@@ -334,6 +326,27 @@ class SalesSummaryStatsOverview extends BaseWidget
                 ->extraAttributes([
                     'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'adjustments' })",
+                ]),
+
+            // 2. Refunds
+            Stat::make('Refunds', 'RM ' . number_format($refunds['currVal'], 2))
+                ->chart($refunds['trendChart'])
+                ->description($refunds['trend'])
+                ->descriptionIcon($refunds['trendIcon'])
+                ->color('danger')
+                ->extraAttributes([
+                    'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
+                    'wire:click' => "\$dispatch('changeFilter', { filter: 'refunds' })",
+                ]),
+            // Rounding
+            Stat::make('Rounding', 'RM ' . number_format($rounding['currVal'], 2))
+                ->chart($rounding['trendChart'])
+                ->description($rounding['trend'])
+                ->descriptionIcon($rounding['trendIcon'])
+                ->color('gray')
+                ->extraAttributes([
+                    'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
+                    'wire:click' => "\$dispatch('changeFilter', { filter: 'rounding' })",
                 ]),
             // 5. Net Sales (After discounts, refunds & adjustment)
             Stat::make('Net Sales', 'RM ' . number_format($netSale['currVal'], 2))
