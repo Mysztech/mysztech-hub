@@ -19,6 +19,8 @@ class TimecardResource extends Resource
 
     protected static string | \UnitEnum | null $navigationGroup = 'Employee';
     protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-clock';
+    protected static ?string $navigationLabel = "Attendance";
+    protected static ?string $modelLabel = "Attendance Record";
 
     // public static function form(Form $form): Form
     // {
