@@ -63,31 +63,28 @@ class RecalculateReceiptCosts extends Command
             foreach ($receipts as $receipt) {
                 $totalProcessed++;
 
-                // First, update gross_amount for each receipt item if needed
+                // First, update gross_amount and net_sale for each receipt item if needed
                 foreach ($receipt->receiptItems as $item) {
                     $calculatedGrossAmount = round(($item->price ?? 0) * ($item->quantity ?? 0), 2);
                     $currentGrossAmount = round($item->gross_amount ?? 0, 2);
 
-                    if ($calculatedGrossAmount != $currentGrossAmount) {
+                    $calculatedNetSale = round($calculatedGrossAmount - ($item->total_discount ?? 0), 2);
+                    $currentNetSale = round($item->net_sale ?? 0, 2);
+
+                    if ($calculatedGrossAmount != $currentGrossAmount || $calculatedNetSale != $currentNetSale) {
                         $totalItemsUpdated++;
                         if (!$dryRun) {
-                            $item->update(['gross_amount' => $calculatedGrossAmount]);
+                            $item->update([
+                                'gross_amount' => $calculatedGrossAmount,
+                                'net_sale' => $calculatedNetSale,
+                            ]);
                         }
                     }
                 }
 
-                // Reload receipt items to get updated gross_amount values
-                if (!$dryRun) {
-                    $receipt->load('receiptItems');
-                }
-
                 // 1. Gross Sales = Base Price × Quantity of all receipt items (sum of gross_amount)
-                $calculatedGrossSale = $receipt->receiptItems->sum(function ($item) use ($dryRun) {
-                    // Use calculated value in dry-run mode, otherwise use from database
-                    if ($dryRun) {
-                        return round(($item->price ?? 0) * ($item->quantity ?? 0), 2);
-                    }
-                    return ($item->gross_amount ?? 0);
+                $calculatedGrossSale = $receipt->receiptItems->sum(function ($item) {
+                    return round(($item->price ?? 0) * ($item->quantity ?? 0), 2);
                 });
 
                 // 2. Calculate total cost from receipt items (cost * quantity)
