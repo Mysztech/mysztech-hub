@@ -251,12 +251,6 @@ class RecalculateReceiptCosts extends Command
                 $this->line("  Gross Profit: " . number_format($disc['current_gross_profit'], 2) . " → " . number_format($disc['calculated_gross_profit'], 2));
                 $this->newLine();
             }
-
-            if (count($discrepancies) > 10) {
-                $remaining = count($discrepancies) - 10;
-                $this->line("... and {$remaining} more discrepancies");
-                $this->newLine();
-            }
         }
 
         // Display errors if any
