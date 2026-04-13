@@ -62,7 +62,7 @@ class SalesSummaryChart extends ChartWidget
             'net_sales' => 'net_sale',
             'gross_profit' => 'gross_profit',
             'adjustments' => 'adjusted_price',
-            'total_collected' => 'total_collected',
+            'total_collected' => 'payable_amount',
             'total_cost' => 'cost'
         };
 

@@ -306,7 +306,7 @@ class SalesSummaryStatsOverview extends BaseWidget
         $netSale['trend'] = $netSaleTrend['trend'];
         $netSale['trendIcon'] = $netSaleTrend['trendIcon'];
 
-        $totalCollected = $this->getData('total_collected');
+        $totalCollected = $this->getData('payable_amount');
         $totalCost = $this->getData('cost');
 
         $grossProfitNormal = $this->getData('gross_profit');
