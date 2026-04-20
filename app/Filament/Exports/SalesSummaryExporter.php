@@ -67,15 +67,28 @@ class SalesSummaryExporter extends Exporter
             $query = $query->whereIn('customer_id', $filterData['filterCustomer']);
         }
 
-        return $query->orderByDesc('created_at');
+        // Group by date to match the frontend table's "1 row per day" view
+        return $query
+            ->selectRaw('
+                DATE(created_at)         as sale_date,
+                SUM(gross_sale)          as gross_sale,
+                SUM(payable_amount)      as payable_amount,
+                SUM(total_discount)      as total_discount,
+                SUM(adjusted_price)      as adjusted_price,
+                SUM(net_sale)            as net_sale,
+                SUM(total_taxes)         as total_taxes,
+                SUM(cost)                as cost,
+                SUM(gross_profit)        as gross_profit
+            ')
+            ->groupByRaw('DATE(created_at)')
+            ->orderByDesc('sale_date');
     }
 
     public static function getColumns(): array
     {
         return [
-            ExportColumn::make('created_at')
-                ->label('Date')
-                ->formatStateUsing(fn ($state) => $state?->format('Y-m-d H:i:s')),
+            ExportColumn::make('sale_date')
+                ->label('Date'),
             ExportColumn::make('gross_sale')
                 ->label('Gross Sale')
                 ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),

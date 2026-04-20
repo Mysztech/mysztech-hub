@@ -11,8 +11,8 @@ use App\Models\PosDevice;
 use App\Models\Staff;
 use Carbon\Carbon;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TimePicker;
 use Filament\Pages\Dashboard\Actions\FilterAction;
-use HusamTariq\FilamentTimePicker\Forms\Components\TimePickerField;
 use Malzariey\FilamentDaterangepickerFilter\Fields\DateRangePicker;
 
 trait HasDashboardFilter
@@ -164,14 +164,14 @@ trait HasDashboardFilter
 
                     Grid::make(2)
                         ->schema([
-                            TimePickerField::make('filterFromHour')
+                            TimePicker::make('filterFromHour')
                                 ->hintAction(Action::make('Clear')
                                     ->hiddenLabel()
                                     ->icon('heroicon-o-backspace')
                                     ->action(fn($set) => $set('filterFromHour', null)))
                                 ->live()
                                 ->label('From'),
-                            TimePickerField::make('filterToHour')
+                            TimePicker::make('filterToHour')
                                 ->hintAction(Action::make('Clear')
                                     ->hiddenLabel()
                                     ->icon('heroicon-o-backspace')
