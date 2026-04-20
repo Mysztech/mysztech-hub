@@ -102,7 +102,6 @@ class AdminPanelProvider extends PanelProvider
                     ->emptyPanelBackgroundColor(Color::Gray, '700'),
                 // FilamentLogManager::make(),
                 FilamentEmail::make(),
-
                 SpotlightPlugin::make(),
 
                 EnvironmentIndicatorPlugin::make()

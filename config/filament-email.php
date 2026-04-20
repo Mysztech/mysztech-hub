@@ -38,7 +38,7 @@ return [
     ],
 
     'pagination_page_options' => [
-        10, 25, 50, 100
+        10, 25, 50, 100,
     ],
 
     'attachments_disk' => 'local',

@@ -75,34 +75,34 @@ class SalesSummaryExporter extends Exporter
         return [
             ExportColumn::make('created_at')
                 ->label('Date')
-                ->formatStateUsing(fn ($state) => $state?->format('Y-m-d H:i:s')),
+                ->formatStateUsing(fn($state) => $state?->format('Y-m-d H:i:s')),
             ExportColumn::make('gross_sale')
                 ->label('Gross Sale')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
+                ->formatStateUsing(fn($state) => number_format((float) $state, 2)),
             ExportColumn::make('payable_amount')
                 ->label('Refund')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
+                ->formatStateUsing(fn($state) => number_format((float) $state, 2)),
             ExportColumn::make('total_discount')
                 ->label('Discount')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
+                ->formatStateUsing(fn($state) => number_format((float) $state, 2)),
             ExportColumn::make('adjusted_price')
                 ->label('Adjustments')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
+                ->formatStateUsing(fn($state) => number_format((float) $state, 2)),
             ExportColumn::make('net_sale')
                 ->label('Net Sale')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
+                ->formatStateUsing(fn($state) => number_format((float) $state, 2)),
             ExportColumn::make('total_taxes')
                 ->label('Tax')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
+                ->formatStateUsing(fn($state) => number_format((float) $state, 2)),
             ExportColumn::make('payable_amount')
                 ->label('Payable Amount')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
+                ->formatStateUsing(fn($state) => number_format((float) $state, 2)),
             ExportColumn::make('cost')
                 ->label('Cost')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
+                ->formatStateUsing(fn($state) => number_format((float) $state, 2)),
             ExportColumn::make('gross_profit')
                 ->label('Gross Profit')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
+                ->formatStateUsing(fn($state) => number_format((float) $state, 2)),
         ];
     }
 
