@@ -4,10 +4,15 @@
  */
 
 export function initializeRoleChangeListener() {
-    console.log('Initializing role change listener');
-    // Only initialize if broadcasting is configured
-    if (!import.meta.env.VITE_PUSHER_APP_KEY) {
-        console.warn('Broadcasting not configured. Set VITE_PUSHER_APP_KEY in .env');
+    // Check if Filament data is available
+    if (!window.filamentData || !window.filamentData.pusher) {
+        console.warn('Filament broadcasting data not available. Make sure Laravel Echo is initialized.');
+        return;
+    }
+
+    // Check if Echo is initialized
+    if (!window.Echo) {
+        console.warn('Laravel Echo not initialized. Broadcasting may not be configured.');
         return;
     }
 
@@ -27,30 +32,107 @@ export function initializeRoleChangeListener() {
         }
 
         // Listen on the private channel for this user
-        echo.private(`user.${userId}`)
-            .listen('staff.role-changed', (data) => {
-                console.log('Role change notification received:', data);
+        const subscription = echo.private(`App.Models.User.${userId}`);
 
-                // Show browser notification if available
-                if ('Notification' in window && Notification.permission === 'granted') {
-                    new Notification('Role Changed', {
-                        body: data.message,
-                        icon: '/images/notification-icon.png',
-                    });
+        // Handle subscription errors
+        subscription
+            .error((error) => {
+                console.error('Channel subscription error:', error);
+                if (error?.status === 403) {
+                    console.error('Authorization failed. Check channels.php authorization rules.');
                 }
+            })
+            .on('subscribed', () => {
+                // Successfully subscribed to private channel
+            });
 
-                // Show toast notification using your app's notification system
+        // Handle messages from Pusher directly
+        if (echo.connector?.pusher) {
+            echo.connector.pusher.connection.bind('message', function (data) {
+                // If this is a staff role change event for our channel, handle it
+                if (data.event === 'staff.role-changed' && data.channel === `private-App.Models.User.${userId}`) {
+                    handleRoleChange(data.data);
+                }
+            });
+        }
+    }
+
+    /**
+     * Handle role change event
+     */
+    function handleRoleChange(data) {
+        try {
+            // Get current route from the URL or DOM
+            const currentRoute = getCurrentRoute();
+            const allowedRoutes = data.allowed_routes || [];
+
+            // Check if current route is already allowed in the new role
+            if (currentRoute && allowedRoutes.includes(currentRoute)) {
+                // Show notification
                 showNotification({
                     title: 'Your role has been changed',
                     message: data.message,
                     type: 'info',
                 });
 
-                // Redirect after a short delay to allow notification to be seen
-                setTimeout(() => {
-                    window.location.reload();
-                }, 2000);
+                // Dispatch event to refresh Livewire components
+                if (window.Livewire) {
+                    document.querySelectorAll('[wire\\:id]').forEach(el => {
+                        const component = Livewire.find(el.getAttribute('wire:id'));
+                        if (component) {
+                            component.$refresh();
+                        }
+                    });
+                } else {
+                    console.warn('Livewire not available. UI may not update.');
+                }
+
+                return;
+            }
+
+            // Show browser notification if available
+            if ('Notification' in window && Notification.permission === 'granted') {
+                new Notification('Role Changed', {
+                    body: data.message,
+                    icon: '/images/notification-icon.png',
+                });
+            }
+
+            // Show toast notification
+            showNotification({
+                title: 'Your role has been changed',
+                message: data.message,
+                type: 'info',
             });
+
+            // Use the redirect URL from the event if available, otherwise use get-redirect-url endpoint
+            const redirectUrl = data.redirect_url || '/get-redirect-url';
+
+            setTimeout(() => {
+                window.location.href = redirectUrl;
+            }, 2000);
+        } catch (error) {
+            console.error('Error handling role change:', error);
+        }
+    }
+
+    /**
+     * Get current route name from the DOM or URL
+     */
+    function getCurrentRoute() {
+        // Try to get route from data attribute first (if Filament provides it)
+        const routeElement = document.querySelector('[data-route-name]');
+        if (routeElement) {
+            return routeElement.dataset.routeName;
+        }
+
+        // Try to get from window object (if set by your app)
+        if (window.currentRoute) {
+            return window.currentRoute;
+        }
+
+        // If not available, return null - we can't determine current route
+        return null;
     }
 
     /**
@@ -73,4 +155,7 @@ export function initializeRoleChangeListener() {
 // Auto-initialize if this script is loaded directly
 if (typeof window !== 'undefined') {
     window.initializeRoleChangeListener = initializeRoleChangeListener;
+    // Automatically initialize when the script loads
+    initializeRoleChangeListener();
 }
+

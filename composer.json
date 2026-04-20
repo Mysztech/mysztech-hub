@@ -16,7 +16,7 @@
         "codeat3/blade-ikonate": "*",
         "diogogpinto/filament-auth-ui-enhancer": "*",
         "filament/filament": "^4.0",
-        "husam-tariq/filament-timepicker": "*",
+        "husam-tariq/filament-timepicker": "^4.0",
         "intervention/image": "*",
         "jaocero/radio-deck": "*",
         "khsing/world": "*",

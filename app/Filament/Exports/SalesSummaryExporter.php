@@ -15,10 +15,13 @@ class SalesSummaryExporter extends Exporter
 {
     protected static ?string $model = Receipt::class;
 
-    public static function modifyQuery(Builder $query): Builder
-    {
-        $filterData = session()->get(SalesSummary::getSharedFiltersSessionKey(), []);
+    /**
+     * @var array<string, array<string, float>>|null
+     */
+    protected ?array $dailyTotals = null;
 
+    protected static function applyFilters(Builder $query, array $filterData): Builder
+    {
         $year = $filterData['filterYear'] ?? Carbon::now()->year;
 
         $query = $query->whereNotIn('receipt_status', [
@@ -67,7 +70,72 @@ class SalesSummaryExporter extends Exporter
             $query = $query->whereIn('customer_id', $filterData['filterCustomer']);
         }
 
-        return $query->orderByDesc('created_at');
+        return $query;
+    }
+
+    protected function getDailyTotals(): array
+    {
+        if ($this->dailyTotals !== null) {
+            return $this->dailyTotals;
+        }
+
+        $filterData = session()->get(SalesSummary::getSharedFiltersSessionKey(), []);
+
+        $rows = static::applyFilters(Receipt::query(), $filterData)
+            ->selectRaw('DATE(created_at) as summary_date')
+            ->selectRaw('SUM(gross_sale) as gross_sale')
+            ->selectRaw('SUM(payable_amount) as payable_amount')
+            ->selectRaw('SUM(total_discount) as total_discount')
+            ->selectRaw('SUM(adjusted_price) as adjusted_price')
+            ->selectRaw('SUM(net_sale) as net_sale')
+            ->selectRaw('SUM(total_taxes) as total_taxes')
+            ->selectRaw('SUM(cost) as cost')
+            ->selectRaw('SUM(gross_profit) as gross_profit')
+            ->groupByRaw('DATE(created_at)')
+            ->get();
+
+        $this->dailyTotals = $rows
+            ->mapWithKeys(function ($row) {
+                $date = Carbon::parse($row->summary_date)->toDateString();
+
+                return [
+                    $date => [
+                        'gross_sale' => (float) $row->gross_sale,
+                        'payable_amount' => (float) $row->payable_amount,
+                        'total_discount' => (float) $row->total_discount,
+                        'adjusted_price' => (float) $row->adjusted_price,
+                        'net_sale' => (float) $row->net_sale,
+                        'total_taxes' => (float) $row->total_taxes,
+                        'cost' => (float) $row->cost,
+                        'gross_profit' => (float) $row->gross_profit,
+                    ],
+                ];
+            })
+            ->toArray();
+
+        return $this->dailyTotals;
+    }
+
+    protected function getDailyTotalForRecord(Receipt $record, string $field): float
+    {
+        $date = Carbon::parse($record->created_at)->toDateString();
+
+        return (float) ($this->getDailyTotals()[$date][$field] ?? 0);
+    }
+
+    public static function modifyQuery(Builder $query): Builder
+    {
+        $filterData = session()->get(SalesSummary::getSharedFiltersSessionKey(), []);
+
+        $query = static::applyFilters($query, $filterData);
+
+        $perDayMinIdQuery = static::applyFilters(Receipt::query(), $filterData)
+            ->selectRaw('MIN(id)')
+            ->groupByRaw('DATE(created_at)');
+
+        return $query
+            ->whereIn('id', $perDayMinIdQuery)
+            ->orderBy('created_at');
     }
 
     public static function getColumns(): array
@@ -75,34 +143,40 @@ class SalesSummaryExporter extends Exporter
         return [
             ExportColumn::make('created_at')
                 ->label('Date')
-                ->formatStateUsing(fn ($state) => $state?->format('Y-m-d H:i:s')),
+                ->formatStateUsing(function ($state) {
+                    if ($state instanceof \DateTimeInterface) {
+                        return $state->format('Y-m-d');
+                    }
+
+                    return $state ? Carbon::parse($state)->format('Y-m-d') : null;
+                }),
             ExportColumn::make('gross_sale')
                 ->label('Gross Sale')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
-            ExportColumn::make('payable_amount')
-                ->label('Refund')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
-            ExportColumn::make('total_discount')
-                ->label('Discount')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
-            ExportColumn::make('adjusted_price')
-                ->label('Adjustments')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
-            ExportColumn::make('net_sale')
-                ->label('Net Sale')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
-            ExportColumn::make('total_taxes')
-                ->label('Tax')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
+                ->formatStateUsing(fn ($state, Receipt $record, SalesSummaryExporter $exporter) => number_format($exporter->getDailyTotalForRecord($record, 'gross_sale'), 2)),
             ExportColumn::make('payable_amount')
                 ->label('Payable Amount')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
+                ->formatStateUsing(fn ($state, Receipt $record, SalesSummaryExporter $exporter) => number_format($exporter->getDailyTotalForRecord($record, 'payable_amount'), 2)),
+            ExportColumn::make('total_discount')
+                ->label('Discount')
+                ->formatStateUsing(fn ($state, Receipt $record, SalesSummaryExporter $exporter) => number_format($exporter->getDailyTotalForRecord($record, 'total_discount'), 2)),
+            ExportColumn::make('adjusted_price')
+                ->label('Adjustments')
+                ->formatStateUsing(fn ($state, Receipt $record, SalesSummaryExporter $exporter) => number_format($exporter->getDailyTotalForRecord($record, 'adjusted_price'), 2)),
+            ExportColumn::make('net_sale')
+                ->label('Net Sale')
+                ->formatStateUsing(fn ($state, Receipt $record, SalesSummaryExporter $exporter) => number_format($exporter->getDailyTotalForRecord($record, 'net_sale'), 2)),
+            ExportColumn::make('total_taxes')
+                ->label('Tax')
+                ->formatStateUsing(fn ($state, Receipt $record, SalesSummaryExporter $exporter) => number_format($exporter->getDailyTotalForRecord($record, 'total_taxes'), 2)),
+            ExportColumn::make('payable_amount')
+                ->label('Payable Amount')
+                ->formatStateUsing(fn ($state, Receipt $record, SalesSummaryExporter $exporter) => number_format($exporter->getDailyTotalForRecord($record, 'payable_amount'), 2)),
             ExportColumn::make('cost')
                 ->label('Cost')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
+                ->formatStateUsing(fn ($state, Receipt $record, SalesSummaryExporter $exporter) => number_format($exporter->getDailyTotalForRecord($record, 'cost'), 2)),
             ExportColumn::make('gross_profit')
                 ->label('Gross Profit')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 2)),
+                ->formatStateUsing(fn ($state, Receipt $record, SalesSummaryExporter $exporter) => number_format($exporter->getDailyTotalForRecord($record, 'gross_profit'), 2)),
         ];
     }
 
