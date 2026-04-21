@@ -2,7 +2,9 @@
 
 namespace App\Providers\Filament;
 
-use DiogoGPinto\AuthUIEnhancer\AuthUIEnhancerPlugin;
+use Caresome\FilamentAuthDesigner\AuthDesignerPlugin;
+use Caresome\FilamentAuthDesigner\Data\AuthPageConfig;
+use Caresome\FilamentAuthDesigner\Enums\MediaPosition;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -21,9 +23,9 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use JeffersonGoncalves\FilamentMail\FilamentMailPlugin;
 use pxlrbt\FilamentEnvironmentIndicator\EnvironmentIndicatorPlugin;
 use pxlrbt\FilamentSpotlight\SpotlightPlugin;
-use RickDBCN\FilamentEmail\FilamentEmail;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -92,16 +94,14 @@ class AdminPanelProvider extends PanelProvider
                 \App\Filament\Admin\Widgets\SystemOverviewStats::class,
             ])
             ->plugins([
-                AuthUIEnhancerPlugin::make()
-                    ->showEmptyPanelOnMobile(false)
-                    ->formPanelPosition('right')
-                    ->formPanelWidth('50%')
-                    ->mobileFormPanelPosition()
-                    ->emptyPanelBackgroundImageUrl(asset('images/bg-auth3.png'))
-                    ->emptyPanelBackgroundImageOpacity('90%')
-                    ->emptyPanelBackgroundColor(Color::Gray, '700'),
+                AuthDesignerPlugin::make()
+                    ->login(fn (AuthPageConfig $config) => $config
+                        ->media(asset('images/bg-auth3.png'))
+                        ->mediaPosition(MediaPosition::Right)
+                        ->mediaSize('50%')
+                    ),
                 // FilamentLogManager::make(),
-                FilamentEmail::make(),
+                FilamentMailPlugin::make(),
                 SpotlightPlugin::make(),
 
                 EnvironmentIndicatorPlugin::make()
