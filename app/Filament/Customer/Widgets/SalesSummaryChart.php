@@ -25,10 +25,13 @@ class SalesSummaryChart extends ChartWidget
         return [
             'gross_sales' => 'Gross Sales',
             'refunds' => 'Refunds',
+            'rounding' => 'Rounding',
             'discounts' => 'Discounts',
             'net_sales' => 'Net Sales',
             'gross_profit' => 'Gross Profit',
-            'adjustments' => 'Adjustments'
+            'adjustments' => 'Adjustments',
+            'total_collected' => 'Total Collected',
+            'total_cost' => 'Total Cost'
         ];
     }
 
@@ -54,10 +57,13 @@ class SalesSummaryChart extends ChartWidget
         $column = match ($activeFilter) {
             'gross_sales' => 'gross_sale',
             'refunds' => 'payable_amount',
+            'rounding' => 'total_cash_rounding',
             'discounts' => 'total_discount',
             'net_sales' => 'net_sale',
             'gross_profit' => 'gross_profit',
-            'adjustments' => 'adjusted_price'
+            'adjustments' => 'adjusted_price',
+            'total_collected' => 'payable_amount',
+            'total_cost' => 'cost'
         };
 
         $status = ReceiptStatusEnum::Normal()->value;
@@ -260,19 +266,25 @@ class SalesSummaryChart extends ChartWidget
         $labels = [
             'gross_sales' => 'Gross Sales',
             'refunds' => 'Refunds',
+            'rounding' => 'Rounding',
             'discounts' => 'Discounts',
             'net_sales' => 'Net Sales',
             'gross_profit' => 'Gross Profit',
             'adjustments' => 'Adjustments',
+            'total_collected' => 'Total Collected',
+            'total_cost' => 'Total Cost',
         ];
 
         $color = match ($activeFilter) {
             'gross_sales' => Color::Blue[400],
             'net_sales' => Color::Green[400],
             'refunds' => Color::Red[400],
+            'rounding' => Color::Gray[400],
             'discounts' => Color::Orange[400],
             'gross_profit' => Color::Cyan[400],
             'adjustments' => Color::Purple[400],
+            'total_collected' => Color::Blue[600],
+            'total_cost' => Color::Red[600],
             default => Color::Blue[400],
         };
 
@@ -280,9 +292,12 @@ class SalesSummaryChart extends ChartWidget
             'gross_sales' => Color::Blue[100],
             'net_sales' => Color::Green[100],
             'refunds' => Color::Red[100],
+            'rounding' => Color::Gray[100],
             'discounts' => Color::Orange[100],
             'gross_profit' => Color::Cyan[100],
             'adjustments' => Color::Purple[100],
+            'total_collected' => Color::Blue[200],
+            'total_cost' => Color::Red[200],
             default => Color::Blue[100],
         };
 

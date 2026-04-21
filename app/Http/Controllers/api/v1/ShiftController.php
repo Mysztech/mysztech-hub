@@ -29,14 +29,15 @@ class ShiftController extends Controller
 
         try {
             // Initialize the query
-            $query = Shift::query()->activeShift()->where('pos_device_id', $posDeviceId);
+            // $query = Shift::query()->activeShift()->where('pos_device_id', $posDeviceId);
+            $query = Shift::query()->where('pos_device_id', $posDeviceId);
 
             if ($lastSyncAt) {
                 $query->where('updated_at', '>', $lastSyncAt);
             }
 
             // Paginate the results
-            $data = $query->orderByDesc('created_at')->paginate($take);
+            $data = $query->orderByDesc('created_at')->limit(1000)->paginate($take);
 
             // Return paginated response using ApiPaginatorTrait and ShiftResource
             return $this->return_paginated_api(

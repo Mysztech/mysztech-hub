@@ -68,7 +68,7 @@
         <p>RM{{ number_format($record->sales_summary_json['discounts'] ?? 0, 2) }}</p>
     </div>
     <div class="flex justify-between text-sm text-gray-600 dark:text-gray-300">
-        <p>Adjusments</p>
+        <p>Adjustments</p>
         <p>RM{{ number_format($record->sales_summary_json['adjustment'] ?? 0, 2) }}</p>
     </div>
     <div class="flex justify-between text-sm font-bold">
@@ -87,8 +87,8 @@
 
     @foreach ($record->sales_summary_json['payment_type'] as $val)
     <div class="flex justify-between text-sm text-gray-600 dark:text-gray-300">
-        <p>{{ array_key_first($val) }}</p>
-        <p>RM{{ number_format(array_values($val)[0], 2) }}</p>
+        <p>{{ $val['paymentTypeName'] }}</p>
+        <p>RM{{ number_format($val['amount'], 2) }}</p>
     </div>
     @endforeach
     @endif

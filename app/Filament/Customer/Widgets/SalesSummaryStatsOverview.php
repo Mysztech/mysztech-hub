@@ -16,7 +16,7 @@ class SalesSummaryStatsOverview extends BaseWidget
 
     protected function getColumns(): int
     {
-        return 3; // 6 cards will be displayed in 2 rows with 3 columns each
+        return 3; // 8 cards will be displayed in 3 rows with 3 columns each
     }
 
     private function getTrendValue($prevVal, $currentValue)
@@ -35,12 +35,12 @@ class SalesSummaryStatsOverview extends BaseWidget
 
         if ($difference > 0) {
             return [
-                'trend' => 'RM '.number_format($difference, 2).' increase from yesterday',
+                'trend' => 'RM ' . number_format($difference, 2) . ' increase from yesterday',
                 'trendIcon' => 'heroicon-m-arrow-trending-up',
             ];
         } elseif ($difference < 0) {
             return [
-                'trend' => 'RM '.number_format(abs($difference), 2).' decrease from yesterday',
+                'trend' => 'RM ' . number_format(abs($difference), 2) . ' decrease from yesterday',
                 'trendIcon' => 'heroicon-m-arrow-trending-down',
             ];
         } else {
@@ -226,15 +226,44 @@ class SalesSummaryStatsOverview extends BaseWidget
         }
         $prevVal = null;
         if ($isToday) {
+            // Clone the base query and rebuild it for yesterday's data
+            $yesterdayQuery = Receipt::query();
+
+            // Apply the same filters except the date filter
+            if (isset($this->pageFilters['filterFromHour'])) {
+                $yesterdayQuery = $yesterdayQuery->whereTime('created_at', '>=', $this->pageFilters['filterFromHour']);
+            }
+
+            if (isset($this->pageFilters['filterToHour'])) {
+                $yesterdayQuery = $yesterdayQuery->whereTime('created_at', '<=', $this->pageFilters['filterToHour']);
+            }
+
+            if (isset($this->pageFilters['filterOutlet']) && count($this->pageFilters['filterOutlet']) > 0) {
+                $yesterdayQuery = $yesterdayQuery->whereIn('outlet_id', $this->pageFilters['filterOutlet']);
+            }
+
+            if (isset($this->pageFilters['filterStaff']) && count($this->pageFilters['filterStaff']) > 0) {
+                $yesterdayQuery = $yesterdayQuery->whereIn('staff_id', $this->pageFilters['filterStaff']);
+            }
+
+            if (isset($this->pageFilters['filterOrderOption']) && count($this->pageFilters['filterOrderOption']) > 0) {
+                $yesterdayQuery = $yesterdayQuery->whereIn('order_option_id', $this->pageFilters['filterOrderOption']);
+            }
+
+            if (isset($this->pageFilters['filterPosDevice']) && count($this->pageFilters['filterPosDevice']) > 0) {
+                $yesterdayQuery = $yesterdayQuery->whereIn('pos_device_id', $this->pageFilters['filterPosDevice']);
+            }
+
+            // Add yesterday's date filter
+            $yesterdayQuery = $yesterdayQuery->whereBetween('created_at', [Carbon::now()->yesterday()->startOfDay(), Carbon::now()->yesterday()->endOfDay()]);
+
             if ($receiptStatus == ReceiptStatusEnum::Normal()->value) {
-                $prevVal = $query->whereNotIn('receipt_status', [
+                $prevVal = $yesterdayQuery->whereNotIn('receipt_status', [
                     ReceiptStatusEnum::Cancelled()->value,
                     ReceiptStatusEnum::Refunded()->value,
-                ])->whereBetween('created_at', [Carbon::now()->yesterday()->startOfDay(), Carbon::now()->yesterday()->endOfDay()])
-                    ->get()->sum($sumField);
+                ])->get()->sum($sumField);
             } else {
-                $prevVal = $query->where('receipt_status', $receiptStatus)
-                    ->whereBetween('created_at', [Carbon::now()->yesterday()->startOfDay(), Carbon::now()->yesterday()->endOfDay()])
+                $prevVal = $yesterdayQuery->where('receipt_status', $receiptStatus)
                     ->get()->sum($sumField);
             }
         }
@@ -254,14 +283,52 @@ class SalesSummaryStatsOverview extends BaseWidget
     {
 
         $grossSale = $this->getData('gross_sale');
-        $netSale = $this->getData('net_sale');
-        $grossProfit = $this->getData('gross_profit');
-        $totalDiscount = $this->getData('total_discount');
         $refunds = $this->getData('payable_amount', ReceiptStatusEnum::Refunded()->value);
+        $rounding = $this->getData('total_cash_rounding');
+        $totalDiscount = $this->getData('total_discount');
         $adjustments = $this->getData('adjusted_price');
 
+        // Net sale and gross profit need to subtract refunded and cancelled amounts
+        $netSaleNormal = $this->getData('net_sale');
+        $netSaleRefunded = $this->getData('net_sale', ReceiptStatusEnum::Refunded()->value);
+        $netSaleCancelled = $this->getData('net_sale', ReceiptStatusEnum::Cancelled()->value);
+        $netSale = [
+            'currVal' => $netSaleNormal['currVal'] - $netSaleRefunded['currVal'] - $netSaleCancelled['currVal'],
+            'prevVal' => $netSaleNormal['prevVal'] !== null ? $netSaleNormal['prevVal'] - ($netSaleRefunded['prevVal'] ?? 0) - ($netSaleCancelled['prevVal'] ?? 0) : null,
+            'trend' => null,
+            'trendIcon' => null,
+            'trendChart' => array_map(function ($normal, $refunded, $cancelled) {
+                return $normal - $refunded - $cancelled;
+            }, $netSaleNormal['trendChart'], $netSaleRefunded['trendChart'], $netSaleCancelled['trendChart']),
+        ];
+        // Recalculate trend for net sale
+        $netSaleTrend = $this->getTrendValue($netSale['prevVal'], $netSale['currVal']);
+        $netSale['trend'] = $netSaleTrend['trend'];
+        $netSale['trendIcon'] = $netSaleTrend['trendIcon'];
+
+        $totalCollected = $this->getData('payable_amount');
+        $totalCost = $this->getData('cost');
+
+        $grossProfitNormal = $this->getData('gross_profit');
+        $grossProfitRefunded = $this->getData('gross_profit', ReceiptStatusEnum::Refunded()->value);
+        $grossProfitCancelled = $this->getData('gross_profit', ReceiptStatusEnum::Cancelled()->value);
+        $grossProfit = [
+            'currVal' => $grossProfitNormal['currVal'] - $grossProfitRefunded['currVal'] - $grossProfitCancelled['currVal'],
+            'prevVal' => $grossProfitNormal['prevVal'] !== null ? $grossProfitNormal['prevVal'] - ($grossProfitRefunded['prevVal'] ?? 0) - ($grossProfitCancelled['prevVal'] ?? 0) : null,
+            'trend' => null,
+            'trendIcon' => null,
+            'trendChart' => array_map(function ($normal, $refunded, $cancelled) {
+                return $normal - $refunded - $cancelled;
+            }, $grossProfitNormal['trendChart'], $grossProfitRefunded['trendChart'], $grossProfitCancelled['trendChart']),
+        ];
+        // Recalculate trend for gross profit
+        $grossProfitTrend = $this->getTrendValue($grossProfit['prevVal'], $grossProfit['currVal']);
+        $grossProfit['trend'] = $grossProfitTrend['trend'];
+        $grossProfit['trendIcon'] = $grossProfitTrend['trendIcon'];
+
         return [
-            Stat::make('Gross Sales', 'RM '.number_format($grossSale['currVal'], 2))
+            // 1. Gross Sales (Total sales before deduction)
+            Stat::make('Gross Sales', 'RM ' . number_format($grossSale['currVal'], 2))
                 ->chart($grossSale['trendChart'])
                 ->descriptionIcon($grossSale['trendIcon'])
                 ->description($grossSale['trend'])
@@ -270,16 +337,8 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'gross_sales' })",
                 ]),
-            Stat::make('Refunds', 'RM '.number_format($refunds['currVal'], 2))
-                ->chart($refunds['trendChart'])
-                ->description($refunds['trend'])
-                ->descriptionIcon($refunds['trendIcon'])
-                ->color('danger')
-                ->extraAttributes([
-                    'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
-                    'wire:click' => "\$dispatch('changeFilter', { filter: 'refunds' })",
-                ]),
-            Stat::make('Discounts', 'RM '.number_format($totalDiscount['currVal'], 2))
+            // 3. Discounts
+            Stat::make('Discounts', 'RM ' . number_format($totalDiscount['currVal'], 2))
                 ->chart($totalDiscount['trendChart'])
                 ->descriptionIcon($totalDiscount['trendIcon'])
                 ->description($totalDiscount['trend'])
@@ -288,7 +347,40 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'discounts' })",
                 ]),
-            Stat::make('Net Sales', 'RM '.number_format($netSale['currVal'], 2))
+
+            // 4. Adjustments
+            Stat::make('Adjustments', 'RM ' . number_format($adjustments['currVal'], 2))
+                ->descriptionIcon($adjustments['trendIcon'])
+                ->description($adjustments['trend'])
+                ->chart($adjustments['trendChart'])
+                ->color('warning')
+                ->extraAttributes([
+                    'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
+                    'wire:click' => "\$dispatch('changeFilter', { filter: 'adjustments' })",
+                ]),
+
+            // 2. Refunds
+            Stat::make('Refunds', 'RM ' . number_format($refunds['currVal'], 2))
+                ->chart($refunds['trendChart'])
+                ->description($refunds['trend'])
+                ->descriptionIcon($refunds['trendIcon'])
+                ->color('danger')
+                ->extraAttributes([
+                    'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
+                    'wire:click' => "\$dispatch('changeFilter', { filter: 'refunds' })",
+                ]),
+            // Rounding
+            Stat::make('Rounding', 'RM ' . number_format($rounding['currVal'], 2))
+                ->chart($rounding['trendChart'])
+                ->description($rounding['trend'])
+                ->descriptionIcon($rounding['trendIcon'])
+                ->color('gray')
+                ->extraAttributes([
+                    'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
+                    'wire:click' => "\$dispatch('changeFilter', { filter: 'rounding' })",
+                ]),
+            // 5. Net Sales (After discounts, refunds & adjustment)
+            Stat::make('Net Sales', 'RM ' . number_format($netSale['currVal'], 2))
                 ->descriptionIcon($netSale['trendIcon'])
                 ->description($netSale['trend'])
                 ->chart($netSale['trendChart'])
@@ -297,7 +389,28 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'net_sales' })",
                 ]),
-            Stat::make('Gross Profit', 'RM '.number_format($grossProfit['currVal'], 2))
+            // 6. Total Collected (Total amount received from customers)
+            Stat::make('Total Collected', 'RM ' . number_format($totalCollected['currVal'], 2))
+                ->descriptionIcon($totalCollected['trendIcon'])
+                ->description($totalCollected['trend'])
+                ->chart($totalCollected['trendChart'])
+                ->color('primary')
+                ->extraAttributes([
+                    'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
+                    'wire:click' => "\$dispatch('changeFilter', { filter: 'total_collected' })",
+                ]),
+            // 7. Total Cost (Cost of goods sold - COGS)
+            Stat::make('Total Cost', 'RM ' . number_format($totalCost['currVal'], 2))
+                ->descriptionIcon($totalCost['trendIcon'])
+                ->description($totalCost['trend'])
+                ->chart($totalCost['trendChart'])
+                ->color('danger')
+                ->extraAttributes([
+                    'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
+                    'wire:click' => "\$dispatch('changeFilter', { filter: 'total_cost' })",
+                ]),
+            // 8. Gross Profit (Profit before expenses)
+            Stat::make('Gross Profit', 'RM ' . number_format($grossProfit['currVal'], 2))
                 ->descriptionIcon($grossProfit['trendIcon'])
                 ->description($grossProfit['trend'])
                 ->chart($grossProfit['trendChart'])
@@ -305,15 +418,6 @@ class SalesSummaryStatsOverview extends BaseWidget
                 ->extraAttributes([
                     'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'gross_profit' })",
-                ]),
-            Stat::make('Adjustments', 'RM '.number_format($adjustments['currVal'], 2))
-                ->descriptionIcon($adjustments['trendIcon'])
-                ->description($adjustments['trend'])
-                ->chart($adjustments['trendChart'])
-                ->color('warning')
-                ->extraAttributes([
-                    'class' => 'cursor-pointer hover:opacity-75 transition-opacity',
-                    'wire:click' => "\$dispatch('changeFilter', { filter: 'adjustments' })",
                 ]),
         ];
     }

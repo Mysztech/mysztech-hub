@@ -191,8 +191,7 @@ class SalesSummaryTable extends BaseWidget
                             ]))
                     ]),
 
-                TextColumn::make('cash')
-                    ->state(fn($record) => $record->payable_amount)
+                TextColumn::make('payable_amount')
                     ->toggleable()
                     ->label('Payable Amount')
                     ->alignCenter()
