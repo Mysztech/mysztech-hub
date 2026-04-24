@@ -91,7 +91,7 @@ class InventoryResource extends Resource
                     ->toggleable()
                     ->alignCenter()
                     ->sortable()
-                    ->summarize(Sum::make()->hiddenLabel()),
+                    ->summarize(Sum::make()->money('MYR')->hiddenLabel()),
 
                 TextColumn::make('item_value')
                     ->label('Item Value')
@@ -105,6 +105,7 @@ class InventoryResource extends Resource
                     })
                     ->summarize(
                         Summarizer::make()
+                            ->money('MYR')
                             ->hiddenLabel()
                             ->using(fn(\Illuminate\Database\Query\Builder $query): float => (float) $query->selectRaw('SUM(current_quantity * COALESCE(last_cost, 0)) as total')->value('total'))
                     ),
@@ -116,7 +117,7 @@ class InventoryResource extends Resource
                     ->numeric()
                     ->alignCenter()
                     ->sortable()
-                    ->summarize(Sum::make()->hiddenLabel()),
+                    ->summarize(Sum::make()->money('MYR')->hiddenLabel()),
             ])
             ->filters([
                 SelectFilter::make('outlets')

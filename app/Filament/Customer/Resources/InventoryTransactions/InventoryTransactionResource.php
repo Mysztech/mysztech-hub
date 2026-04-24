@@ -218,7 +218,7 @@ class InventoryTransactionResource extends Resource
                     // ->money()
                     ->numeric(decimalPlaces: 2)
                     ->sortable()
-                    ->summarize(Sum::make()->hiddenLabel()),
+                    ->summarize(Sum::make()->money('MYR')->hiddenLabel()),
 
                 TextColumn::make('stock_after')
                     ->label('After Stock')
