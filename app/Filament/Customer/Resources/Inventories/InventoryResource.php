@@ -6,6 +6,7 @@ use App\Enums\ItemSoldByEnum;
 use App\Enums\TransactionTypeEnum;
 use App\Filament\Customer\Resources\Inventories\Pages\ListInventories;
 use App\Filament\Tables\Columns\BarcodeColumn;
+use App\Filament\Tables\Columns\SkuColumn;
 use App\Models\Inventory;
 use App\Models\Item;
 use App\Models\Supplier;
@@ -54,21 +55,13 @@ class InventoryResource extends Resource
 
                 TextColumn::make('name')
                     ->label('Item')
-                    ->searchable(query: function (Builder $query, string $search): Builder {
-                        $keyword = trim($search);
-                        $searchPattern = "%{$keyword}%";
-
-                        return $query->where(function (Builder $query) use ($searchPattern, $keyword) {
-                            $query->where('name', 'like', $searchPattern)
-                                ->orWhereHas(
-                                    'item',
-                                    fn(Builder $q) => $q
-                                        ->where('sku', 'like', $searchPattern)
-                                        ->orWhereJsonContains('variant_option_json', ['sku' => $keyword])
-                                );
-                        });
-                    })
+                    ->wrap()
+                    ->searchable()
                     ->sortable(),
+
+                SkuColumn::make('sku')
+                    ->label('SKU')
+                    ->searchable(query: fn(Builder $query, string $search) => SkuColumn::searchQuery($query, $search)),
 
                 BarcodeColumn::make('barcode')
                     ->label('Barcode')
@@ -466,7 +459,7 @@ class InventoryResource extends Resource
                 Action::make('viewTransactions')
                     ->label('History')
                     ->icon('heroicon-o-clock')
-                    ->url(fn(Inventory $record) => route('filament.customer.resources.inventory-transactions.index', ['tableSearch' => $record->name, 'id' => $record->id]))
+                    ->url(fn(Inventory $record) => route('filament.customer.resources.inventory-transactions.index', ['search' => $record->name, 'id' => $record->id]))
                     ->openUrlInNewTab(),
             ]);
     }
