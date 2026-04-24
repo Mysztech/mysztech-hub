@@ -58,11 +58,11 @@ class InventoryResource extends Resource
 
                 TextColumn::make('id')
                     ->label('ID')
-                    ->searchable(query: function (Builder $query, string $search, $state): Builder {
+                    ->searchable(query: function (Builder $query, string $search, ?Inventory $record): Builder {
                         $keyword = trim($search);
                         $searchPattern = "%{$keyword}%";
                         // $record = $this->record;
-                        dd($state);
+                        dd($record);
                         return $query->where(function (Builder $query) use ($searchPattern, $keyword) {
                             $query->where('name', 'like', $searchPattern)
                                 ->orWhereHas(
