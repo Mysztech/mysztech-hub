@@ -46,7 +46,7 @@ class InventoryResource extends Resource
         return $table
             ->defaultSort('name')
             ->modifyQueryUsing(fn($query) => $query->where('is_enabled', true))
-            ->searchable(['items.variant_option_json.barcode'])
+            ->searchable(['item.variant_option_json.barcode'])
             ->columns([
                 TextColumn::make('no')
                     ->rowIndex(),

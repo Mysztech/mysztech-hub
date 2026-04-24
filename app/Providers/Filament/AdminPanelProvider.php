@@ -2,7 +2,7 @@
 
 namespace App\Providers\Filament;
 
-use Caresome\FilamentAuthDesigner\AuthDesignerPlugin;
+// use Caresome\FilamentAuthDesigner\AuthDesignerPlugin;
 use Caresome\FilamentAuthDesigner\Data\AuthPageConfig;
 use Caresome\FilamentAuthDesigner\Enums\MediaPosition;
 use Filament\Http\Middleware\Authenticate;
@@ -94,14 +94,8 @@ class AdminPanelProvider extends PanelProvider
                 \App\Filament\Admin\Widgets\SystemOverviewStats::class,
             ])
             ->plugins([
-                AuthDesignerPlugin::make()
-                    ->login(fn (AuthPageConfig $config) => $config
-                        ->media(asset('images/bg-auth3.png'))
-                        ->mediaPosition(MediaPosition::Right)
-                        ->mediaSize('50%')
-                    ),
+
                 // FilamentLogManager::make(),
-                FilamentMailPlugin::make(),
                 SpotlightPlugin::make(),
 
                 EnvironmentIndicatorPlugin::make()

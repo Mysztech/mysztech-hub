@@ -2,7 +2,7 @@
 
 namespace App\Providers\Filament;
 
-use Caresome\FilamentAuthDesigner\AuthDesignerPlugin;
+// use Caresome\FilamentAuthDesigner\AuthDesignerPlugin;
 use Caresome\FilamentAuthDesigner\Data\AuthPageConfig;
 use Caresome\FilamentAuthDesigner\Enums\MediaPosition;
 use App\Filament\Customer\Pages\Register;
@@ -46,11 +46,11 @@ class CustomerPanelProvider extends PanelProvider
 
         FilamentView::registerRenderHook(
             PanelsRenderHook::BODY_START,
-            fn (): string => Blade::render('<div data-user-id="{{ auth()->id() }}" data-route-name="{{ Route::currentRouteName() }}"</div>'),
+            fn(): string => Blade::render('<div data-user-id="{{ auth()->id() }}" data-route-name="{{ Route::currentRouteName() }}"</div>'),
         );
 
         FilamentAsset::register([
-            Js::make('role-change-listener', __DIR__.'/../../../resources/js/listeners/roleChangeListener.js')->module(),
+            Js::make('role-change-listener', __DIR__ . '/../../../resources/js/listeners/roleChangeListener.js')->module(),
         ]);
     }
 
@@ -154,13 +154,7 @@ class CustomerPanelProvider extends PanelProvider
             ])
             ->plugins([
 
-                AuthDesignerPlugin::make()
-                    ->login(fn (AuthPageConfig $config) => $config
-                        ->usingPage(Login::class)
-                        ->media(asset('images/bg-auth3.png'))
-                        ->mediaPosition(MediaPosition::Right)
-                        ->mediaSize('50%')
-                    ),
+
 
                 StickyHeaderPlugin::make(),
 
