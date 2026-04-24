@@ -5,6 +5,7 @@ namespace App\Filament\Customer\Resources\Inventories;
 use App\Enums\ItemSoldByEnum;
 use App\Enums\TransactionTypeEnum;
 use App\Filament\Customer\Resources\Inventories\Pages\ListInventories;
+use App\Filament\Tables\Columns\BarcodeColumn;
 use App\Models\Inventory;
 use App\Models\Item;
 use App\Models\Supplier;
@@ -53,20 +54,25 @@ class InventoryResource extends Resource
 
                 TextColumn::make('name')
                     ->label('Item')
-                    ->searchable()
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        $keyword = trim($search);
+                        $searchPattern = "%{$keyword}%";
+
+                        return $query->where(function (Builder $query) use ($searchPattern, $keyword) {
+                            $query->where('name', 'like', $searchPattern)
+                                ->orWhereHas(
+                                    'item',
+                                    fn(Builder $q) => $q
+                                        ->where('sku', 'like', $searchPattern)
+                                        ->orWhereJsonContains('variant_option_json', ['sku' => $keyword])
+                                );
+                        });
+                    })
                     ->sortable(),
 
-                TextColumn::make('id')
-                    ->label('ID')
-                    ->searchable(
-                        query: fn(Builder $query, string $search, ?Inventory $record): Builder =>
-                        dd($record)
-                    )
-                    ->sortable(),
-
-                // TextColumn::make('barcode')
-                //     ->label('Barcode')
-                //     ->sortable(),
+                BarcodeColumn::make('barcode')
+                    ->label('Barcode')
+                    ->searchable(query: fn(Builder $query, string $search) => BarcodeColumn::searchQuery($query, $search)),
 
                 TextColumn::make('category.name')
                     ->label('Category')
