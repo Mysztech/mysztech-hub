@@ -8,6 +8,7 @@ use App\Models\InventoryTransaction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
+use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
@@ -157,7 +158,8 @@ class InventoryTransactionResource extends Resource
 
                         return null;
                     })
-                    ->alignCenter(),
+                    ->alignCenter()
+                    ->summarize(Sum::make()->hiddenLabel()),
 
                 TextColumn::make('difference_quantity')
                     ->label('Deductions')
@@ -196,7 +198,8 @@ class InventoryTransactionResource extends Resource
 
                         return null;
                     })
-                    ->alignCenter(),
+                    ->alignCenter()
+                    ->summarize(Sum::make()->hiddenLabel()),
 
                 TextColumn::make('unit_cost')
                     ->label('Unit Cost')
@@ -214,7 +217,8 @@ class InventoryTransactionResource extends Resource
                     ->prefix('RM ')
                     // ->money()
                     ->numeric(decimalPlaces: 2)
-                    ->sortable(),
+                    ->sortable()
+                    ->summarize(Sum::make()->hiddenLabel()),
 
                 TextColumn::make('stock_after')
                     ->label('After Stock')
