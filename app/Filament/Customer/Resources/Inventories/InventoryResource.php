@@ -46,18 +46,23 @@ class InventoryResource extends Resource
         return $table
             ->defaultSort('name')
             ->modifyQueryUsing(fn($query) => $query->where('is_enabled', true))
-            ->searchable(['item.variant_option_json.barcode'])
+            // ->searchable(['item.variant_option_json.barcode'])
             ->columns([
                 TextColumn::make('no')
                     ->rowIndex(),
 
                 TextColumn::make('name')
                     ->label('Item')
-                    ->searchable(query: function (Builder $query, string $search): Builder {
+                    ->searchable()
+                    ->sortable(),
+
+                TextColumn::make('id')
+                    ->label('ID')
+                    ->searchable(query: function (Builder $query, string $search, $state): Builder {
                         $keyword = trim($search);
                         $searchPattern = "%{$keyword}%";
                         // $record = $this->record;
-
+                        dd($state);
                         return $query->where(function (Builder $query) use ($searchPattern, $keyword) {
                             $query->where('name', 'like', $searchPattern)
                                 ->orWhereHas(
