@@ -26,32 +26,29 @@ class BarcodeColumn extends Column
         return $this->evaluate(function (Inventory $record): array {
             $barcodes = [];
 
-            // Case 1: Non-variant item - direct relationship via Item.inventory_id
-            if ($record->item) {
-                if (!empty($record->item->barcode)) {
-                    $barcodes[] = $record->item->barcode;
-                }
-                return $barcodes;
-            }
-
-            // Case 2: Variant item - find Item where variant_option_json contains this inventory_id
-            $item = Item::where('variant_option_json', 'like', '%"inventory_id":"' . $record->id . '"%')
+            // First, check if this inventory belongs to a variant (search in variant_option_json)
+            $variantItem = Item::where('variant_option_json', 'like', '%"inventory_id":"' . $record->id . '"%')
                 ->orWhere('variant_option_json', 'like', '%"inventory_id": "' . $record->id . '"%')
                 ->first();
 
-            if ($item) {
-                $variantOptions = is_array($item->variant_option_json)
-                    ? $item->variant_option_json
-                    : json_decode($item->variant_option_json ?? '[]', true);
+            if ($variantItem) {
+                // It's a variant - get barcode from variant_option_json
+                $variantOptions = is_array($variantItem->variant_option_json)
+                    ? $variantItem->variant_option_json
+                    : json_decode($variantItem->variant_option_json ?? '[]', true);
 
                 foreach ($variantOptions as $variant) {
-                    // Find the variant matching this inventory_id
                     if (isset($variant['inventory_id']) && strcasecmp($variant['inventory_id'], $record->id) === 0) {
                         if (!empty($variant['barcode'])) {
                             $barcodes[] = $variant['barcode'];
                         }
                         break;
                     }
+                }
+            } elseif ($record->item) {
+                // It's a non-variant item - get barcode from Item.barcode
+                if (!empty($record->item->barcode)) {
+                    $barcodes[] = $record->item->barcode;
                 }
             }
 
@@ -72,8 +69,8 @@ class BarcodeColumn extends Column
      * Apply search query for barcode searching.
      * 
      * Handles both:
-     * - Non-variant items: Item.inventory_id = Inventory.id, barcode in Item.barcode
-     * - Variant items: Item.variant_option_json[].inventory_id = Inventory.id, barcode in variant entry
+     * - Non-variant items: barcode in Item.barcode (via Item.inventory_id relationship)
+     * - Variant items: barcode in Item.variant_option_json (linked via inventory_id in JSON)
      */
     public static function searchQuery(Builder $query, string $search): Builder
     {
@@ -81,19 +78,14 @@ class BarcodeColumn extends Column
         $searchPattern = "%{$keyword}%";
 
         return $query->where(function (Builder $query) use ($searchPattern) {
-            // Case 1: Non-variant items - direct relationship via Item.inventory_id
-            $query->whereHas(
-                'item',
-                fn(Builder $q) => $q->where('barcode', 'like', $searchPattern)
-            )
-                // Case 2: Variant items - search in variant_option_json
-                // Find items where variant_option_json contains both this inventory_id AND the barcode
-                ->orWhereExists(function ($subquery) use ($searchPattern) {
-                    $subquery->selectRaw('1')
-                        ->from('items')
-                        ->whereRaw("items.variant_option_json LIKE CONCAT('%\"inventory_id\":\"', inventories.id, '\"%')")
-                        ->where('items.variant_option_json', 'like', $searchPattern);
-                });
+            // Non-variant: Item.inventory_id = Inventory.id
+            $query->whereHas('item', fn(Builder $q) => $q->where('barcode', 'like', $searchPattern))
+                // Variant: JSON contains both this inventory_id AND the barcode
+                ->orWhereRaw("EXISTS (
+                    SELECT 1 FROM items 
+                    WHERE items.variant_option_json LIKE CONCAT('%\"inventory_id\":\"', inventories.id, '\"%')
+                    AND items.variant_option_json LIKE ?
+                )", [$searchPattern]);
         });
     }
 }
