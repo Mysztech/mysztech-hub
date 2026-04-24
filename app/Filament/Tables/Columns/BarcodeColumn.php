@@ -70,27 +70,24 @@ class BarcodeColumn extends Column
      * 
      * Handles both:
      * - Non-variant items: barcode in Item.barcode (via Item.inventory_id relationship)
-     * - Variant items: barcode in Item.variant_option_json (no direct relationship)
+     * - Variant items: barcode in Item.variant_option_json with matching inventory_id
      */
     public static function searchQuery(Builder $query, string $search): Builder
     {
         $keyword = trim($search);
         $searchPattern = "%{$keyword}%";
 
-        return $query->where(function (Builder $query) use ($searchPattern) {
+        return $query->where(function (Builder $query) use ($searchPattern, $keyword) {
             // Non-variant: Item.inventory_id = Inventory.id, barcode in Item.barcode
             $query->whereHas('item', fn(Builder $q) => $q->where('barcode', 'like', $searchPattern))
-                // Variant: Find items where variant_option_json contains this inventory_id 
-                // AND the barcode value exists in the JSON
-                // Handle both JSON formats: with space ("inventory_id": ") and without ("inventory_id":")
+                // Variant: Use JSON_CONTAINS to check SAME object has BOTH inventory_id AND barcode
                 ->orWhereRaw("EXISTS (
                     SELECT 1 FROM items 
-                    WHERE (
-                        items.variant_option_json LIKE CONCAT('%\"inventory_id\": \"', inventories.id, '\"%')
-                        OR items.variant_option_json LIKE CONCAT('%\"inventory_id\":\"', inventories.id, '\"%')
+                    WHERE JSON_CONTAINS(
+                        items.variant_option_json, 
+                        JSON_OBJECT('inventory_id', CAST(inventories.id AS CHAR), 'barcode', ?)
                     )
-                    AND items.variant_option_json LIKE ?
-                )", [$searchPattern]);
+                )", [$keyword]);
         });
     }
 }
