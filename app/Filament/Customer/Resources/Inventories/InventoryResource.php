@@ -106,7 +106,7 @@ class InventoryResource extends Resource
                     ->summarize(
                         Summarizer::make()
                             ->label('Sum')
-                            ->using(fn(\Illuminate\Database\Query\Builder $query): string => $query->selectRaw('SUM(current_quantity * COALESCE(last_cost, 0))')->value() ?? 0)
+                            ->using(fn(\Illuminate\Database\Query\Builder $query): float => (float) $query->selectRaw('SUM(current_quantity * COALESCE(last_cost, 0)) as total')->value('total'))
                     ),
 
                 TextColumn::make('selling_price')
