@@ -54,37 +54,18 @@ class InventoryResource extends Resource
                     ->label('Item')
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         $keyword = trim($search);
-                        $search = "%{$keyword}%";
+                        $searchPattern = "%{$keyword}%";
 
-                        return $query->where(function (Builder $query) use ($search, $keyword) {
-                            $query->where('name', 'like', $search)
-                                ->orWhereHas('item', function (Builder $itemQuery) use ($search) {
-                                    $itemQuery->where('sku', 'like', $search)
-                                        ->orWhere('barcode', 'like', $search);
-                                })
-                                ->orWhereExists(function ($itemQuery) use ($search, $keyword) {
-                                    $itemQuery->selectRaw('1')
-                                        ->from('items')
-                                        ->where(function ($inventoryLinkQuery) {
-                                            $inventoryLinkQuery
-                                                ->whereColumn('items.inventory_id', 'inventories.id')
-                                                ->orWhereRaw('items.variant_option_json like CONCAT(\'%"inventory_id":"\', inventories.id, \'"%\')')
-                                                ->orWhereRaw('items.variant_option_json like CONCAT(\'%"inventory_id": "\', inventories.id, \'"%\')');
-                                        })
-                                        ->where(function ($itemSearchQuery) use ($search, $keyword) {
-                                            $itemSearchQuery
-                                                ->where('items.sku', 'like', $search)
-                                                ->orWhere('items.barcode', 'like', $search)
-                                                ->orWhereRaw(
-                                                    "JSON_UNQUOTE(JSON_EXTRACT(items.variant_option_json, REPLACE(JSON_UNQUOTE(JSON_SEARCH(items.variant_option_json, 'one', ?, NULL, '$[*].sku')), '.sku', '.inventory_id'))) = inventories.id",
-                                                    [$keyword]
-                                                )
-                                                ->orWhereRaw(
-                                                    "JSON_UNQUOTE(JSON_EXTRACT(items.variant_option_json, REPLACE(JSON_UNQUOTE(JSON_SEARCH(items.variant_option_json, 'one', ?, NULL, '$[*].barcode')), '.barcode', '.inventory_id'))) = inventories.id",
-                                                    [$keyword]
-                                                );
-                                        });
-                                });
+                        return $query->where(function (Builder $query) use ($searchPattern, $keyword) {
+                            $query->where('name', 'like', $searchPattern)
+                                ->orWhereHas(
+                                    'item',
+                                    fn(Builder $q) => $q
+                                        ->where('sku', 'like', $searchPattern)
+                                        ->orWhere('barcode', 'like', $searchPattern)
+                                        ->orWhereJsonContains('variant_option_json', ['sku' => $keyword])
+                                        ->orWhereJsonContains('variant_option_json', ['barcode' => $keyword])
+                                );
                         });
                     })
                     ->sortable(),
@@ -115,7 +96,7 @@ class InventoryResource extends Resource
                     ->prefix('RM ')
                     ->numeric(decimalPlaces: 2)
                     ->alignCenter()
-                    ->getStateUsing(fn ($record) => $record->current_quantity * ($record->last_cost ?? 0))
+                    ->getStateUsing(fn($record) => $record->current_quantity * ($record->last_cost ?? 0))
                     ->sortable(query: function ($query, string $direction) {
                         return $query->orderByRaw('current_quantity * COALESCE(last_cost, 0) ' . $direction);
                     }),
@@ -207,10 +188,10 @@ class InventoryResource extends Resource
 
                         // ---- GET THE ITEM (normal or variant owner) ----
                         $item = Item::where('inventory_id', $record->id)
-                            ->orWhere('variant_option_json', 'like', '%"inventory_id":"' . $record->id . '"%')// testing safe
+                            ->orWhere('variant_option_json', 'like', '%"inventory_id":"' . $record->id . '"%') // testing safe
                             ->orWhere('variant_option_json', 'like', '%"inventory_id": "' . $record->id . '"%') //production safe
                             ->first();
-                            // dd($item, $record->id);
+                        // dd($item, $record->id);
 
                         // If somehow no item found, avoid errors
                         if (! $item) {
