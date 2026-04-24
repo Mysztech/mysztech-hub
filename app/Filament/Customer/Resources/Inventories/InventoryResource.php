@@ -62,14 +62,17 @@ class InventoryResource extends Resource
 
                 SkuColumn::make('sku')
                     ->label('SKU')
+                    ->toggleable()
                     ->searchable(query: fn(Builder $query, string $search) => SkuColumn::searchQuery($query, $search)),
 
                 BarcodeColumn::make('barcode')
                     ->label('Barcode')
+                    ->toggleable()
                     ->searchable(query: fn(Builder $query, string $search) => BarcodeColumn::searchQuery($query, $search)),
 
                 TextColumn::make('category.name')
                     ->label('Category')
+                    ->toggleable()
                     ->sortable(),
 
                 TextColumn::make('current_quantity')
@@ -82,6 +85,7 @@ class InventoryResource extends Resource
                     ->prefix('RM ')
                     ->label('Cost/Item')
                     ->numeric(decimalPlaces: 2)
+                    ->toggleable()
                     ->alignCenter()
                     ->sortable(),
 
@@ -89,18 +93,18 @@ class InventoryResource extends Resource
                     ->label('Item Value')
                     ->prefix('RM ')
                     ->numeric(decimalPlaces: 2)
+                    ->toggleable()
                     ->alignCenter()
                     ->getStateUsing(fn($record) => $record->current_quantity * ($record->last_cost ?? 0))
                     ->sortable(query: function ($query, string $direction) {
                         return $query->orderByRaw('current_quantity * COALESCE(last_cost, 0) ' . $direction);
                     }),
 
-
-
                 TextColumn::make('selling_price')
                     ->prefix('RM ')
                     ->label('Selling Price')
                     ->numeric()
+                    ->toggleable()
                     ->alignCenter()
                     ->sortable(),
             ])
@@ -118,9 +122,6 @@ class InventoryResource extends Resource
                     ->label('Category')
                     ->preload()
                     ->native(false),
-
-
-
             ])
             ->recordActions([
                 ActionGroup::make([
