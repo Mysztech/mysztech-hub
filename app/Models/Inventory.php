@@ -21,7 +21,7 @@ class Inventory extends Model
     use HasFactory;
     use HasUlids;
     use KeepsDeletedModels;
-    
+
     protected $fillable = [
         'name',
         'id',
@@ -36,6 +36,8 @@ class Inventory extends Model
         'updated_at',
         'category_id',
         'is_enabled',
+        'barcode',
+        'sku',
     ];
 
     protected $casts = [
@@ -115,9 +117,85 @@ class Inventory extends Model
         $this->save();
     }
 
-    public function getBarcodeAttribute()
+    /**
+     * Build inventory data array from an Item (non-variant) or variant array.
+     * Single source of truth for inventory data structure.
+     */
+    public static function buildDataFromItem(Item $item, ?array $variant = null, ?Staff $staff = null): array
     {
-        // Find barcode  from item or from item.variant_option_json
-        return $this->item->barcode ?? json_decode($this->item->variant_option_json)->barcode;
+        $staff = $staff ?? Auth::user()?->staff;
+
+        if ($variant) {
+            // Variant item
+            return [
+                'name' => $item->name . ' ' . ($variant['name'] ?? ''),
+                'company_id' => $staff?->company_id,
+                'average_cost' => $variant['cost'] ?? 0,
+                'last_cost' => $variant['cost'] ?? 0,
+                'created_by_id' => $staff?->id,
+                'updated_by_id' => $staff?->id,
+                'selling_price' => $variant['price'] ?? 0,
+                'category_id' => $item->category_id,
+                'barcode' => $variant['barcode'] ?? null,
+                'sku' => $variant['sku'] ?? null,
+            ];
+        }
+
+        // Non-variant item
+        return [
+            'name' => $item->name,
+            'company_id' => $staff?->company_id,
+            'average_cost' => $item->cost ?? 0,
+            'last_cost' => $item->cost ?? 0,
+            'created_by_id' => $staff?->id,
+            'updated_by_id' => $staff?->id,
+            'selling_price' => $item->price ?? 0,
+            'category_id' => $item->category_id,
+            'barcode' => $item->barcode ?? null,
+            'sku' => $item->sku ?? null,
+        ];
+    }
+
+    /**
+     * Create inventory from an Item (non-variant) or variant, and attach to outlets.
+     */
+    public static function createFromItem(Item $item, array $outletIds, ?array $variant = null, ?Staff $staff = null): self
+    {
+        $data = self::buildDataFromItem($item, $variant, $staff);
+        $inventory = self::create($data);
+        $inventory->outlets()->attach($outletIds);
+
+        return $inventory;
+    }
+
+    /**
+     * Update inventory from an Item (non-variant) or variant.
+     * Only updates relevant fields (cost, price, barcode, sku, category).
+     */
+    public function updateFromItem(Item $item, ?array $variant = null): bool
+    {
+        if ($variant) {
+            return $this->update([
+                'name' => $item->name . ' ' . ($variant['name'] ?? ''),
+                'last_cost' => $variant['cost'] ?? 0,
+                'average_cost' => $variant['cost'] ?? 0,
+                'selling_price' => $variant['price'] ?? 0,
+                'category_id' => $item->category_id,
+                'barcode' => $variant['barcode'] ?? null,
+                'sku' => $variant['sku'] ?? null,
+                'is_enabled' => true,
+            ]);
+        }
+
+        return $this->update([
+            'name' => $item->name,
+            'last_cost' => $item->cost ?? 0,
+            'average_cost' => $item->cost ?? 0,
+            'selling_price' => $item->price ?? 0,
+            'category_id' => $item->category_id,
+            'barcode' => $item->barcode ?? null,
+            'sku' => $item->sku ?? null,
+            'is_enabled' => true,
+        ]);
     }
 }

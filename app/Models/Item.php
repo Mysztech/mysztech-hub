@@ -217,11 +217,9 @@ class Item extends Model
         $this->refresh();
         $staff = Auth::user()->staff;
         $outletIds = $this->outlets()->pluck('outlets.id')->toArray();
-        //check if inventory item already exist
 
         // Check if item has variants using the variants_enabled boolean
         $hasVariants = $this->variants_enabled;
-        // dd($this->variant_option_json, $originalVariantOptionJson);
 
         // Check for any variants with null inventory_id that need to be created
         $variantsNeedingInventory = [];
@@ -235,77 +233,31 @@ class Item extends Model
         } else {
             $inventoryIds = $this->inventory_id ? [$this->inventory_id] : [];
         }
-        // dd($inventoryIds, $hasVariants, $this->variant_option_json, $originalVariantOptionJson, empty($inventoryIds));
 
         // If all variants need inventory OR no inventory exists at all, do first-time setup
         if (empty($inventoryIds) && empty($variantsNeedingInventory)) {
             // No variants, simple item with no inventory - create new inventory
             if (!$hasVariants) {
-                $inventory = Inventory::create([
-                    'name' => $this->name,
-                    'company_id' => $staff->company_id,
-                    'average_cost' => $this->cost ?? 0,
-                    'last_cost' => $this->cost ?? 0,
-                    'created_by_id' => $staff?->id,
-                    'updated_by_id' => $staff?->id,
-                    'selling_price' => $this->price ?? 0,
-                    'category_id' => $this->category_id,
-                ]);
-
-                $inventory->outlets()->attach($outletIds);
-
+                $inventory = Inventory::createFromItem($this, $outletIds, null, $staff);
                 $this->inventory_id = $inventory->id;
                 $this->save();
                 $this->refresh();
             }
-            // Otherwise just skip to re-enable section
         } elseif (empty($inventoryIds) && !empty($variantsNeedingInventory)) {
             // All variants need inventory - first time tracking enabled
             DB::transaction(function () use ($hasVariants, $staff, $outletIds) {
-
-
                 if ($hasVariants) {
-
                     $newVariantOptionJson = [];
-                    // Create inventory for each variant
                     foreach ($this->variant_option_json as $variant) {
-
-                        $inventory = Inventory::create([
-                            'name' => $this->name . ' ' . $variant['name'],
-                            'company_id' => $staff->company_id,
-                            'average_cost' => $variant['cost'] ?? 0,
-                            'last_cost' => $variant['cost'] ?? 0,
-                            'created_by_id' => $staff?->id,
-                            'updated_by_id' => $staff?->id,
-                            'selling_price' => $variant['price'] ?? 0,
-                            'category_id' => $this->category_id,
-                        ]);
-
-                        $inventory->outlets()->attach($outletIds);
-
-                        // Update variant with inventory ID
+                        $inventory = Inventory::createFromItem($this, $outletIds, $variant, $staff);
                         $variant['inventory_id'] = $inventory->id;
                         $newVariantOptionJson[] = $variant;
                     }
-                    // Update item's variant_option_json with inventory IDs
                     $this->variant_option_json = $newVariantOptionJson;
                     $this->save();
                     $this->refresh();
                 } else {
-                    // Create inventory for item without variants
-                    $inventory = Inventory::create([
-                        'name' => $this->name,
-                        'company_id' => $staff->company_id,
-                        'average_cost' => $this->cost ?? 0,
-                        'last_cost' => $this->cost ?? 0,
-                        'created_by_id' => $staff?->id,
-                        'updated_by_id' => $staff?->id,
-                        'selling_price' => $this->price ?? 0,
-                        'category_id' => $this->category_id,
-                    ]);
-
-                    $inventory->outlets()->attach($outletIds);
-
+                    $inventory = Inventory::createFromItem($this, $outletIds, null, $staff);
                     $this->inventory_id = $inventory->id;
                     $this->save();
                     $this->refresh();
@@ -313,173 +265,152 @@ class Item extends Model
             });
         } else if (!empty($inventoryIds)) {
             // Some or all variants have inventory - handle existing inventory scenarios
-            $variantHasChanged =  $this->getChanges()['variant_option_json'] ?? false;
-            $itemNameHasChanged =  $this->getChanges()['name'] ?? false;
+            $variantHasChanged = $this->getChanges()['variant_option_json'] ?? false;
+            $itemNameHasChanged = $this->getChanges()['name'] ?? false;
 
             if ($itemNameHasChanged) {
-                if ($hasVariants) {
-                    // Update inventory names for all variants
-                    foreach ($this->variant_option_json as $variant) {
-                        if (!empty($variant['inventory_id'])) {
-                            Inventory::where('id', $variant['inventory_id'])
-                                ->update(['name' => $this->name . ' ' . $variant['name']]);
-                            InventoryTransaction::where('inventory_id', $variant['inventory_id'])
-                                ->update(['name' => $this->name . ' ' . $variant['name']]);
-                        }
-                    }
-                } else {
-                    $inventoryIds = $this->inventory_id ? [$this->inventory_id] : [];
-                    Inventory::whereIn('id', $inventoryIds)->update(['name' => $this->name]);
-                    InventoryTransaction::whereIn('inventory_id', $inventoryIds)->update(['name' => $this->name]);
-                }
+                $this->syncInventoryNames($hasVariants, $inventoryIds);
             }
 
             if ($variantHasChanged) {
-                $new =  json_decode($variantHasChanged, true);
-                $old = $originalVariantOptionJson;
-
-                // Convert to keyed arrays for easier comparison (assuming each variant has an 'id' or 'sku' or unique key)
-                $oldMap = collect($old)->keyBy('id');
-                $newMap = collect($new)->keyBy('id');
-
-                // Detect changes
-                $removed = $oldMap->keys()->diff($newMap->keys()); // variants deleted
-                $added   = $newMap->keys()->diff($oldMap->keys()); // variants added
-                $updated = $newMap->keys()
-                    ->intersect($oldMap->keys())
-                    ->filter(function ($id) use ($newMap, $oldMap) {
-                        return $newMap[$id] != $oldMap[$id]; // variant data changed
-                    });
-
-                // ✅ Remove deleted variants
-                if ($removed->isNotEmpty()) {
-                    $ids = [];
-                    $oldMap->only($removed)->each(function ($variant) use (&$ids) {
-                        $ids[] = $variant['inventory_id'] ?? 0;
-                    });
-
-                    Inventory::whereIn('id', $ids)->delete();
-                }
-
-                $outletIds = $this->outlets()->pluck('outlets.id')->toArray();
-
-                // ✅ Add new variants
-                foreach ($added as $id) {
-                    $variant = $newMap[$id];
-
-                    $inventory = Inventory::create([
-                        'name' => $this->name . ' ' . $variant['name'],
-                        'company_id' => $staff->company_id,
-                        'average_cost' => $variant['cost'] ?? 0,
-                        'last_cost' => $variant['cost'] ?? 0,
-                        'created_by_id' => $staff?->id,
-                        'updated_by_id' => $staff?->id,
-                        'selling_price' => $variant['price'] ?? 0,
-                        'category_id' => $this->category_id,
-                    ]);
-
-                    $inventory->outlets()->attach($outletIds);
-
-                    // Update variant with inventory ID
-                    $new = array_map(function ($item) use ($id, $inventory) {
-                        if ($item['id'] == $id) {
-                            $item['inventory_id'] = $inventory->id;
-                        }
-                        return $item;
-                    }, $new);
-                }
-                // Update item's variant_option_json with inventory IDs
-                $this->variant_option_json = $new;
-                $this->save();
-                $this->refresh();
-
-                // ✅ Update existing variants
-                foreach ($updated as $id) {
-                    $variant = $newMap[$id];
-                    $inventory = Inventory::where('id', $variant['inventory_id'])->first();
-                    $inventory->update([
-                        'name' => $this->name . ' ' . $variant['name']
-                    ]);
-                    // dd($inventory->transactions->count());
-                    $inventory->transactions()->update(['name' => $inventory->name]);
-                }
+                $this->handleVariantChanges($variantHasChanged, $originalVariantOptionJson, $staff, $outletIds);
             }
-            // ✅ Create inventories for variants with null inventory_id
-            // (excluding any that were already handled in the change detection "added" section)
+
+            // Create inventories for variants with null inventory_id
             if (!empty($variantsNeedingInventory)) {
-                // Track which variant IDs were already created in the "added" section
-                $alreadyCreatedIds = [];
-
-                if ($variantHasChanged) {
-                    $new = json_decode($variantHasChanged, true);
-                    $oldMap = collect($originalVariantOptionJson)->keyBy('id');
-                    $newMap = collect($new)->keyBy('id');
-                    $added = $newMap->keys()->diff($oldMap->keys());
-                    $alreadyCreatedIds = $added->toArray();
-                }
-
-                DB::transaction(function () use ($variantsNeedingInventory, $staff, $outletIds, $alreadyCreatedIds) {
-                    $updatedJson = $this->variant_option_json;
-
-                    foreach ($variantsNeedingInventory as $variant) {
-                        // Skip if already created in "added" section
-                        if (in_array($variant['id'], $alreadyCreatedIds)) {
-                            continue;
-                        }
-
-                        $inventory = Inventory::create([
-                            'name' => $this->name . ' ' . $variant['name'],
-                            'company_id' => $staff->company_id,
-                            'average_cost' => $variant['cost'] ?? 0,
-                            'last_cost' => $variant['cost'] ?? 0,
-                            'created_by_id' => $staff?->id,
-                            'updated_by_id' => $staff?->id,
-                            'selling_price' => $variant['price'] ?? 0,
-                            'category_id' => $this->category_id,
-                        ]);
-
-                        $inventory->outlets()->attach($outletIds);
-
-                        // Update variant with inventory ID
-                        $updatedJson = array_map(function ($item) use ($variant, $inventory) {
-                            if ($item['id'] == $variant['id']) {
-                                $item['inventory_id'] = $inventory->id;
-                            }
-                            return $item;
-                        }, $updatedJson);
-                    }
-
-                    $this->variant_option_json = $updatedJson;
-                    $this->save();
-                    $this->refresh();
-                });
+                $this->createMissingVariantInventories($variantsNeedingInventory, $variantHasChanged, $originalVariantOptionJson, $staff, $outletIds);
             }
 
-            // Re-enable existing inventories and update their cost/price
-            if ($hasVariants) {
-                // Update each variant's inventory with its cost/price
-                foreach ($this->variant_option_json as $variant) {
-                    if (!empty($variant['inventory_id'])) {
-                        Inventory::where('id', $variant['inventory_id'])
-                            ->update([
-                                'is_enabled' => true,
-                                'last_cost' => $variant['cost'] ?? 0,
-                                'average_cost' => $variant['cost'] ?? 0,
-                                'selling_price' => $variant['price'] ?? 0,
-                                'category_id' => $this->category_id,
-                            ]);
-                    }
+            // Re-enable existing inventories and sync their data
+            $this->syncExistingInventories($hasVariants, $inventoryIds);
+        }
+    }
+
+    /**
+     * Sync inventory names when item name changes.
+     */
+    protected function syncInventoryNames(bool $hasVariants, array $inventoryIds): void
+    {
+        if ($hasVariants) {
+            foreach ($this->variant_option_json as $variant) {
+                if (!empty($variant['inventory_id'])) {
+                    $name = $this->name . ' ' . $variant['name'];
+                    Inventory::where('id', $variant['inventory_id'])->update(['name' => $name]);
+                    InventoryTransaction::where('inventory_id', $variant['inventory_id'])->update(['name' => $name]);
                 }
-            } else {
-                // Update single inventory with item's cost/price
-                Inventory::whereIn('id', $inventoryIds)
-                    ->update([
-                        'is_enabled' => true,
-                        'last_cost' => $this->cost ?? 0,
-                        'average_cost' => $this->cost ?? 0,
-                        'selling_price' => $this->price ?? 0,
-                        'category_id' => $this->category_id,
-                    ]);
+            }
+        } else {
+            Inventory::whereIn('id', $inventoryIds)->update(['name' => $this->name]);
+            InventoryTransaction::whereIn('inventory_id', $inventoryIds)->update(['name' => $this->name]);
+        }
+    }
+
+    /**
+     * Handle variant changes (add/remove/update).
+     */
+    protected function handleVariantChanges(string $variantHasChanged, array $originalVariantOptionJson, Staff $staff, array $outletIds): void
+    {
+        $new = json_decode($variantHasChanged, true);
+        $old = $originalVariantOptionJson;
+
+        $oldMap = collect($old)->keyBy('id');
+        $newMap = collect($new)->keyBy('id');
+
+        // Detect changes
+        $removed = $oldMap->keys()->diff($newMap->keys());
+        $added = $newMap->keys()->diff($oldMap->keys());
+        $updated = $newMap->keys()
+            ->intersect($oldMap->keys())
+            ->filter(fn($id) => $newMap[$id] != $oldMap[$id]);
+
+        // Remove deleted variants
+        if ($removed->isNotEmpty()) {
+            $ids = $oldMap->only($removed)->pluck('inventory_id')->filter()->toArray();
+            Inventory::whereIn('id', $ids)->delete();
+        }
+
+        // Add new variants
+        foreach ($added as $id) {
+            $variant = $newMap[$id];
+            $inventory = Inventory::createFromItem($this, $outletIds, $variant->toArray(), $staff);
+
+            $new = array_map(function ($item) use ($id, $inventory) {
+                if ($item['id'] == $id) {
+                    $item['inventory_id'] = $inventory->id;
+                }
+                return $item;
+            }, $new);
+        }
+
+        $this->variant_option_json = $new;
+        $this->save();
+        $this->refresh();
+
+        // Update existing variants
+        foreach ($updated as $id) {
+            $variant = $newMap[$id];
+            $inventory = Inventory::find($variant['inventory_id']);
+            if ($inventory) {
+                $inventory->updateFromItem($this, $variant->toArray());
+                $inventory->transactions()->update(['name' => $inventory->name]);
+            }
+        }
+    }
+
+    /**
+     * Create inventories for variants with null inventory_id.
+     */
+    protected function createMissingVariantInventories(array $variantsNeedingInventory, $variantHasChanged, array $originalVariantOptionJson, Staff $staff, array $outletIds): void
+    {
+        $alreadyCreatedIds = [];
+
+        if ($variantHasChanged) {
+            $new = json_decode($variantHasChanged, true);
+            $oldMap = collect($originalVariantOptionJson)->keyBy('id');
+            $newMap = collect($new)->keyBy('id');
+            $alreadyCreatedIds = $newMap->keys()->diff($oldMap->keys())->toArray();
+        }
+
+        DB::transaction(function () use ($variantsNeedingInventory, $staff, $outletIds, $alreadyCreatedIds) {
+            $updatedJson = $this->variant_option_json;
+
+            foreach ($variantsNeedingInventory as $variant) {
+                if (in_array($variant['id'], $alreadyCreatedIds)) {
+                    continue;
+                }
+
+                $inventory = Inventory::createFromItem($this, $outletIds, $variant, $staff);
+
+                $updatedJson = array_map(function ($item) use ($variant, $inventory) {
+                    if ($item['id'] == $variant['id']) {
+                        $item['inventory_id'] = $inventory->id;
+                    }
+                    return $item;
+                }, $updatedJson);
+            }
+
+            $this->variant_option_json = $updatedJson;
+            $this->save();
+            $this->refresh();
+        });
+    }
+
+    /**
+     * Sync existing inventories with item/variant data.
+     */
+    protected function syncExistingInventories(bool $hasVariants, array $inventoryIds): void
+    {
+        if ($hasVariants) {
+            foreach ($this->variant_option_json as $variant) {
+                if (!empty($variant['inventory_id'])) {
+                    $inventory = Inventory::find($variant['inventory_id']);
+                    $inventory?->updateFromItem($this, $variant);
+                }
+            }
+        } else {
+            foreach ($inventoryIds as $inventoryId) {
+                $inventory = Inventory::find($inventoryId);
+                $inventory?->updateFromItem($this);
             }
         }
     }
