@@ -2,11 +2,13 @@
 
 namespace App\Providers\Filament;
 
+use Caresome\FilamentAuthDesigner\AuthDesignerPlugin;
+use Caresome\FilamentAuthDesigner\Data\AuthPageConfig;
+use Caresome\FilamentAuthDesigner\Enums\MediaPosition;
 use App\Filament\Customer\Pages\Register;
 use App\Filament\Pages\Login;
 use App\Http\Middleware\CheckRouteAccess;
 use Awcodes\StickyHeader\StickyHeaderPlugin;
-use DiogoGPinto\AuthUIEnhancer\AuthUIEnhancerPlugin;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -152,14 +154,13 @@ class CustomerPanelProvider extends PanelProvider
             ])
             ->plugins([
 
-                AuthUIEnhancerPlugin::make()
-                    ->showEmptyPanelOnMobile(false)
-                    ->formPanelPosition('right')
-                    ->formPanelWidth('50%')
-                    ->mobileFormPanelPosition()
-                    ->emptyPanelBackgroundImageUrl(asset('images/bg-auth3.png'))
-                    ->emptyPanelBackgroundImageOpacity('90%')
-                    ->emptyPanelBackgroundColor(Color::Gray, '700'),
+                AuthDesignerPlugin::make()
+                    ->login(fn (AuthPageConfig $config) => $config
+                        ->usingPage(Login::class)
+                        ->media(asset('images/bg-auth3.png'))
+                        ->mediaPosition(MediaPosition::Right)
+                        ->mediaSize('50%')
+                    ),
 
                 StickyHeaderPlugin::make(),
 
