@@ -25,7 +25,7 @@ class PendingChangesServiceProvider extends ServiceProvider
         });
 
         // Register other services here as needed
-     
+
     }
 
     /**

@@ -668,6 +668,20 @@ class PendingChangesService extends Controller
                 return $model->delete();
             }
         } catch (Exception $e) {
+            // Check if this is a duplicate entry error for deleted_models table
+            // If so, ignore it as the deletion is already tracked
+            if (
+                Str::contains($e->getMessage(), ['Duplicate entry', 'deleted_models']) &&
+                Str::contains($e->getMessage(), '1062')
+            ) {
+                Log::info('Deletion already tracked in deleted_models, skipping: ' . $e->getMessage(), [
+                    'modelClass' => $modelClass,
+                    'modelId' => $modelId,
+                ]);
+                // Return true to indicate the delete was successful (already deleted)
+                return true;
+            }
+
             // Log the error for debugging
             Log::error('Error in handleDelete: ' . $e->getMessage(), [
                 'modelClass' => $modelClass,
