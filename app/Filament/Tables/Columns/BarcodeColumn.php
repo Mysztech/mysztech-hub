@@ -82,9 +82,13 @@ class BarcodeColumn extends Column
             $query->whereHas('item', fn(Builder $q) => $q->where('barcode', 'like', $searchPattern))
                 // Variant: Find items where variant_option_json contains this inventory_id 
                 // AND the barcode value exists in the JSON
+                // Handle both JSON formats: with space ("inventory_id": ") and without ("inventory_id":")
                 ->orWhereRaw("EXISTS (
                     SELECT 1 FROM items 
-                    WHERE items.variant_option_json LIKE CONCAT('%\"inventory_id\":\"', inventories.id, '\"%')
+                    WHERE (
+                        items.variant_option_json LIKE CONCAT('%\"inventory_id\": \"', inventories.id, '\"%')
+                        OR items.variant_option_json LIKE CONCAT('%\"inventory_id\":\"', inventories.id, '\"%')
+                    )
                     AND items.variant_option_json LIKE ?
                 )", [$searchPattern]);
         });
