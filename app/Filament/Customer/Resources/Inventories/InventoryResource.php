@@ -58,26 +58,10 @@ class InventoryResource extends Resource
 
                 TextColumn::make('id')
                     ->label('ID')
-                    ->searchable(query: function (Builder $query, string $search, ?Inventory $record): Builder {
-                        $keyword = trim($search);
-                        $searchPattern = "%{$keyword}%";
-
-                        if ($record != null) {
-                            dd($record->id);
-                        }
-
-                        return $query->where(function (Builder $query) use ($searchPattern, $keyword) {
-                            $query->where('name', 'like', $searchPattern)
-                                ->orWhereHas(
-                                    'item',
-                                    fn(Builder $q) => $q
-                                        ->where('sku', 'like', $searchPattern)
-                                        ->orWhere('barcode', 'like', $searchPattern)
-                                        ->orWhereJsonContains('variant_option_json', ['sku' => $keyword])
-                                        ->orWhereJsonContains('variant_option_json', ['barcode' => $keyword])
-                                );
-                        });
-                    })
+                    ->searchable(
+                        query: fn(Builder $query, string $search, ?Inventory $record): Builder =>
+                        dd($record)
+                    )
                     ->sortable(),
 
                 // TextColumn::make('barcode')
