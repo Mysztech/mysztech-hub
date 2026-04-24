@@ -114,4 +114,10 @@ class Inventory extends Model
         $this->updated_by_id = Auth::user()->staff->id;
         $this->save();
     }
+
+    public function getBarcodeAttribute()
+    {
+        // Find barcode  from item or from item.variant_option_json
+        return $this->item->barcode ?? json_decode($this->item->variant_option_json)->barcode;
+    }
 }

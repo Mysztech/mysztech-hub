@@ -562,8 +562,8 @@ class ItemResource extends Resource
                         return $query->where(function ($itemQuery) use ($keyword) {
                             $itemQuery->where('items.sku', $keyword)
                                 ->orWhere('items.barcode', $keyword)
-                                ->orWhereRaw("JSON_SEARCH(items.variant_option_json, 'one', ?, NULL, '$[*].sku') IS NOT NULL", [$keyword])
-                                ->orWhereRaw("JSON_SEARCH(items.variant_option_json, 'one', ?, NULL, '$[*].barcode') IS NOT NULL", [$keyword]);
+                                ->orWhereJsonContains('variant_option_json', ['sku' => $keyword])
+                                ->orWhereJsonContains('variant_option_json', ['barcode' => $keyword]);
                         });
                     }),
                 ToggleColumn::make('tracking_enabled')

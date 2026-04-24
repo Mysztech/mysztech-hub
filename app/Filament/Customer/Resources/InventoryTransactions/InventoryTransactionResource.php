@@ -61,38 +61,19 @@ class InventoryTransactionResource extends Resource
                     ->sortable()
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         $keyword = trim($search);
-                        $search = "%{$keyword}%";
+                        $searchPattern = "%{$keyword}%";
 
-                        return $query->where(function (Builder $query) use ($search, $keyword) {
-                            $query->where('name', 'like', $search)
-                                ->orWhereHas('inventory', fn(Builder $inventoryQuery) => $inventoryQuery->where('name', 'like', $search))
-                                ->orWhereHas('inventory.item', function (Builder $itemQuery) use ($search) {
-                                    $itemQuery->where('sku', 'like', $search)
-                                        ->orWhere('barcode', 'like', $search);
-                                })
-                                ->orWhereExists(function ($itemQuery) use ($search, $keyword) {
-                                    $itemQuery->selectRaw('1')
-                                        ->from('items')
-                                        ->where(function ($inventoryLinkQuery) {
-                                            $inventoryLinkQuery
-                                                ->whereColumn('items.inventory_id', 'inventory_transactions.inventory_id')
-                                                ->orWhereRaw('items.variant_option_json like CONCAT(\'%"inventory_id":"\', inventory_transactions.inventory_id, \'"%\')')
-                                                ->orWhereRaw('items.variant_option_json like CONCAT(\'%"inventory_id": "\', inventory_transactions.inventory_id, \'"%\')');
-                                        })
-                                        ->where(function ($itemSearchQuery) use ($search, $keyword) {
-                                            $itemSearchQuery
-                                                ->where('items.sku', 'like', $search)
-                                                ->orWhere('items.barcode', 'like', $search)
-                                                ->orWhereRaw(
-                                                    "JSON_UNQUOTE(JSON_EXTRACT(items.variant_option_json, REPLACE(JSON_UNQUOTE(JSON_SEARCH(items.variant_option_json, 'one', ?, NULL, '$[*].sku')), '.sku', '.inventory_id'))) = inventory_transactions.inventory_id",
-                                                    [$keyword]
-                                                )
-                                                ->orWhereRaw(
-                                                    "JSON_UNQUOTE(JSON_EXTRACT(items.variant_option_json, REPLACE(JSON_UNQUOTE(JSON_SEARCH(items.variant_option_json, 'one', ?, NULL, '$[*].barcode')), '.barcode', '.inventory_id'))) = inventory_transactions.inventory_id",
-                                                    [$keyword]
-                                                );
-                                        });
-                                });
+                        return $query->where(function (Builder $query) use ($searchPattern, $keyword) {
+                            $query->where('name', 'like', $searchPattern)
+                                ->orWhereHas('inventory', fn(Builder $q) => $q->where('name', 'like', $searchPattern))
+                                ->orWhereHas(
+                                    'inventory.item',
+                                    fn(Builder $q) => $q
+                                        ->where('sku', 'like', $searchPattern)
+                                        ->orWhere('barcode', 'like', $searchPattern)
+                                        ->orWhereJsonContains('variant_option_json', ['sku' => $keyword])
+                                        ->orWhereJsonContains('variant_option_json', ['barcode' => $keyword])
+                                );
                         });
                     })
                     ->toggleable(),
@@ -167,10 +148,10 @@ class InventoryTransactionResource extends Resource
                         }
 
                         // Green badge for Stock In and positive Stock Adjustment
-                        if ($record->type === TransactionTypeEnum::In() ||
+                        if (
+                            $record->type === TransactionTypeEnum::In() ||
                             ($record->type === TransactionTypeEnum::Adjustment() && $record->difference_quantity > 0)
-                        )
-                        {
+                        ) {
                             return 'success';
                         }
 

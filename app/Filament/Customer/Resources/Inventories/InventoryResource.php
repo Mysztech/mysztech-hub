@@ -89,6 +89,10 @@ class InventoryResource extends Resource
                     })
                     ->sortable(),
 
+                TextColumn::make('barcode')
+                    ->label('Barcode')
+                    ->sortable(),
+
                 TextColumn::make('category.name')
                     ->label('Category')
                     ->sortable(),
