@@ -21,6 +21,7 @@ use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\Summarizers\Sum;
+use Filament\Tables\Columns\Summarizers\Summarizer;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -102,7 +103,11 @@ class InventoryResource extends Resource
                     ->sortable(query: function ($query, string $direction) {
                         return $query->orderByRaw('current_quantity * COALESCE(last_cost, 0) ' . $direction);
                     })
-                    ->summarize(Sum::make()),
+                    ->summarize(
+                        Summarizer::make()
+                            ->label('Sum')
+                            ->using(fn(\Illuminate\Database\Query\Builder $query): string => $query->selectRaw('SUM(current_quantity * COALESCE(last_cost, 0))')->value() ?? 0)
+                    ),
 
                 TextColumn::make('selling_price')
                     ->prefix('RM ')
