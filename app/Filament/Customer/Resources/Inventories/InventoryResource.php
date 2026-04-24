@@ -52,27 +52,27 @@ class InventoryResource extends Resource
 
                 TextColumn::make('name')
                     ->label('Item')
-                    ->searchable(query: function (Builder $query, string $search): Builder {
+                    ->searchable(query: function (Builder $query, string $search, $record): Builder {
                         $keyword = trim($search);
                         $searchPattern = "%{$keyword}%";
 
-                        return $query->where(function (Builder $query) use ($searchPattern, $keyword) {
+                        return $query->where(function (Builder $query) use ($searchPattern, $keyword, $record) {
                             $query->where('name', 'like', $searchPattern)
                                 ->orWhereHas(
                                     'item',
                                     fn(Builder $q) => $q
                                         ->where('sku', 'like', $searchPattern)
                                         ->orWhere('barcode', 'like', $searchPattern)
-                                        ->orWhereJsonContains('variant_option_json', ['sku' => $keyword])
-                                        ->orWhereJsonContains('variant_option_json', ['barcode' => $keyword])
+                                        ->orWhereJsonContains('variant_option_json', ['sku' => $keyword, 'inventory_id' => $record->id])
+                                        ->orWhereJsonContains('variant_option_json', ['barcode' => $keyword, 'inventory_id' => $record->id])
                                 );
                         });
                     })
                     ->sortable(),
 
-                TextColumn::make('barcode')
-                    ->label('Barcode')
-                    ->sortable(),
+                // TextColumn::make('barcode')
+                //     ->label('Barcode')
+                //     ->sortable(),
 
                 TextColumn::make('category.name')
                     ->label('Category')
