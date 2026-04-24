@@ -553,7 +553,18 @@ class ItemResource extends Resource
                     ->wrap()
                     ->placeholder('N/A')
                     ->searchable(query: function ($query, $search) {
-                        return $query->where('items.sku', 'like', "%{$search}%");
+                        $keyword = trim((string) $search);
+
+                        if ($keyword === '') {
+                            return $query;
+                        }
+
+                        return $query->where(function ($itemQuery) use ($keyword) {
+                            $itemQuery->where('items.sku', $keyword)
+                                ->orWhere('items.barcode', $keyword)
+                                ->orWhereRaw("JSON_SEARCH(items.variant_option_json, 'one', ?, NULL, '$[*].sku') IS NOT NULL", [$keyword])
+                                ->orWhereRaw("JSON_SEARCH(items.variant_option_json, 'one', ?, NULL, '$[*].barcode') IS NOT NULL", [$keyword]);
+                        });
                     }),
                 ToggleColumn::make('tracking_enabled')
                     ->label('Tracking')

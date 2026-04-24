@@ -22,6 +22,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Throwable;
 
@@ -51,7 +52,41 @@ class InventoryResource extends Resource
 
                 TextColumn::make('name')
                     ->label('Item')
-                    ->searchable()
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        $keyword = trim($search);
+                        $search = "%{$keyword}%";
+
+                        return $query->where(function (Builder $query) use ($search, $keyword) {
+                            $query->where('name', 'like', $search)
+                                ->orWhereHas('item', function (Builder $itemQuery) use ($search) {
+                                    $itemQuery->where('sku', 'like', $search)
+                                        ->orWhere('barcode', 'like', $search);
+                                })
+                                ->orWhereExists(function ($itemQuery) use ($search, $keyword) {
+                                    $itemQuery->selectRaw('1')
+                                        ->from('items')
+                                        ->where(function ($inventoryLinkQuery) {
+                                            $inventoryLinkQuery
+                                                ->whereColumn('items.inventory_id', 'inventories.id')
+                                                ->orWhereRaw('items.variant_option_json like CONCAT(\'%"inventory_id":"\', inventories.id, \'"%\')')
+                                                ->orWhereRaw('items.variant_option_json like CONCAT(\'%"inventory_id": "\', inventories.id, \'"%\')');
+                                        })
+                                        ->where(function ($itemSearchQuery) use ($search, $keyword) {
+                                            $itemSearchQuery
+                                                ->where('items.sku', 'like', $search)
+                                                ->orWhere('items.barcode', 'like', $search)
+                                                ->orWhereRaw(
+                                                    "JSON_UNQUOTE(JSON_EXTRACT(items.variant_option_json, REPLACE(JSON_UNQUOTE(JSON_SEARCH(items.variant_option_json, 'one', ?, NULL, '$[*].sku')), '.sku', '.inventory_id'))) = inventories.id",
+                                                    [$keyword]
+                                                )
+                                                ->orWhereRaw(
+                                                    "JSON_UNQUOTE(JSON_EXTRACT(items.variant_option_json, REPLACE(JSON_UNQUOTE(JSON_SEARCH(items.variant_option_json, 'one', ?, NULL, '$[*].barcode')), '.barcode', '.inventory_id'))) = inventories.id",
+                                                    [$keyword]
+                                                );
+                                        });
+                                });
+                        });
+                    })
                     ->sortable(),
 
                 TextColumn::make('category.name')
@@ -182,7 +217,7 @@ class InventoryResource extends Resource
                                 ->send();
 
                             $action->cancel();
-                            
+
                             return [];
                         }
 
@@ -191,7 +226,7 @@ class InventoryResource extends Resource
                         $variantOptions = is_array($item->variant_option_json)
                             ? $item->variant_option_json
                             : json_decode($item->variant_option_json ?? '[]', true);
-                        
+
                         // Filter with case-insensitive comparison
                         $variantList = array_filter(
                             $variantOptions,
@@ -387,7 +422,7 @@ class InventoryResource extends Resource
                                         $type = $get('type');
                                         $current = $get('quantity') ?? 0;
                                         $countedQty = $get('counted_quantity') ?? 0;
-                                        
+
                                         // Calculate total cost based on the quantity being added/removed
                                         if ($type == TransactionTypeEnum::In()->value) {
                                             $totalCost = $state * $countedQty;
@@ -446,7 +481,7 @@ class InventoryResource extends Resource
                 Action::make('viewTransactions')
                     ->label('History')
                     ->icon('heroicon-o-clock')
-                    ->url(fn(Inventory $record) => route('filament.customer.resources.inventory-transactions.index', ['search' => /* 'item.name=' */ $record->name, 'id' => $record->id]))
+                    ->url(fn(Inventory $record) => route('filament.customer.resources.inventory-transactions.index', ['tableSearch' => $record->name, 'id' => $record->id]))
                     ->openUrlInNewTab(),
             ]);
     }
