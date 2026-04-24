@@ -82,7 +82,7 @@ class InventoryResource extends Resource
                     ->toggleable()
                     ->alignCenter()
                     ->sortable()
-                    ->summarize(Sum::make()),
+                    ->summarize(Sum::make()->hiddenLabel()),
 
                 TextColumn::make('last_cost')
                     ->prefix('RM ')
@@ -91,7 +91,7 @@ class InventoryResource extends Resource
                     ->toggleable()
                     ->alignCenter()
                     ->sortable()
-                    ->summarize(Sum::make()),
+                    ->summarize(Sum::make()->hiddenLabel()),
 
                 TextColumn::make('item_value')
                     ->label('Item Value')
@@ -105,7 +105,7 @@ class InventoryResource extends Resource
                     })
                     ->summarize(
                         Summarizer::make()
-                            ->label('Sum')
+                            ->hiddenLabel()
                             ->using(fn(\Illuminate\Database\Query\Builder $query): float => (float) $query->selectRaw('SUM(current_quantity * COALESCE(last_cost, 0)) as total')->value('total'))
                     ),
 
@@ -116,7 +116,7 @@ class InventoryResource extends Resource
                     ->numeric()
                     ->alignCenter()
                     ->sortable()
-                    ->summarize(Sum::make()),
+                    ->summarize(Sum::make()->hiddenLabel()),
             ])
             ->filters([
                 SelectFilter::make('outlets')
@@ -477,9 +477,7 @@ class InventoryResource extends Resource
                         ->icon('heroicon-o-clock')
                         ->url(fn(Inventory $record) => route('filament.customer.resources.inventory-transactions.index', ['search' => $record->name, 'id' => $record->id]))
                         ->openUrlInNewTab(),
-                ])->icon('heroicon-m-ellipsis-vertical')
-                    ->color('gray')
-                    ->button(),
+                ]),
             ]);
     }
 
