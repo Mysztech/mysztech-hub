@@ -61,8 +61,11 @@ class InventoryResource extends Resource
                     ->searchable(query: function (Builder $query, string $search, ?Inventory $record): Builder {
                         $keyword = trim($search);
                         $searchPattern = "%{$keyword}%";
-                        // $record = $this->record;
-                        dd($record);
+
+                        if ($record != null) {
+                            dd($record->id);
+                        }
+
                         return $query->where(function (Builder $query) use ($searchPattern, $keyword) {
                             $query->where('name', 'like', $searchPattern)
                                 ->orWhereHas(
