@@ -396,21 +396,29 @@ class Item extends Model
     }
 
     /**
-     * Sync existing inventories with item/variant data.
+     * Sync existing inventories with item/variant data, including outlets.
      */
     protected function syncExistingInventories(bool $hasVariants, array $inventoryIds): void
     {
+        $outletIds = $this->outlets()->pluck('outlets.id')->toArray();
+
         if ($hasVariants) {
             foreach ($this->variant_option_json as $variant) {
                 if (!empty($variant['inventory_id'])) {
                     $inventory = Inventory::find($variant['inventory_id']);
-                    $inventory?->updateFromItem($this, $variant);
+                    if ($inventory) {
+                        $inventory->updateFromItem($this, $variant);
+                        $inventory->outlets()->sync($outletIds);
+                    }
                 }
             }
         } else {
             foreach ($inventoryIds as $inventoryId) {
                 $inventory = Inventory::find($inventoryId);
-                $inventory?->updateFromItem($this);
+                if ($inventory) {
+                    $inventory->updateFromItem($this);
+                    $inventory->outlets()->sync($outletIds);
+                }
             }
         }
     }
