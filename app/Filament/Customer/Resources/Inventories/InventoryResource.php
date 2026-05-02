@@ -299,6 +299,7 @@ class InventoryResource extends Resource
                                                 'Return' => 'Return',
                                                 'Expired' => 'Expired',
                                                 'Internal Use' => 'Internal Use',
+                                                'Internal Transfer' => 'Internal Transfer',
                                             ];
 
                                             if ($get('type') == TransactionTypeEnum::Adjustment()->value) {
