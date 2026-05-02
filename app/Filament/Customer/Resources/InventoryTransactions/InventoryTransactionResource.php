@@ -56,7 +56,6 @@ class InventoryTransactionResource extends Resource
                     ->searchable(),
 
                 TextColumn::make('name')
-                    ->wrap()
                     ->formatStateUsing(fn($state, $record) => $state == null ? $record->inventory->name : $state)
                     ->label('Item')
                     ->sortable()
