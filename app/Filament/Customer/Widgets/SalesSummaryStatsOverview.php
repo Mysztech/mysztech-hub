@@ -9,6 +9,7 @@ use Carbon\CarbonPeriod;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Database\Eloquent\Builder;
 
 class SalesSummaryStatsOverview extends BaseWidget
 {
@@ -16,12 +17,11 @@ class SalesSummaryStatsOverview extends BaseWidget
 
     protected function getColumns(): int
     {
-        return 3; // 8 cards will be displayed in 3 rows with 3 columns each
+        return 3;
     }
 
     private function getTrendValue($prevVal, $currentValue)
     {
-        // show trend value only if the filter is for today
         if ($prevVal === null) {
             return [
                 'trend' => null,
@@ -29,7 +29,6 @@ class SalesSummaryStatsOverview extends BaseWidget
             ];
         }
 
-        // Calculate the difference
         $difference = $currentValue - $prevVal;
         $difference = round($difference, 2);
 
@@ -51,224 +50,127 @@ class SalesSummaryStatsOverview extends BaseWidget
         }
     }
 
-    private function getTrendChart($sumField, $receiptStatus)
+    /**
+     * OPTIMIZATION: Centralized filter logic to eliminate duplication
+     */
+    private function applyCommonFilters(Builder $query, bool $includeHourFilters = true, bool $includeDateFilters = true): Builder
     {
+        $filters = $this->pageFilters ?? [];
 
-        $trend = [];
-        if (isset($this->pageFilters['filterYear'])) {
-            $year = $this->pageFilters['filterYear'] ?? Carbon::now()->year;
-            for ($month = 1; $month <= 12; $month++) {
-                $startOfMonth = now()->setYear((int) $year)->setMonth($month)->startOfMonth();
-                $endOfMonth = now()->setYear((int) $year)->setMonth($month)->endOfMonth();
-
-                $query = Receipt::whereYear('created_at', $year)
-                    ->whereBetween('created_at', [$startOfMonth, $endOfMonth]);
-
-                if ($receiptStatus == ReceiptStatusEnum::Normal()->value) {
-                    $trend[$month] = $query->whereNotIn('receipt_status', [
-                        ReceiptStatusEnum::Cancelled()->value,
-                        ReceiptStatusEnum::Refunded()->value,
-                    ])->sum($sumField);
-                } else {
-                    $trend[$month] = $query->where('receipt_status', $receiptStatus)
-                        ->sum($sumField);
+        if ($includeDateFilters) {
+            if (!empty($filters['filterPeriod'])) {
+                $period = explode(' - ', $filters['filterPeriod']);
+                if (count($period) >= 2) {
+                    $periodStart = str_replace('/', '-', $period[0]);
+                    $periodEnd = str_replace('/', '-', $period[1]);
+                    $query = $query->whereBetween('created_at', [Carbon::parse($periodStart)->startOfDay(), Carbon::parse($periodEnd)->endOfDay()]);
                 }
             }
-        } else {
-            $period = explode(' - ', $this->pageFilters['filterPeriod']);
-            $periodStart = str_replace('/', '-', $period[0]);
-            $periodEnd = str_replace('/', '-', $period[1]);
 
-            $cStart = Carbon::parse($periodStart)->startOfDay();
-            $cEnd = Carbon::parse($periodEnd)->endOfDay();
-
-            // Check if it's exactly 1 day for hourly view
-            if ($cStart->isSameDay($cEnd)) {
-                // Hourly view for single day
-                $startHour = 0;
-                $endHour = 23;
-
-                if (isset($this->pageFilters['filterFromHour'])) {
-                    $startHour = (int) Carbon::parse($this->pageFilters['filterFromHour'])->format('H');
-                }
-
-                if (isset($this->pageFilters['filterToHour'])) {
-                    $endHour = (int) Carbon::parse($this->pageFilters['filterToHour'])->format('H');
-                }
-
-                for ($hour = $startHour; $hour <= $endHour; $hour++) {
-                    $hourStart = $cStart->copy()->setHour($hour)->setMinute(0)->setSecond(0);
-                    $hourEnd = $cStart->copy()->setHour($hour)->setMinute(59)->setSecond(59);
-
-                    $query = Receipt::query();
-                    $query = $this->applyFiltersExceptHours($query);
-
-                    if ($receiptStatus == ReceiptStatusEnum::Normal()->value) {
-                        $trend[] = $query->whereNotIn('receipt_status', [
-                            ReceiptStatusEnum::Cancelled()->value,
-                            ReceiptStatusEnum::Refunded()->value,
-                        ])->whereBetween('created_at', [$hourStart, $hourEnd])
-                            ->sum($sumField);
-                    } else {
-                        $trend[] = $query->where('receipt_status', $receiptStatus)
-                            ->whereBetween('created_at', [$hourStart, $hourEnd])
-                            ->sum($sumField);
-                    }
-                }
-            } else {
-                // Create a CarbonPeriod for each day
-                $dates = CarbonPeriod::create($periodStart, $periodEnd);
-
-                foreach ($dates as $date) {
-                    $startOfDay = $date->copy()->startOfDay();
-                    $endOfDay = $date->copy()->endOfDay();
-
-                    $query = Receipt::whereDate('created_at', $date);
-
-                    if ($receiptStatus == ReceiptStatusEnum::Normal()->value) {
-                        $trend[$date->format('d/m/Y')] = $query->whereNotIn('receipt_status', [
-                            ReceiptStatusEnum::Cancelled()->value,
-                            ReceiptStatusEnum::Refunded()->value,
-                        ])->sum($sumField);
-                    } else {
-                        $trend[$date->format('d/m/Y')] = $query->where('receipt_status', $receiptStatus)
-                            ->sum($sumField);
-                    }
-                }
+            if (!empty($filters['filterYear'])) {
+                $query = $query->whereYear('created_at', $filters['filterYear']);
             }
         }
 
-        return $trend;
-    }
-
-    private function applyFiltersExceptHours($query)
-    {
-        // Apply all filters except hour filters (used in hourly view where we handle hours manually)
-        if (isset($this->pageFilters['filterOutlet']) && count($this->pageFilters['filterOutlet']) > 0) {
-            $query = $query->whereIn('outlet_id', $this->pageFilters['filterOutlet']);
+        if ($includeHourFilters) {
+            if (!empty($filters['filterFromHour'])) {
+                $query = $query->whereTime('created_at', '>=', $filters['filterFromHour']);
+            }
+            if (!empty($filters['filterToHour'])) {
+                $query = $query->whereTime('created_at', '<=', $filters['filterToHour']);
+            }
         }
 
-        if (isset($this->pageFilters['filterStaff']) && count($this->pageFilters['filterStaff']) > 0) {
-            $query = $query->whereIn('staff_id', $this->pageFilters['filterStaff']);
+        if (!empty($filters['filterOutlet']) && is_array($filters['filterOutlet'])) {
+            $query = $query->whereIn('outlet_id', $filters['filterOutlet']);
         }
 
-        if (isset($this->pageFilters['filterOrderOption']) && count($this->pageFilters['filterOrderOption']) > 0) {
-            $query = $query->whereIn('order_option_id', $this->pageFilters['filterOrderOption']);
+        if (!empty($filters['filterStaff']) && is_array($filters['filterStaff'])) {
+            $query = $query->whereIn('staff_id', $filters['filterStaff']);
         }
 
-        if (isset($this->pageFilters['filterPosDevice']) && count($this->pageFilters['filterPosDevice']) > 0) {
-            $query = $query->whereIn('pos_device_id', $this->pageFilters['filterPosDevice']);
+        if (!empty($filters['filterOrderOption']) && is_array($filters['filterOrderOption'])) {
+            $query = $query->whereIn('order_option_id', $filters['filterOrderOption']);
+        }
+
+        if (!empty($filters['filterPosDevice']) && is_array($filters['filterPosDevice'])) {
+            $query = $query->whereIn('pos_device_id', $filters['filterPosDevice']);
         }
 
         return $query;
     }
 
+    /**
+     * OPTIMIZATION: Use database SUM() instead of ->get()->sum()
+     * This executes aggregation at database level, not in PHP
+     */
     private function getData($sumField, $receiptStatus = null)
     {
         if ($receiptStatus == null) {
             $receiptStatus = ReceiptStatusEnum::Normal()->value;
         }
 
+        $filters = $this->pageFilters ?? [];
+
+        // Current period data
         $query = Receipt::query();
-        if (isset($this->pageFilters['filterPeriod'])) {
+        $query = $this->applyCommonFilters($query, true, true);
 
-            $period = explode(' - ', $this->pageFilters['filterPeriod']);
-            $periodStart = str_replace('/', '-', $period[0]);
-            $periodEnd = str_replace('/', '-', $period[1]);
-
-            $query = $query->whereBetween('created_at', [Carbon::parse($periodStart)->startOfDay(), Carbon::parse($periodEnd)->endOfDay()]);
-        }
-
-        if (isset($this->pageFilters['filterYear'])) {
-            $query = $query->whereYear('created_at', $this->pageFilters['filterYear']);
-        }
-
-        if (isset($this->pageFilters['filterFromHour'])) {
-            $query = $query->whereTime('created_at', '>=', $this->pageFilters['filterFromHour']);
-        }
-
-        if (isset($this->pageFilters['filterToHour'])) {
-            $query = $query->whereTime('created_at', '<=', $this->pageFilters['filterToHour']);
-        }
-
-        if (isset($this->pageFilters['filterOutlet']) && count($this->pageFilters['filterOutlet']) > 0) {
-            $query = $query->whereIn('outlet_id', $this->pageFilters['filterOutlet']);
-        }
-
-        if (isset($this->pageFilters['filterStaff']) && count($this->pageFilters['filterStaff']) > 0) {
-            $query = $query->whereIn('staff_id', $this->pageFilters['filterStaff']);
-        }
-
-        if (isset($this->pageFilters['filterOrderOption']) && count($this->pageFilters['filterOrderOption']) > 0) {
-            $query = $query->whereIn('order_option_id', $this->pageFilters['filterOrderOption']);
-        }
-
-        if (isset($this->pageFilters['filterPosDevice']) && count($this->pageFilters['filterPosDevice']) > 0) {
-            $query = $query->whereIn('pos_device_id', $this->pageFilters['filterPosDevice']);
-        }
-
-        // For normal sales data, exclude cancelled receipts. For refunds, use the specific status.
         if ($receiptStatus == ReceiptStatusEnum::Normal()->value) {
             $currVal = $query->whereNotIn('receipt_status', [
                 ReceiptStatusEnum::Cancelled()->value,
                 ReceiptStatusEnum::Refunded()->value,
-            ])->get()->sum($sumField);
+            ])->sum($sumField);
         } else {
-            $currVal = $query->where('receipt_status', $receiptStatus)
-                ->get()->sum($sumField);
+            $currVal = $query->where('receipt_status', $receiptStatus)->sum($sumField);
         }
 
-        // only show trend value if the filter is on today
+        // Yesterday's data - only if today filter is active
         $isToday = false;
-        if (! empty($this->pageFilters['filterPeriod'])) {
+        if (!empty($filters['filterPeriod'])) {
             $today = Carbon::now()->startOfDay()->format('d/m/Y - d/m/Y');
-            $isToday = $today == $this->pageFilters['filterPeriod'];
+            $isToday = $today == $filters['filterPeriod'];
         }
+        
         $prevVal = null;
         if ($isToday) {
-            // Clone the base query and rebuild it for yesterday's data
             $yesterdayQuery = Receipt::query();
+            $yesterdayQuery = $yesterdayQuery->whereBetween('created_at', [
+                Carbon::now()->yesterday()->startOfDay(),
+                Carbon::now()->yesterday()->endOfDay()
+            ]);
 
-            // Apply the same filters except the date filter
-            if (isset($this->pageFilters['filterFromHour'])) {
-                $yesterdayQuery = $yesterdayQuery->whereTime('created_at', '>=', $this->pageFilters['filterFromHour']);
+            // Apply time and location filters only (not date)
+            if (!empty($filters['filterFromHour'])) {
+                $yesterdayQuery = $yesterdayQuery->whereTime('created_at', '>=', $filters['filterFromHour']);
             }
-
-            if (isset($this->pageFilters['filterToHour'])) {
-                $yesterdayQuery = $yesterdayQuery->whereTime('created_at', '<=', $this->pageFilters['filterToHour']);
+            if (!empty($filters['filterToHour'])) {
+                $yesterdayQuery = $yesterdayQuery->whereTime('created_at', '<=', $filters['filterToHour']);
             }
-
-            if (isset($this->pageFilters['filterOutlet']) && count($this->pageFilters['filterOutlet']) > 0) {
-                $yesterdayQuery = $yesterdayQuery->whereIn('outlet_id', $this->pageFilters['filterOutlet']);
+            if (!empty($filters['filterOutlet']) && is_array($filters['filterOutlet'])) {
+                $yesterdayQuery = $yesterdayQuery->whereIn('outlet_id', $filters['filterOutlet']);
             }
-
-            if (isset($this->pageFilters['filterStaff']) && count($this->pageFilters['filterStaff']) > 0) {
-                $yesterdayQuery = $yesterdayQuery->whereIn('staff_id', $this->pageFilters['filterStaff']);
+            if (!empty($filters['filterStaff']) && is_array($filters['filterStaff'])) {
+                $yesterdayQuery = $yesterdayQuery->whereIn('staff_id', $filters['filterStaff']);
             }
-
-            if (isset($this->pageFilters['filterOrderOption']) && count($this->pageFilters['filterOrderOption']) > 0) {
-                $yesterdayQuery = $yesterdayQuery->whereIn('order_option_id', $this->pageFilters['filterOrderOption']);
+            if (!empty($filters['filterOrderOption']) && is_array($filters['filterOrderOption'])) {
+                $yesterdayQuery = $yesterdayQuery->whereIn('order_option_id', $filters['filterOrderOption']);
             }
-
-            if (isset($this->pageFilters['filterPosDevice']) && count($this->pageFilters['filterPosDevice']) > 0) {
-                $yesterdayQuery = $yesterdayQuery->whereIn('pos_device_id', $this->pageFilters['filterPosDevice']);
+            if (!empty($filters['filterPosDevice']) && is_array($filters['filterPosDevice'])) {
+                $yesterdayQuery = $yesterdayQuery->whereIn('pos_device_id', $filters['filterPosDevice']);
             }
-
-            // Add yesterday's date filter
-            $yesterdayQuery = $yesterdayQuery->whereBetween('created_at', [Carbon::now()->yesterday()->startOfDay(), Carbon::now()->yesterday()->endOfDay()]);
 
             if ($receiptStatus == ReceiptStatusEnum::Normal()->value) {
                 $prevVal = $yesterdayQuery->whereNotIn('receipt_status', [
                     ReceiptStatusEnum::Cancelled()->value,
                     ReceiptStatusEnum::Refunded()->value,
-                ])->get()->sum($sumField);
+                ])->sum($sumField);
             } else {
-                $prevVal = $yesterdayQuery->where('receipt_status', $receiptStatus)
-                    ->get()->sum($sumField);
+                $prevVal = $yesterdayQuery->where('receipt_status', $receiptStatus)->sum($sumField);
             }
         }
-        $trend = $this->getTrendValue($prevVal, $currVal);
 
+        $trend = $this->getTrendValue($prevVal, $currVal);
         $trendChart = $this->getTrendChart($sumField, $receiptStatus);
 
         return [
@@ -277,6 +179,147 @@ class SalesSummaryStatsOverview extends BaseWidget
             ...$trend,
             'trendChart' => $trendChart,
         ];
+    }
+
+    /**
+     * OPTIMIZATION: Use GROUP BY instead of N+1 queries in loops
+     * Single query with GROUP BY MONTH/DATE/HOUR instead of multiple sequential queries
+     */
+    private function getTrendChart($sumField, $receiptStatus)
+    {
+        $trend = [];
+        $filters = $this->pageFilters ?? [];
+
+        // Return empty trend if no filters set
+        if (empty($filters['filterYear']) && empty($filters['filterPeriod'])) {
+            return $trend;
+        }
+
+        if (!empty($filters['filterYear'])) {
+            // OPTIMIZATION: 1 query with GROUP BY MONTH instead of 12 separate queries
+            $year = $filters['filterYear'];
+            
+            $query = Receipt::query()
+                ->whereYear('created_at', $year)
+                ->selectRaw('MONTH(created_at) as month, SUM(' . $sumField . ') as total');
+
+            if ($receiptStatus == ReceiptStatusEnum::Normal()->value) {
+                $query = $query->whereNotIn('receipt_status', [
+                    ReceiptStatusEnum::Cancelled()->value,
+                    ReceiptStatusEnum::Refunded()->value,
+                ]);
+            } else {
+                $query = $query->where('receipt_status', $receiptStatus);
+            }
+
+            // Apply non-date filters
+            if (!empty($filters['filterOutlet']) && is_array($filters['filterOutlet'])) {
+                $query = $query->whereIn('outlet_id', $filters['filterOutlet']);
+            }
+            if (!empty($filters['filterStaff']) && is_array($filters['filterStaff'])) {
+                $query = $query->whereIn('staff_id', $filters['filterStaff']);
+            }
+            if (!empty($filters['filterOrderOption']) && is_array($filters['filterOrderOption'])) {
+                $query = $query->whereIn('order_option_id', $filters['filterOrderOption']);
+            }
+            if (!empty($filters['filterPosDevice']) && is_array($filters['filterPosDevice'])) {
+                $query = $query->whereIn('pos_device_id', $filters['filterPosDevice']);
+            }
+
+            $results = $query->groupBy('month')->get()->keyBy('month');
+
+            // Fill in missing months with 0
+            for ($month = 1; $month <= 12; $month++) {
+                $trend[$month] = $results->has($month) ? $results[$month]->total : 0;
+            }
+        } elseif (!empty($filters['filterPeriod'])) {
+            $period = explode(' - ', $filters['filterPeriod']);
+            if (count($period) < 2) {
+                return $trend;
+            }
+            $periodStart = str_replace('/', '-', $period[0]);
+            $periodEnd = str_replace('/', '-', $period[1]);
+
+            $cStart = Carbon::parse($periodStart)->startOfDay();
+            $cEnd = Carbon::parse($periodEnd)->endOfDay();
+
+            // Check if it's exactly 1 day for hourly view
+            if ($cStart->isSameDay($cEnd)) {
+                // OPTIMIZATION: 1 query with GROUP BY HOUR instead of 24+ separate queries
+                $startHour = 0;
+                $endHour = 23;
+
+                if (!empty($filters['filterFromHour'])) {
+                    $startHour = (int)Carbon::parse($filters['filterFromHour'])->format('H');
+                }
+                if (!empty($filters['filterToHour'])) {
+                    $endHour = (int)Carbon::parse($filters['filterToHour'])->format('H');
+                }
+
+                $query = Receipt::query()
+                    ->whereDate('created_at', $cStart)
+                    ->selectRaw('HOUR(created_at) as hour, SUM(' . $sumField . ') as total');
+
+                if ($receiptStatus == ReceiptStatusEnum::Normal()->value) {
+                    $query = $query->whereNotIn('receipt_status', [
+                        ReceiptStatusEnum::Cancelled()->value,
+                        ReceiptStatusEnum::Refunded()->value,
+                    ]);
+                } else {
+                    $query = $query->where('receipt_status', $receiptStatus);
+                }
+
+                // Apply non-date filters only (date already set via whereDate)
+                $query = $this->applyCommonFilters($query, false, false);
+
+                $results = $query->groupBy('hour')->get()->keyBy('hour');
+
+                // Fill in requested hours with 0 for missing data
+                for ($hour = $startHour; $hour <= $endHour; $hour++) {
+                    $trend[] = $results->has($hour) ? $results[$hour]->total : 0;
+                }
+            } else {
+                // OPTIMIZATION: 1 query with GROUP BY DATE instead of N separate queries
+                $query = Receipt::query()
+                    ->whereBetween('created_at', [$cStart, $cEnd])
+                    ->selectRaw('DATE(created_at) as date, SUM(' . $sumField . ') as total');
+
+                if ($receiptStatus == ReceiptStatusEnum::Normal()->value) {
+                    $query = $query->whereNotIn('receipt_status', [
+                        ReceiptStatusEnum::Cancelled()->value,
+                        ReceiptStatusEnum::Refunded()->value,
+                    ]);
+                } else {
+                    $query = $query->where('receipt_status', $receiptStatus);
+                }
+
+                // Apply non-date filters
+                if (!empty($filters['filterOutlet']) && is_array($filters['filterOutlet'])) {
+                    $query = $query->whereIn('outlet_id', $filters['filterOutlet']);
+                }
+                if (!empty($filters['filterStaff']) && is_array($filters['filterStaff'])) {
+                    $query = $query->whereIn('staff_id', $filters['filterStaff']);
+                }
+                if (!empty($filters['filterOrderOption']) && is_array($filters['filterOrderOption'])) {
+                    $query = $query->whereIn('order_option_id', $filters['filterOrderOption']);
+                }
+                if (!empty($filters['filterPosDevice']) && is_array($filters['filterPosDevice'])) {
+                    $query = $query->whereIn('pos_device_id', $filters['filterPosDevice']);
+                }
+
+                $results = $query->groupBy('date')->get();
+
+                // Generate all dates in range with values
+                $dates = CarbonPeriod::create($periodStart, $periodEnd);
+                foreach ($dates as $date) {
+                    $dateStr = $date->format('d/m/Y');
+                    $result = $results->firstWhere('date', $date->format('Y-m-d'));
+                    $trend[$dateStr] = $result ? $result->total : 0;
+                }
+            }
+        }
+
+        return $trend;
     }
 
     protected function getStats(): array

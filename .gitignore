@@ -13,11 +13,13 @@
 /.zed
 /auth.json
 /node_modules
+/bootstrap/cache
 /public/build
 /public/hot
 /public/storage
 /storage/*.key
 /storage/pail
+/storage/framework
 /vendor
 Homestead.json
 Homestead.yaml

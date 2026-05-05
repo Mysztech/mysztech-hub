@@ -77,54 +77,72 @@ trait HasDashboardFilter
         ];
     }
 
-    protected function dashboardFilters(?string $model = null, ?array $extraFilters = [], ?callable $appendLabel = null, ?bool $updateSession = true)
+    protected function dashboardFilters(?string $model = null, ?array $extraFilters = [], ?callable $appendLabel = null, ?bool $updateSession = true): array
     {
-        // The filters are already initialized in the mount method
+        try {
+            // The filters are already initialized in the mount method
+            // Ensure filters are initialized for subsequent requests (like polling)
+            if (empty($this->filters)) {
+                $this->filters = static::getDefaultFilters();
+            }
+            
+            if (empty($this->filterLabel)) {
+                $this->filterLabel = $this->getLabel($this->filters);
+            }
 
-        if ($model == null) {
-            $years = range(Carbon::now()->year, 2020);
-            $yearOptions = array_combine($years, $years);
+            $oldestYear = null;
             $currentYear = now()->year;
-        } else {
-            $modelClass = str_replace('/', '\\', $model);
-            $model = new $modelClass;
 
-            // Get the oldest year from table model or set as current if no data
-            $oldestReceipt = $model::oldest('created_at')->first();
-            $oldestYear = $oldestReceipt ? Carbon::parse($oldestReceipt->created_at)->year : now()->year;
-            $currentYear = now()->year;
+            if ($model == null) {
+                $years = range(Carbon::now()->year, 2020);
+                $yearOptions = array_combine($years, $years);
+            } else {
+                $modelClass = str_replace('/', '\\', $model);
+                $modelInstance = new $modelClass;
 
-            $years = range($oldestYear, $currentYear);
-            $yearOptions = array_combine($years, $years);
-        }
+                // Get the oldest year from table model or set as current if no data
+                $oldestReceipt = $modelInstance::oldest('created_at')->first();
+                $oldestYear = $oldestReceipt ? Carbon::parse($oldestReceipt->created_at)->year : now()->year;
+
+                $years = range($oldestYear, $currentYear);
+                $yearOptions = array_combine($years, $years);
+            }
 
         return [
             FilterAction::make()
                 ->label(fn() => $this->filterLabel)
                 ->after(function ($data) use ($appendLabel, $updateSession) {
-
-                    if ($data['filterYear'] == null && $data['filterPeriod'] == null) {
-                        //default to this year
-                        $this->filters['filterYear'] = Carbon::now()->year;
-                        $data['filterYear'] = $this->filters['filterYear'];
-                    }
-
-                    if ($updateSession) {
-                        $this->filters = $data;
-                        //update session for classes that were unable to update automatically
-                        session()->put(
-                            static::getSharedFiltersSessionKey(),
-                            $this->filters,
-                        );
-                        //update table
-                        if (method_exists($this, 'resetTable')) {
-                            $this->resetTable();
+                    try {
+                        // Ensure data is an array
+                        if (!is_array($data)) {
+                            $data = static::getDefaultFilters();
                         }
-                    }
 
-                    $this->filterLabel = $this->getLabel($data);
-                    if ($appendLabel && is_array($data)) {
-                        $this->filterLabel = $this->filterLabel . $appendLabel($data);
+                        if (($data['filterYear'] ?? null) == null && ($data['filterPeriod'] ?? null) == null) {
+                            //default to this year
+                            $this->filters['filterYear'] = Carbon::now()->year;
+                            $data['filterYear'] = $this->filters['filterYear'];
+                        }
+
+                        if ($updateSession) {
+                            $this->filters = $data;
+                            //update session for classes that were unable to update automatically
+                            session()->put(
+                                static::getSharedFiltersSessionKey(),
+                                $this->filters,
+                            );
+                            //update table
+                            if (method_exists($this, 'resetTable')) {
+                                $this->resetTable();
+                            }
+                        }
+
+                        $this->filterLabel = $this->getLabel($data);
+                        if ($appendLabel && is_array($data)) {
+                            $this->filterLabel = $this->filterLabel . $appendLabel($data);
+                        }
+                    } catch (\Throwable $e) {
+                        logger()->error('Filter after callback error: ' . $e->getMessage());
                     }
                 })
                 ->schema([
@@ -265,11 +283,17 @@ trait HasDashboardFilter
                                     $outlets
                                 ))->pluck('name', 'id');
                             }
-                            return PosDevice::whereHas('outlet', fn($q) => $q->whereIn(
-                                'id',
-                                //scope to only user's outlets
-                                auth()->user()->staff->outlets()->pluck('outlets.id')
-                            ))->pluck('name', 'id');
+                            
+                            // Safely get user's outlets with null checks
+                            $user = auth()->user();
+                            if ($user && $user->staff) {
+                                return PosDevice::whereHas('outlet', fn($q) => $q->whereIn(
+                                    'id',
+                                    $user->staff->outlets()->pluck('outlets.id')
+                                ))->pluck('name', 'id');
+                            }
+                            
+                            return [];
                         })
                         ->multiple()
                         ->selectablePlaceholder(false)
@@ -285,24 +309,39 @@ trait HasDashboardFilter
                     ...$extraFilters,
                 ]),
         ];
+        } catch (\Throwable $e) {
+            // Log the error and return empty array to prevent page crash
+            logger()->error('Dashboard filter error: ' . $e->getMessage(), [
+                'exception' => $e,
+                'trace' => $e->getTraceAsString()
+            ]);
+            return [];
+        }
     }
 
     public function getLabel($data): string
     {
+        // Ensure data is an array
+        if (!is_array($data)) {
+            $data = static::getDefaultFilters();
+        }
 
         // Format period display
         $period = Carbon::now()->format('d/m/Y');
-        if (!empty($data['filterPeriod'])) {
+        if (!empty($data['filterPeriod']) && is_string($data['filterPeriod']) && str_contains($data['filterPeriod'], '-')) {
             // Handle date range value from DateRangePicker
-            $start = trim(explode('-', $data['filterPeriod'])[0]);
-            $end = trim(explode('-', $data['filterPeriod'])[1]);
-            $isToday = $start == $period && $end == $period;
-            if ($isToday) {
-                $period = 'Today';
-            } else {
-                $period = $data['filterPeriod'];
+            $parts = explode('-', $data['filterPeriod']);
+            if (count($parts) >= 2) {
+                $start = trim($parts[0]);
+                $end = trim($parts[1]);
+                $isToday = $start == $period && $end == $period;
+                if ($isToday) {
+                    $period = 'Today';
+                } else {
+                    $period = $data['filterPeriod'];
+                }
             }
-        } else {
+        } elseif (!empty($data['filterYear'])) {
             //if period is not set, use year filter
             $period = $data['filterYear'];
             if ($data['filterYear'] == Carbon::now()->year) {

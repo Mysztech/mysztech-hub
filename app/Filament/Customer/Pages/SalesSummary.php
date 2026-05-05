@@ -47,6 +47,7 @@ class SalesSummary extends BaseDashboard
 
     protected function getHeaderActions(): array
     {
+        // return [];
         return $this->dashboardFilters(Receipt::class);
     }
 

@@ -18,7 +18,7 @@ class SalesSummaryChart extends ChartWidget
     protected int|string|array $columnSpan = 'full';
     protected ?string $maxHeight = '400px';
     public ?string $filter = 'gross_sales'; //default filter
-    protected ?string $pollingInterval = '2s';
+    protected ?string $pollingInterval = null; // Disabled polling - was '2s'
 
     protected function getFilters(): ?array
     {
