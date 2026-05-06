@@ -55,7 +55,6 @@ class InventoryResource extends Resource
 
                 TextColumn::make('name')
                     ->label('Item')
-                    // ->wrap()
                     ->searchable()
                     ->sortable(),
 

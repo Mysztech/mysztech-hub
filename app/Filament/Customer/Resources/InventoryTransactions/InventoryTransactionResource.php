@@ -52,7 +52,6 @@ class InventoryTransactionResource extends Resource
                     })
                     ->sortable()
                     ->alignCenter()
-                    ->wrap()
                     ->searchable(),
 
                 TextColumn::make('name')
@@ -81,7 +80,6 @@ class InventoryTransactionResource extends Resource
                 TextColumn::make('supplier.name')
                     ->label('Supplier')
                     ->sortable()
-                    ->wrap()
                     ->alignCenter()
                     ->searchable()
                     ->toggleable(),
@@ -89,7 +87,6 @@ class InventoryTransactionResource extends Resource
                 TextColumn::make('outlet.name')
                     ->label('Outlet')
                     ->sortable()
-                    ->wrap()
                     ->alignCenter()
                     ->searchable()
                     ->toggleable(),
@@ -98,7 +95,6 @@ class InventoryTransactionResource extends Resource
                     ->label('Employee')
                     ->sortable()
                     ->alignCenter()
-                    ->wrap()
                     ->searchable()
                     ->toggleable(),
 
@@ -230,7 +226,6 @@ class InventoryTransactionResource extends Resource
                     ->label('Reason')
                     ->alignCenter()
                     ->toggleable()
-                    ->wrap()
                     ->formatStateUsing(function ($state) {
                         $reasonLabel = match ($state) {
                             'damage' => 'Damage',
@@ -247,7 +242,6 @@ class InventoryTransactionResource extends Resource
 
                 TextColumn::make('notes')
                     ->label('Notes')
-                    ->wrap()
                     ->toggleable()
                     ->limit(50)
                     ->searchable(),
