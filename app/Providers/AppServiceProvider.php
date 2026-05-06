@@ -15,6 +15,10 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Support\ServiceProvider;
+use Filament\Livewire\Notifications;
+use Filament\Notifications\Notification;
+use Filament\Support\Enums\Alignment;
+use Filament\Support\Enums\VerticalAlignment;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -50,8 +54,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Notifications::alignment(Alignment::Center);
+        Notifications::verticalAlignment(VerticalAlignment::End);
 
-        Table::configureUsing(fn (Table $table) => $table->defaultDateDisplayFormat('d/m/Y'));
+        Notification::configureUsing(function (Notification $notification): void {
+            $notification
+                ->view('filament.notifications.colorful-notification');
+        });
+
+        Table::configureUsing(fn(Table $table) => $table->defaultDateDisplayFormat('d/m/Y'));
 
         Table::configureUsing(function (Table $table): void {
             $table
@@ -106,7 +117,7 @@ class AppServiceProvider extends ServiceProvider
         ModalComponent::closedByClickingAway(false);
 
         FilamentAsset::register([
-            Js::make('scroll', __DIR__.'/../../resources/js/scroll.js'),
+            Js::make('scroll', __DIR__ . '/../../resources/js/scroll.js'),
         ]);
     }
 }
