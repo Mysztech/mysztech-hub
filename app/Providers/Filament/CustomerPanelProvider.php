@@ -73,10 +73,9 @@ class CustomerPanelProvider extends PanelProvider
             ->sidebarWidth('16rem')
             ->unsavedChangesAlerts(! app()->environment('local'))
             ->databaseTransactions()
-            // ->spa(env('APP_ENV') != 'local')
             ->resourceCreatePageRedirect('index')
             ->resourceEditPageRedirect('index')
-            //->spa(hasPrefetching: true)
+            ->spa(hasPrefetching: true)
             ->colors([
                 'primary' => Color::Blue,
                 'white' => '#FFFFFF',
