@@ -54,13 +54,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Notifications::alignment(Alignment::Center);
-        Notifications::verticalAlignment(VerticalAlignment::End);
+        // Notifications::alignment(Alignment::Center);
+        // Notifications::verticalAlignment(VerticalAlignment::End);
 
-        Notification::configureUsing(function (Notification $notification): void {
-            $notification
-                ->view('filament.notifications.colorful-notification');
-        });
+        // Notification::configureUsing(function (Notification $notification): void {
+        //     $notification
+        //         ->view('filament.notifications.colorful-notification');
+        // });
 
         Table::configureUsing(fn(Table $table) => $table->defaultDateDisplayFormat('d/m/Y'));
 
