@@ -47,7 +47,7 @@ class AdminPanelProvider extends PanelProvider
             ->databaseTransactions()
             ->resourceCreatePageRedirect('index')
             ->resourceEditPageRedirect('index')
-            //->spa(hasPrefetching: true)
+            ->spa(hasPrefetching: true)
             ->colors([
                 'primary' => Color::Blue,
                 'white' => '#FFFFFF',
