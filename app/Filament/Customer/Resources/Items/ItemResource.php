@@ -405,18 +405,18 @@ class ItemResource extends Resource
                         </div>
                     ')),
 
-                        // TextInput::make('required_modifier_num')
-                        //     ->columnSpan(1)
-                        //     ->label('Required modifier number')
-                        //     ->placeholder('Ex: 1')
-                        //     ->maxValue(function ($get) {
-                        //         $mo = Modifier::count();
-                        //         return $mo;
-                        //     })
-                        //     ->minValue(1)
-                        //     ->nullable()
-                        //     ->helperText("This is the number of modifiers required to be selected")
-                        //     ->integer(),
+                        TextInput::make('required_modifier_num')
+                            ->columnSpan(1)
+                            ->label('Required modifier number')
+                            ->placeholder('Ex: 1')
+                            ->maxValue(function ($get) {
+                                $mo = Modifier::count();
+                                return $mo;
+                            })
+                            ->minValue(1)
+                            ->nullable()
+                            ->helperText("This is the number of modifiers required to be selected")
+                            ->integer(),
 
                         CheckboxList::make('modifier_options')
                             ->columnSpanFull()

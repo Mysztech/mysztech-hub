@@ -50,7 +50,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Table::configureUsing(fn (Table $table) => $table->defaultDateDisplayFormat('d/m/Y'));
+
+        Table::configureUsing(fn(Table $table) => $table->defaultDateDisplayFormat('d/m/Y'));
 
         Table::configureUsing(function (Table $table): void {
             $table
@@ -105,7 +106,7 @@ class AppServiceProvider extends ServiceProvider
         ModalComponent::closedByClickingAway(false);
 
         FilamentAsset::register([
-            Js::make('scroll', __DIR__.'/../../resources/js/scroll.js'),
+            Js::make('scroll', __DIR__ . '/../../resources/js/scroll.js'),
         ]);
     }
 }
