@@ -58,40 +58,7 @@ class FeaturePolicy
     {
         return $user->can([PermissionEnum::EditGeneralSettings()->value]);
     }
-
-    /**
-     * Determine whether the user can permanently delete.
-     */
-    public function forceDelete(User $user, Feature $feature): bool
-    {
-        return $user->can([PermissionEnum::EditGeneralSettings()->value]);
-    }
-
-    /**
-     * Determine whether the user can permanently bulk delete.
-     */
-    public function forceDeleteAny(User $user): bool
-    {
-        return $user->can([PermissionEnum::EditGeneralSettings()->value]);
-    }
-
-    /**
-     * Determine whether the user can restore.
-     */
-    public function restore(User $user, Feature $feature): bool
-    {
-        return $user->can([PermissionEnum::EditGeneralSettings()->value]);
-    }
-
-    /**
-     * Determine whether the user can bulk restore.
-     */
-    public function restoreAny(User $user): bool
-    {
-        return $user->can([PermissionEnum::EditGeneralSettings()->value]);
-    }
-
-    /**
+/**
      * Determine whether the user can replicate.
      */
     public function replicate(User $user, Feature $feature): bool

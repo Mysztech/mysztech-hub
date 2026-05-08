@@ -1,1 +1,0 @@
-<?php echo e(\Illuminate\Support\Str::random()); ?><?php /**PATH D:\Git Projects\mts-pos-system-v2\storage\framework\views/9a314621b96f1375bb0ed68eadd13555.blade.php ENDPATH**/ ?>

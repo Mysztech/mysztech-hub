@@ -398,6 +398,17 @@
       0 => 'Spatie\\Translatable\\TranslatableServiceProvider',
     ),
   ),
+  'waguilar33/filament-guardian' => 
+  array (
+    'aliases' => 
+    array (
+      'FilamentGuardian' => 'Waguilar\\FilamentGuardian\\Facades\\FilamentGuardian',
+    ),
+    'providers' => 
+    array (
+      0 => 'Waguilar\\FilamentGuardian\\FilamentGuardianServiceProvider',
+    ),
+  ),
   'wire-elements/spotlight' => 
   array (
     'aliases' => 

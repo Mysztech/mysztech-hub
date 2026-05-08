@@ -29,7 +29,7 @@ class User extends Authenticatable implements FilamentUser
     public function canAccessPanel(Panel $panel): bool
     {
         if ($panel->getId() === 'admin') {
-            return $this->hasRole('super_admin');
+            return $this->isAdminPanelUser();
         }
 
         if ($panel->getId() === 'customer') {
@@ -96,9 +96,28 @@ class User extends Authenticatable implements FilamentUser
         return $perms;
     }
 
+    /**
+     * Check if user is a super admin (has full access bypass).
+     */
     public function isAdmin(): bool
     {
         return $this->hasRole('super_admin');
+    }
+
+    /**
+     * Check if user has any admin panel role.
+     */
+    public function isAdminPanelUser(): bool
+    {
+        return $this->roles()->where('guard_name', 'admin')->exists();
+    }
+
+    /**
+     * Get companies registered by this admin.
+     */
+    public function registeredCompanies()
+    {
+        return $this->hasMany(Company::class, 'registered_by');
     }
 
     public function errorLogs()

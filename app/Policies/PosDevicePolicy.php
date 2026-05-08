@@ -58,40 +58,7 @@ class PosDevicePolicy
     {
         return $user->can([PermissionEnum::ManagePOSDevice()->value]);
     }
-
-    /**
-     * Determine whether the user can permanently delete.
-     */
-    public function forceDelete(User $user, PosDevice $posDevice): bool
-    {
-        return $user->can([PermissionEnum::ManagePOSDevice()->value]);
-    }
-
-    /**
-     * Determine whether the user can permanently bulk delete.
-     */
-    public function forceDeleteAny(User $user): bool
-    {
-        return $user->can([PermissionEnum::ManagePOSDevice()->value]);
-    }
-
-    /**
-     * Determine whether the user can restore.
-     */
-    public function restore(User $user, PosDevice $posDevice): bool
-    {
-        return $user->can([PermissionEnum::ManagePOSDevice()->value]);
-    }
-
-    /**
-     * Determine whether the user can bulk restore.
-     */
-    public function restoreAny(User $user): bool
-    {
-        return $user->can([PermissionEnum::ManagePOSDevice()->value]);
-    }
-
-    /**
+/**
      * Determine whether the user can replicate.
      */
     public function replicate(User $user, PosDevice $posDevice): bool

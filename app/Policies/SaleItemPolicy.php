@@ -57,40 +57,7 @@ class SaleItemPolicy
     {
         return $user->can('delete_any_sale::item');
     }
-
-    /**
-     * Determine whether the user can permanently delete.
-     */
-    public function forceDelete(User $user, SaleItem $saleItem): bool
-    {
-        return $user->can('force_delete_sale::item');
-    }
-
-    /**
-     * Determine whether the user can permanently bulk delete.
-     */
-    public function forceDeleteAny(User $user): bool
-    {
-        return $user->can('force_delete_any_sale::item');
-    }
-
-    /**
-     * Determine whether the user can restore.
-     */
-    public function restore(User $user, SaleItem $saleItem): bool
-    {
-        return $user->can('restore_sale::item');
-    }
-
-    /**
-     * Determine whether the user can bulk restore.
-     */
-    public function restoreAny(User $user): bool
-    {
-        return $user->can('restore_any_sale::item');
-    }
-
-    /**
+/**
      * Determine whether the user can replicate.
      */
     public function replicate(User $user, SaleItem $saleItem): bool

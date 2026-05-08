@@ -51,20 +51,4 @@ class SupplierPolicy
     {
         return $user->can([PermissionEnum::ManageInventory()->value]);
     }
-
-    /**
-     * Determine whether the user can restore the model.
-     */
-    public function restore(User $user, Supplier $supplier): bool
-    {
-        return $user->can([PermissionEnum::ManageInventory()->value]);
-    }
-
-    /**
-     * Determine whether the user can permanently delete the model.
-     */
-    public function forceDelete(User $user, Supplier $supplier): bool
-    {
-        return $user->can([PermissionEnum::ManageInventory()->value]);
-    }
 }

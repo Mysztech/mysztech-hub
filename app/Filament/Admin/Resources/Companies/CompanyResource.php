@@ -156,6 +156,10 @@ class CompanyResource extends Resource
                 TextColumn::make('license_key')
                     // ->formatStateUsing(fn(string $state) => explode('-', $state)[0] . '-XXXXX-XXXXX-' . explode('-', $state)[3])
                     ->copyable()->searchable(),
+                TextColumn::make('registeredByAdmin.name')
+                    ->label('Registered By')
+                    ->placeholder('N/A')
+                    ->sortable(),
                 TextColumn::make('created_at')
                     ->date('d M Y'),
                 TextColumn::make('updated_at')

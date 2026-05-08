@@ -1,1 +1,0 @@
-{{ \Illuminate\Support\Str::random() }}

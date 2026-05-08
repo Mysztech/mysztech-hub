@@ -57,40 +57,7 @@ class CompanyPolicy
     {
         return $user->isAdmin() || $user->can('delete_any_company');
     }
-
-    /**
-     * Determine whether the user can permanently delete.
-     */
-    public function forceDelete(User $user, Company $company): bool
-    {
-        return $user->isAdmin() || $user->can('force_delete_company');
-    }
-
-    /**
-     * Determine whether the user can permanently bulk delete.
-     */
-    public function forceDeleteAny(User $user): bool
-    {
-        return $user->isAdmin() || $user->can('force_delete_any_company');
-    }
-
-    /**
-     * Determine whether the user can restore.
-     */
-    public function restore(User $user, Company $company): bool
-    {
-        return $user->isAdmin() || $user->can('restore_company');
-    }
-
-    /**
-     * Determine whether the user can bulk restore.
-     */
-    public function restoreAny(User $user): bool
-    {
-        return $user->isAdmin() || $user->can('restore_any_company');
-    }
-
-    /**
+/**
      * Determine whether the user can replicate.
      */
     public function replicate(User $user, Company $company): bool

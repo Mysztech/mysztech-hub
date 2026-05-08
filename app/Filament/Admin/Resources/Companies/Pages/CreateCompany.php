@@ -36,6 +36,7 @@ class CreateCompany extends CreateRecord
         $companyData['name'] = $data['name'];
         $companyData['world_country_id'] = $data['world_country_id'];
         $companyData['license_key'] = $data['license_key'];
+        $companyData['registered_by'] = auth()->id(); // Record the admin who creates this company
         $record = Company::create($companyData);
 
         $record->save();

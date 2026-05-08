@@ -14,7 +14,7 @@ class UserPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->checkPermissionTo('view-any User') || $user->isAdmin();
+        return $user->isAdmin() || $user->can('view_any_user');
     }
 
     /**
@@ -22,7 +22,7 @@ class UserPolicy
      */
     public function view(User $user, User $model): bool
     {
-        return $user->checkPermissionTo('view User') || $user->isAdmin();
+        return $user->isAdmin() || $user->can('view_user');
     }
 
     /**
@@ -30,7 +30,7 @@ class UserPolicy
      */
     public function create(User $user): bool
     {
-        return $user->checkPermissionTo('create User') || $user->isAdmin();
+        return $user->isAdmin() || $user->can('create_user');
     }
 
     /**
@@ -38,7 +38,7 @@ class UserPolicy
      */
     public function update(User $user, User $model): bool
     {
-        return $user->checkPermissionTo('update User') || $user->isAdmin();
+        return $user->isAdmin() || $user->can('update_user');
     }
 
     /**
@@ -46,22 +46,30 @@ class UserPolicy
      */
     public function delete(User $user, User $model): bool
     {
-        return $user->checkPermissionTo('delete User') || $user->isAdmin();
+        return $user->isAdmin() || $user->can('delete_user');
     }
 
     /**
-     * Determine whether the user can restore the model.
+     * Determine whether the user can bulk delete.
      */
-    public function restore(User $user, User $model): bool
+    public function deleteAny(User $user): bool
     {
-        return $user->checkPermissionTo('restore User') || $user->isAdmin();
+        return $user->isAdmin() || $user->can('delete_any_user');
     }
 
     /**
-     * Determine whether the user can permanently delete the model.
+     * Determine whether the user can replicate.
      */
-    public function forceDelete(User $user, User $model): bool
+    public function replicate(User $user, User $model): bool
     {
-        return $user->checkPermissionTo('force-delete User') || $user->isAdmin();
+        return $user->isAdmin() || $user->can('replicate_user');
+    }
+
+    /**
+     * Determine whether the user can reorder.
+     */
+    public function reorder(User $user): bool
+    {
+        return $user->isAdmin() || $user->can('reorder_user');
     }
 }

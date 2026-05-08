@@ -50,7 +50,6 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-
         Table::configureUsing(fn (Table $table) => $table->defaultDateDisplayFormat('d/m/Y'));
 
         Table::configureUsing(function (Table $table): void {

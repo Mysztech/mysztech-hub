@@ -57,40 +57,7 @@ class OutletVariantPolicy
     {
         return $user->can('delete_any_outlet::variant');
     }
-
-    /**
-     * Determine whether the user can permanently delete.
-     */
-    public function forceDelete(User $user, OutletVariant $outletVariant): bool
-    {
-        return $user->can('force_delete_outlet::variant');
-    }
-
-    /**
-     * Determine whether the user can permanently bulk delete.
-     */
-    public function forceDeleteAny(User $user): bool
-    {
-        return $user->can('force_delete_any_outlet::variant');
-    }
-
-    /**
-     * Determine whether the user can restore.
-     */
-    public function restore(User $user, OutletVariant $outletVariant): bool
-    {
-        return $user->can('restore_outlet::variant');
-    }
-
-    /**
-     * Determine whether the user can bulk restore.
-     */
-    public function restoreAny(User $user): bool
-    {
-        return $user->can('restore_any_outlet::variant');
-    }
-
-    /**
+/**
      * Determine whether the user can replicate.
      */
     public function replicate(User $user, OutletVariant $outletVariant): bool

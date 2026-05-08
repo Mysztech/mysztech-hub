@@ -26,6 +26,7 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 use JeffersonGoncalves\FilamentMail\FilamentMailPlugin;
 use pxlrbt\FilamentEnvironmentIndicator\EnvironmentIndicatorPlugin;
 use pxlrbt\FilamentSpotlight\SpotlightPlugin;
+use Waguilar\FilamentGuardian\FilamentGuardianPlugin;
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -34,6 +35,7 @@ class AdminPanelProvider extends PanelProvider
         return $panel
             ->id('admin')
             ->path('admin')
+            ->authGuard('admin')
             ->login()
             ->databaseNotifications()
             ->sidebarCollapsibleOnDesktop()
@@ -102,6 +104,10 @@ class AdminPanelProvider extends PanelProvider
                     ->visible(true)
                     ->showDebugModeWarningInProduction()
                     ->showDebugModeWarning(),
+
+                FilamentGuardianPlugin::make()
+                    ->navigationGroup('System')
+                    ->navigationSort(1),
 
             ])
             ->navigationGroups([

@@ -58,40 +58,7 @@ class CustomerPolicy
     {
         return $user->can([PermissionEnum::ManageCustomer()->value]);
     }
-
-    /**
-     * Determine whether the user can permanently delete.
-     */
-    public function forceDelete(User $user, Customer $customer): bool
-    {
-        return $user->can([PermissionEnum::ManageCustomer()->value]);
-    }
-
-    /**
-     * Determine whether the user can permanently bulk delete.
-     */
-    public function forceDeleteAny(User $user): bool
-    {
-        return $user->can([PermissionEnum::ManageCustomer()->value]);
-    }
-
-    /**
-     * Determine whether the user can restore.
-     */
-    public function restore(User $user, Customer $customer): bool
-    {
-        return $user->can([PermissionEnum::ManageCustomer()->value]);
-    }
-
-    /**
-     * Determine whether the user can bulk restore.
-     */
-    public function restoreAny(User $user): bool
-    {
-        return $user->can([PermissionEnum::ManageCustomer()->value]);
-    }
-
-    /**
+/**
      * Determine whether the user can replicate.
      */
     public function replicate(User $user, Customer $customer): bool
