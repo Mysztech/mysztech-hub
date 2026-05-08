@@ -19,6 +19,7 @@ use App\Models\SaleVariantOption;
 use App\Models\Shift;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class DeleteCompanySalesData extends Command
 {
@@ -102,37 +103,71 @@ class DeleteCompanySalesData extends Command
     }
 
     /**
+     * Check if a table exists in the database
+     */
+    private function tableExists(string $table): bool
+    {
+        return Schema::hasTable($table);
+    }
+
+    /**
      * Count all records that would be deleted
      */
     private function countRecords(string $companyId, array $outletIds): array
     {
         // Get sale IDs for counting related records
-        $saleIds = Sale::whereIn('outlet_id', $outletIds)->pluck('id')->toArray();
-        $saleItemIds = SaleItem::whereIn('sale_id', $saleIds)->pluck('id')->toArray();
-        $saleModifierIds = SaleModifier::whereIn('sale_item_id', $saleItemIds)->pluck('id')->toArray();
-        $saleVariantIds = SaleVariant::whereIn('sale_item_id', $saleItemIds)->pluck('id')->toArray();
-        $saleVariantOptionIds = SaleVariantOption::whereIn('id', SaleVariant::whereIn('sale_item_id', $saleItemIds)->pluck('sale_variant_option_id'))->pluck('id')->toArray();
+        $saleIds = $this->tableExists('sales') 
+            ? Sale::whereIn('outlet_id', $outletIds)->pluck('id')->toArray() 
+            : [];
+        $saleItemIds = $this->tableExists('sale_items') 
+            ? SaleItem::whereIn('sale_id', $saleIds)->pluck('id')->toArray() 
+            : [];
+        $saleModifierIds = $this->tableExists('sale_modifiers') 
+            ? SaleModifier::whereIn('sale_item_id', $saleItemIds)->pluck('id')->toArray() 
+            : [];
+        $saleVariantIds = $this->tableExists('sale_variants') 
+            ? SaleVariant::whereIn('sale_item_id', $saleItemIds)->pluck('id')->toArray() 
+            : [];
+        $saleVariantOptionIds = $this->tableExists('sale_variants') && $this->tableExists('sale_variant_options')
+            ? SaleVariantOption::whereIn('id', SaleVariant::whereIn('sale_item_id', $saleItemIds)->pluck('sale_variant_option_id'))->pluck('id')->toArray() 
+            : [];
 
         // Get receipt IDs for counting related records
-        $receiptIds = Receipt::whereIn('outlet_id', $outletIds)->pluck('id')->toArray();
+        $receiptIds = $this->tableExists('receipts') 
+            ? Receipt::whereIn('outlet_id', $outletIds)->pluck('id')->toArray() 
+            : [];
 
         // Get shift IDs for counting related records
-        $shiftIds = Shift::whereIn('outlet_id', $outletIds)->pluck('id')->toArray();
+        $shiftIds = $this->tableExists('shifts') 
+            ? Shift::whereIn('outlet_id', $outletIds)->pluck('id')->toArray() 
+            : [];
 
         return [
             'sales' => count($saleIds),
             'sale_items' => count($saleItemIds),
-            'sale_item_taxes' => SaleItemTax::whereIn('sale_item_id', $saleItemIds)->count(),
-            'discount_sale_items' => DiscountSaleItem::whereIn('sale_item_id', $saleItemIds)->count(),
+            'sale_item_taxes' => $this->tableExists('sale_item_tax') 
+                ? SaleItemTax::whereIn('sale_item_id', $saleItemIds)->count() 
+                : 0,
+            'discount_sale_items' => $this->tableExists('discount_sale_item') 
+                ? DiscountSaleItem::whereIn('sale_item_id', $saleItemIds)->count() 
+                : 0,
             'sale_modifiers' => count($saleModifierIds),
-            'sale_modifier_options' => SaleModifierOption::whereIn('sale_modifier_id', $saleModifierIds)->count(),
+            'sale_modifier_options' => $this->tableExists('sale_modifier_options') 
+                ? SaleModifierOption::whereIn('sale_modifier_id', $saleModifierIds)->count() 
+                : 0,
             'sale_variants' => count($saleVariantIds),
             'sale_variant_options' => count($saleVariantOptionIds),
             'receipts' => count($receiptIds),
-            'receipt_items' => ReceiptItem::whereIn('receipt_id', $receiptIds)->count(),
+            'receipt_items' => $this->tableExists('receipt_items') 
+                ? ReceiptItem::whereIn('receipt_id', $receiptIds)->count() 
+                : 0,
             'shifts' => count($shiftIds),
-            'cash_managements' => CashManagement::whereIn('shift_id', $shiftIds)->count(),
-            'deleted_sale_items' => DeletedSaleItem::where('company_id', $companyId)->count(),
+            'cash_managements' => $this->tableExists('cash_managements') 
+                ? CashManagement::whereIn('shift_id', $shiftIds)->count() 
+                : 0,
+            'deleted_sale_items' => $this->tableExists('deleted_sale_items') 
+                ? DeletedSaleItem::where('company_id', $companyId)->count() 
+                : 0,
         ];
     }
 
@@ -170,66 +205,143 @@ class DeleteCompanySalesData extends Command
         $deleted = [];
 
         // Get IDs first for deletion in correct order
-        $saleIds = Sale::whereIn('outlet_id', $outletIds)->pluck('id')->toArray();
-        $saleItemIds = SaleItem::whereIn('sale_id', $saleIds)->pluck('id')->toArray();
-        $saleModifierIds = SaleModifier::whereIn('sale_item_id', $saleItemIds)->pluck('id')->toArray();
-        $saleVariantOptionIds = SaleVariant::whereIn('sale_item_id', $saleItemIds)->pluck('sale_variant_option_id')->toArray();
-        $receiptIds = Receipt::whereIn('outlet_id', $outletIds)->pluck('id')->toArray();
-        $shiftIds = Shift::whereIn('outlet_id', $outletIds)->pluck('id')->toArray();
+        $saleIds = $this->tableExists('sales') 
+            ? Sale::whereIn('outlet_id', $outletIds)->pluck('id')->toArray() 
+            : [];
+        $saleItemIds = $this->tableExists('sale_items') 
+            ? SaleItem::whereIn('sale_id', $saleIds)->pluck('id')->toArray() 
+            : [];
+        $saleModifierIds = $this->tableExists('sale_modifiers') 
+            ? SaleModifier::whereIn('sale_item_id', $saleItemIds)->pluck('id')->toArray() 
+            : [];
+        $saleVariantOptionIds = $this->tableExists('sale_variants') 
+            ? SaleVariant::whereIn('sale_item_id', $saleItemIds)->pluck('sale_variant_option_id')->toArray() 
+            : [];
+        $receiptIds = $this->tableExists('receipts') 
+            ? Receipt::whereIn('outlet_id', $outletIds)->pluck('id')->toArray() 
+            : [];
+        $shiftIds = $this->tableExists('shifts') 
+            ? Shift::whereIn('outlet_id', $outletIds)->pluck('id')->toArray() 
+            : [];
 
         // Delete in order (children first, then parents)
         
         // 1. Sale Modifier Options (depends on Sale Modifiers)
-        $this->info('Deleting Sale Modifier Options...');
-        $deleted['sale_modifier_options'] = SaleModifierOption::whereIn('sale_modifier_id', $saleModifierIds)->delete();
+        if ($this->tableExists('sale_modifier_options')) {
+            $this->info('Deleting Sale Modifier Options...');
+            $deleted['sale_modifier_options'] = SaleModifierOption::whereIn('sale_modifier_id', $saleModifierIds)->delete();
+        } else {
+            $this->warn('Table sale_modifier_options does not exist, skipping...');
+            $deleted['sale_modifier_options'] = 0;
+        }
 
         // 2. Sale Modifiers (depends on Sale Items)
-        $this->info('Deleting Sale Modifiers...');
-        $deleted['sale_modifiers'] = SaleModifier::whereIn('sale_item_id', $saleItemIds)->delete();
+        if ($this->tableExists('sale_modifiers')) {
+            $this->info('Deleting Sale Modifiers...');
+            $deleted['sale_modifiers'] = SaleModifier::whereIn('sale_item_id', $saleItemIds)->delete();
+        } else {
+            $this->warn('Table sale_modifiers does not exist, skipping...');
+            $deleted['sale_modifiers'] = 0;
+        }
 
         // 3. Sale Variants (depends on Sale Items)
-        $this->info('Deleting Sale Variants...');
-        $deleted['sale_variants'] = SaleVariant::whereIn('sale_item_id', $saleItemIds)->delete();
+        if ($this->tableExists('sale_variants')) {
+            $this->info('Deleting Sale Variants...');
+            $deleted['sale_variants'] = SaleVariant::whereIn('sale_item_id', $saleItemIds)->delete();
+        } else {
+            $this->warn('Table sale_variants does not exist, skipping...');
+            $deleted['sale_variants'] = 0;
+        }
 
         // 4. Sale Variant Options (orphaned after sale_variants deletion)
-        $this->info('Deleting Sale Variant Options...');
-        $deleted['sale_variant_options'] = SaleVariantOption::whereIn('id', $saleVariantOptionIds)->delete();
+        if ($this->tableExists('sale_variant_options')) {
+            $this->info('Deleting Sale Variant Options...');
+            $deleted['sale_variant_options'] = SaleVariantOption::whereIn('id', $saleVariantOptionIds)->delete();
+        } else {
+            $this->warn('Table sale_variant_options does not exist, skipping...');
+            $deleted['sale_variant_options'] = 0;
+        }
 
         // 5. Sale Item Taxes (depends on Sale Items)
-        $this->info('Deleting Sale Item Taxes...');
-        $deleted['sale_item_taxes'] = SaleItemTax::whereIn('sale_item_id', $saleItemIds)->delete();
+        if ($this->tableExists('sale_item_tax')) {
+            $this->info('Deleting Sale Item Taxes...');
+            $deleted['sale_item_taxes'] = SaleItemTax::whereIn('sale_item_id', $saleItemIds)->delete();
+        } else {
+            $this->warn('Table sale_item_tax does not exist, skipping...');
+            $deleted['sale_item_taxes'] = 0;
+        }
 
         // 6. Discount Sale Items (depends on Sale Items)
-        $this->info('Deleting Discount Sale Items...');
-        $deleted['discount_sale_items'] = DiscountSaleItem::whereIn('sale_item_id', $saleItemIds)->delete();
+        if ($this->tableExists('discount_sale_item')) {
+            $this->info('Deleting Discount Sale Items...');
+            $deleted['discount_sale_items'] = DiscountSaleItem::whereIn('sale_item_id', $saleItemIds)->delete();
+        } else {
+            $this->warn('Table discount_sale_item does not exist, skipping...');
+            $deleted['discount_sale_items'] = 0;
+        }
 
         // 7. Sale Items (depends on Sales)
-        $this->info('Deleting Sale Items...');
-        $deleted['sale_items'] = SaleItem::whereIn('sale_id', $saleIds)->delete();
+        if ($this->tableExists('sale_items')) {
+            $this->info('Deleting Sale Items...');
+            $deleted['sale_items'] = SaleItem::whereIn('sale_id', $saleIds)->delete();
+        } else {
+            $this->warn('Table sale_items does not exist, skipping...');
+            $deleted['sale_items'] = 0;
+        }
 
         // 8. Sales
-        $this->info('Deleting Sales...');
-        $deleted['sales'] = Sale::whereIn('outlet_id', $outletIds)->delete();
+        if ($this->tableExists('sales')) {
+            $this->info('Deleting Sales...');
+            $deleted['sales'] = Sale::whereIn('outlet_id', $outletIds)->delete();
+        } else {
+            $this->warn('Table sales does not exist, skipping...');
+            $deleted['sales'] = 0;
+        }
 
         // 9. Receipt Items (depends on Receipts)
-        $this->info('Deleting Receipt Items...');
-        $deleted['receipt_items'] = ReceiptItem::whereIn('receipt_id', $receiptIds)->delete();
+        if ($this->tableExists('receipt_items')) {
+            $this->info('Deleting Receipt Items...');
+            $deleted['receipt_items'] = ReceiptItem::whereIn('receipt_id', $receiptIds)->delete();
+        } else {
+            $this->warn('Table receipt_items does not exist, skipping...');
+            $deleted['receipt_items'] = 0;
+        }
 
         // 10. Receipts
-        $this->info('Deleting Receipts...');
-        $deleted['receipts'] = Receipt::whereIn('outlet_id', $outletIds)->delete();
+        if ($this->tableExists('receipts')) {
+            $this->info('Deleting Receipts...');
+            $deleted['receipts'] = Receipt::whereIn('outlet_id', $outletIds)->delete();
+        } else {
+            $this->warn('Table receipts does not exist, skipping...');
+            $deleted['receipts'] = 0;
+        }
 
         // 11. Cash Managements (depends on Shifts)
-        $this->info('Deleting Cash Managements...');
-        $deleted['cash_managements'] = CashManagement::whereIn('shift_id', $shiftIds)->delete();
+        if ($this->tableExists('cash_managements')) {
+            $this->info('Deleting Cash Managements...');
+            $deleted['cash_managements'] = CashManagement::whereIn('shift_id', $shiftIds)->delete();
+        } else {
+            $this->warn('Table cash_managements does not exist, skipping...');
+            $deleted['cash_managements'] = 0;
+        }
 
         // 12. Shifts
-        $this->info('Deleting Shifts...');
-        $deleted['shifts'] = Shift::whereIn('outlet_id', $outletIds)->delete();
+        if ($this->tableExists('shifts')) {
+            $this->info('Deleting Shifts...');
+            $deleted['shifts'] = Shift::whereIn('outlet_id', $outletIds)->delete();
+        } else {
+            $this->warn('Table shifts does not exist, skipping...');
+            $deleted['shifts'] = 0;
+        }
 
         // 13. Deleted Sale Items (has direct company_id)
-        $this->info('Deleting Deleted Sale Items...');
-        $deleted['deleted_sale_items'] = DeletedSaleItem::where('company_id', $companyId)->delete();
+        if ($this->tableExists('deleted_sale_items')) {
+            $this->info('Deleting Deleted Sale Items...');
+            $deleted['deleted_sale_items'] = DeletedSaleItem::where('company_id', $companyId)->delete();
+        } else {
+            $this->warn('Table deleted_sale_items does not exist, skipping...');
+            $deleted['deleted_sale_items'] = 0;
+        }
 
         return $deleted;
     }
