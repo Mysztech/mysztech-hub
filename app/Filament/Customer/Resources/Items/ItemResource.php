@@ -424,8 +424,8 @@ class ItemResource extends Resource
                             ->reorderable(false)
                             ->addActionLabel('Add Modifier')
                             ->table([
-                                TableColumn::make('modifier_id')->label('Modifier')->markAsRequired(),
-                                TableColumn::make('required_num')->label('Required Options'),
+                                TableColumn::make('Modifier')->markAsRequired(),
+                                TableColumn::make('Required Options'),
                             ])
                             ->schema([
                                 Select::make('modifier_id')
