@@ -23,7 +23,7 @@ class SupplierListRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'take' => 'nullable|integer|min:1|max:100',
+            'take' => 'nullable|integer|min:1|max:10000',
         ];
     }
 }
