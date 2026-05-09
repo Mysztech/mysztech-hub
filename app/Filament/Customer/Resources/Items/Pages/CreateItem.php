@@ -39,7 +39,7 @@ class CreateItem extends CreateRecord
         // Extract modifiers_config before saving (it's not a database column)
         $this->modifiersConfig = $data['modifiers_config'] ?? [];
         unset($data['modifiers_config']);
-        
+
         return $data;
     }
 

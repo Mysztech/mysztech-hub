@@ -84,11 +84,11 @@ class ItemResource extends Resource
                                 // auto set associate modifiers
                                 $existingConfig = $get('modifiers_config') ?? [];
                                 $existingModifierIds = array_column($existingConfig, 'modifier_id');
-                                
+
                                 $category = Category::find($state);
                                 if ($category) {
                                     $catModIds = $category->modifiers()->pluck('modifiers.id')->toArray();
-                                    
+
                                     // Add category modifiers that aren't already in the config
                                     foreach ($catModIds as $modId) {
                                         if (!in_array($modId, $existingModifierIds)) {
@@ -98,7 +98,7 @@ class ItemResource extends Resource
                                             ];
                                         }
                                     }
-                                    
+
                                     $set('modifiers_config', $existingConfig);
                                 }
                             })
