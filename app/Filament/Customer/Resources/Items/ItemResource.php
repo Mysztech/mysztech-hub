@@ -435,6 +435,7 @@ class ItemResource extends Resource
                                     ->required()
                                     ->live()
                                     ->distinct()
+                                    ->disableOptionsWhenSelectedInSiblingRepeaterItems()
                                     ->searchable()
                                     ->columnSpan(2),
 
