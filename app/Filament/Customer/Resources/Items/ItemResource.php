@@ -417,12 +417,13 @@ class ItemResource extends Resource
                     ')),
 
                         Repeater::make('modifiers_config')
-                            ->label('Select Modifiers')
+                            ->hiddenLabel()
                             ->helperText('Leave "Required Options" empty for optional modifiers.')
                             ->columnSpanFull()
                             ->defaultItems(0)
                             ->reorderable(false)
                             ->addActionLabel('Add Modifier')
+                            ->addActionAlignment(Alignment::End)
                             ->table([
                                 TableColumn::make('Modifier')->markAsRequired(),
                                 TableColumn::make('Required Options'),
