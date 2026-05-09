@@ -418,14 +418,17 @@ class ItemResource extends Resource
 
                         Repeater::make('modifiers_config')
                             ->label('Select Modifiers')
-                            ->helperText('Select modifiers and set required options. Leave "Required Options" empty for optional modifiers.')
+                            ->helperText('Leave "Required Options" empty for optional modifiers.')
                             ->columnSpanFull()
                             ->defaultItems(0)
                             ->reorderable(false)
                             ->addActionLabel('Add Modifier')
+                            ->table([
+                                TableColumn::make('modifier_id')->label('Modifier')->markAsRequired(),
+                                TableColumn::make('required_num')->label('Required Options'),
+                            ])
                             ->schema([
                                 Select::make('modifier_id')
-                                    ->label('Modifier')
                                     ->options(function () {
                                         return Modifier::all()->mapWithKeys(function ($modifier) {
                                             $optionCount = $modifier->modifierOptions()->count();
@@ -436,11 +439,9 @@ class ItemResource extends Resource
                                     ->live()
                                     ->distinct()
                                     ->disableOptionsWhenSelectedInSiblingRepeaterItems()
-                                    ->searchable()
-                                    ->columnSpan(2),
+                                    ->searchable(),
 
                                 TextInput::make('required_num')
-                                    ->label('Required Options')
                                     ->placeholder('Optional')
                                     ->integer()
                                     ->minValue(1)
@@ -451,19 +452,8 @@ class ItemResource extends Resource
                                         }
                                         $modifier = Modifier::find($modifierId);
                                         return $modifier ? $modifier->modifierOptions()->count() : 100;
-                                    })
-                                    ->helperText(function (Get $get) {
-                                        $modifierId = $get('modifier_id');
-                                        if (!$modifierId) {
-                                            return 'Select a modifier first';
-                                        }
-                                        $modifier = Modifier::find($modifierId);
-                                        $count = $modifier ? $modifier->modifierOptions()->count() : 0;
-                                        return "Max: {$count} options available";
-                                    })
-                                    ->columnSpan(1),
+                                    }),
                             ])
-                            ->columns(3)
                             ->afterStateHydrated(function ($component, $state, $record) {
                                 if ($record && $record->modifiers) {
                                     $modifiersConfig = $record->modifiers->map(function ($modifier) {
