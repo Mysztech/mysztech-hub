@@ -402,9 +402,9 @@ class ItemResource extends Resource
                 Section::make('Modifiers')
                     ->collapsible()
                     ->columns(1)
+                    ->description('Leave "Required Options" empty for optional modifiers.')
                     ->columnSpanFull()
                     ->schema([
-
                         Placeholder::make('modifier_status')
                             ->columnSpanFull()
                             ->hiddenLabel()
@@ -418,7 +418,6 @@ class ItemResource extends Resource
 
                         Repeater::make('modifiers_config')
                             ->hiddenLabel()
-                            ->helperText('Leave "Required Options" empty for optional modifiers.')
                             ->columnSpanFull()
                             ->defaultItems(0)
                             ->reorderable(false)
