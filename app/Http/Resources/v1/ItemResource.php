@@ -31,7 +31,6 @@ class ItemResource extends BaseResource
             'price' => $this->price,
             'cost' => $this->cost,
             'item_representation_id' => $this->item_representation_id,
-            'required_modifier_num' => $this->required_modifier_num,
             'inventory_id' => ($this->tracking_enabled && !$this->variants_enabled)
                 ? $this->inventory_id
                 : null,

@@ -51,7 +51,7 @@ class Modifier extends Model
 
     public function items(): BelongsToMany
     {
-        return $this->belongsToMany(Item::class, 'item_modifier')->using(ItemModifier::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(Item::class, 'item_modifier')->using(ItemModifier::class)->withPivot(['required_num'])->withTimestamps();
     }
 
     public function outlets(): BelongsToMany

@@ -12,6 +12,8 @@ class CreateItem extends CreateRecord
 {
     protected static string $resource = ItemResource::class;
 
+    protected ?array $modifiersConfig = null;
+
     protected function getHeaderActions(): array
     {
         return [
@@ -32,16 +34,39 @@ class CreateItem extends CreateRecord
         return 'Item created';
     }
 
+    protected function mutateFormDataBeforeCreate(array $data): array
+    {
+        // Extract modifiers_config before saving (it's not a database column)
+        $this->modifiersConfig = $data['modifiers_config'] ?? [];
+        unset($data['modifiers_config']);
+        
+        return $data;
+    }
+
     protected function afterCreate(): void
     {
-        $trackingEnabled = $this->record->tracking_enabled ?? false;
+        $item = $this->record;
+
+        // Sync modifiers with required_num pivot data
+        if (!empty($this->modifiersConfig)) {
+            $syncData = [];
+            foreach ($this->modifiersConfig as $config) {
+                if (!empty($config['modifier_id'])) {
+                    $syncData[$config['modifier_id']] = [
+                        'required_num' => $config['required_num'] ?? null,
+                    ];
+                }
+            }
+            $item->modifiers()->sync($syncData);
+        }
+
+        $trackingEnabled = $item->tracking_enabled ?? false;
 
         // Only create inventory if tracking is enabled
         if (!$trackingEnabled) {
             return;
         }
 
-        $item = $this->record;
         $staff = Auth::user()?->staff;
 
         if (!$staff?->company_id) {

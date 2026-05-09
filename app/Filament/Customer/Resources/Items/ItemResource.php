@@ -82,13 +82,24 @@ class ItemResource extends Resource
                                 }
 
                                 // auto set associate modifiers
-                                $mods = $get('modifier_options');
+                                $existingConfig = $get('modifiers_config') ?? [];
+                                $existingModifierIds = array_column($existingConfig, 'modifier_id');
+                                
                                 $category = Category::find($state);
                                 if ($category) {
-                                    $catMods = $category->modifiers()->pluck('modifiers.id')->toArray();
-                                    $mods = array_merge($mods, $catMods);
-                                    $mods = array_values(array_unique($mods));
-                                    $set('modifier_options', $mods);
+                                    $catModIds = $category->modifiers()->pluck('modifiers.id')->toArray();
+                                    
+                                    // Add category modifiers that aren't already in the config
+                                    foreach ($catModIds as $modId) {
+                                        if (!in_array($modId, $existingModifierIds)) {
+                                            $existingConfig[] = [
+                                                'modifier_id' => $modId,
+                                                'required_num' => null,
+                                            ];
+                                        }
+                                    }
+                                    
+                                    $set('modifiers_config', $existingConfig);
                                 }
                             })
                             ->live()
@@ -390,7 +401,7 @@ class ItemResource extends Resource
                 // modifiers
                 Section::make('Modifiers')
                     ->collapsible()
-                    ->columns(2)
+                    ->columns(1)
                     ->columnSpanFull()
                     ->schema([
 
@@ -405,37 +416,64 @@ class ItemResource extends Resource
                         </div>
                     ')),
 
-                        TextInput::make('required_modifier_num')
-                            ->columnSpan(1)
-                            ->label('Required modifier number')
-                            ->placeholder('Ex: 1')
-                            ->maxValue(function ($get) {
-                                $mo = Modifier::count();
-                                return $mo;
-                            })
-                            ->minValue(1)
-                            ->nullable()
-                            ->helperText("This is the number of modifiers required to be selected")
-                            ->integer(),
-
-                        CheckboxList::make('modifier_options')
+                        Repeater::make('modifiers_config')
+                            ->label('Select Modifiers')
+                            ->helperText('Select modifiers and set required options. Leave "Required Options" empty for optional modifiers.')
                             ->columnSpanFull()
-                            ->relationship('modifiers', 'name')
-                            ->searchable()
-                            ->descriptions(function ($record, $state) {
-                                $m = Modifier::get();
-                                $outlets = $m->mapWithKeys(fn($mod) => [$mod->id => $mod->available_in])->toArray();
+                            ->defaultItems(0)
+                            ->reorderable(false)
+                            ->addActionLabel('Add Modifier')
+                            ->schema([
+                                Select::make('modifier_id')
+                                    ->label('Modifier')
+                                    ->options(function () {
+                                        return Modifier::all()->mapWithKeys(function ($modifier) {
+                                            $optionCount = $modifier->modifierOptions()->count();
+                                            return [$modifier->id => "{$modifier->name} ({$optionCount} options)"];
+                                        });
+                                    })
+                                    ->required()
+                                    ->live()
+                                    ->distinct()
+                                    ->searchable()
+                                    ->columnSpan(2),
 
-                                return $outlets;
-                            })
-                            ->gridDirection('row')
-                            ->columns(4)
-                            ->hiddenLabel()
-                            ->bulkToggleable()
-                            ->live()
-                            ->selectAllAction(
-                                fn($action) => $action->label('Select all modifiers'),
-                            ),
+                                TextInput::make('required_num')
+                                    ->label('Required Options')
+                                    ->placeholder('Optional')
+                                    ->integer()
+                                    ->minValue(1)
+                                    ->maxValue(function (Get $get) {
+                                        $modifierId = $get('modifier_id');
+                                        if (!$modifierId) {
+                                            return 100;
+                                        }
+                                        $modifier = Modifier::find($modifierId);
+                                        return $modifier ? $modifier->modifierOptions()->count() : 100;
+                                    })
+                                    ->helperText(function (Get $get) {
+                                        $modifierId = $get('modifier_id');
+                                        if (!$modifierId) {
+                                            return 'Select a modifier first';
+                                        }
+                                        $modifier = Modifier::find($modifierId);
+                                        $count = $modifier ? $modifier->modifierOptions()->count() : 0;
+                                        return "Max: {$count} options available";
+                                    })
+                                    ->columnSpan(1),
+                            ])
+                            ->columns(3)
+                            ->afterStateHydrated(function ($component, $state, $record) {
+                                if ($record && $record->modifiers) {
+                                    $modifiersConfig = $record->modifiers->map(function ($modifier) {
+                                        return [
+                                            'modifier_id' => $modifier->id,
+                                            'required_num' => $modifier->pivot->required_num,
+                                        ];
+                                    })->toArray();
+                                    $component->state($modifiersConfig);
+                                }
+                            }),
                     ]),
 
                 // item representations

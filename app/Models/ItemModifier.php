@@ -18,6 +18,7 @@ class ItemModifier extends Pivot
     protected $fillable = [
         'item_id',
         'modifier_id',
+        'required_num',
         'created_at',
         'updated_at'
     ];

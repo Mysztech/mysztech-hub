@@ -26,6 +26,7 @@ class ItemModifierRequest extends FormRequest
             'item_modifier' => "nullable|array|max:100",
             'item_modifier.*.item_id' => "required|string",
             'item_modifier.*.modifier_id' => "required|string",
+            'item_modifier.*.required_num' => "nullable|integer|min:1",
         ];
     }
 }

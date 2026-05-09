@@ -16,6 +16,7 @@ class EditItem extends EditRecord
     public ?array $originalVariantOptionJson = [];
     public ?string $originalInventoryId = null;
     public bool $originalVariantsEnabled = false;
+    protected ?array $modifiersConfig = null;
 
     protected function getHeaderActions(): array
     {
@@ -69,6 +70,15 @@ class EditItem extends EditRecord
         return $data;
     }
 
+    protected function mutateFormDataBeforeSave(array $data): array
+    {
+        // Extract modifiers_config before saving (it's not a database column)
+        $this->modifiersConfig = $data['modifiers_config'] ?? [];
+        unset($data['modifiers_config']);
+        
+        return $data;
+    }
+
     protected function beforeSave(): void
     {
         $this->originalVariantOptionJson = $this->record->variant_option_json;
@@ -79,6 +89,20 @@ class EditItem extends EditRecord
     protected function afterSave(): void
     {
         $item = $this->record;
+
+        // Sync modifiers with required_num pivot data
+        if ($this->modifiersConfig !== null) {
+            $syncData = [];
+            foreach ($this->modifiersConfig as $config) {
+                if (!empty($config['modifier_id'])) {
+                    $syncData[$config['modifier_id']] = [
+                        'required_num' => $config['required_num'] ?? null,
+                    ];
+                }
+            }
+            $item->modifiers()->sync($syncData);
+        }
+
         $currentTrackingState = $item->tracking_enabled;
         $wasVariantsEnabled = $this->originalVariantsEnabled;
         $nowVariantsEnabled = $item->variants_enabled;

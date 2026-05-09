@@ -110,7 +110,7 @@ class Item extends Model
 
     public function modifiers(): BelongsToMany
     {
-        return $this->belongsToMany(Modifier::class, 'item_modifier')->using(ItemModifier::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(Modifier::class, 'item_modifier')->using(ItemModifier::class)->withPivot(['required_num'])->withTimestamps();
     }
 
     public function taxes(): BelongsToMany
