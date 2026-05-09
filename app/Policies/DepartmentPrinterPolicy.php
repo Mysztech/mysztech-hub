@@ -48,20 +48,4 @@ class DepartmentPrinterPolicy
     {
         return $user->can([PermissionEnum::ManageDepartmentPrinter()->value]);
     }
-
-    /**
-     * Determine whether the user can restore the model.
-     */
-    public function restore(User $user, DepartmentPrinter $departmentPrinter): bool
-    {
-        return $user->can([PermissionEnum::ManageDepartmentPrinter()->value]);
-    }
-
-    /**
-     * Determine whether the user can permanently delete the model.
-     */
-    public function forceDelete(User $user, DepartmentPrinter $departmentPrinter): bool
-    {
-        return $user->can([PermissionEnum::ManageDepartmentPrinter()->value]);
-    }
 }

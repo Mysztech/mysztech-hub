@@ -49,20 +49,4 @@ class RoleGroupPolicy
     {
         return $user->can(...EmployeeNavPermission::permissions()) || $user->isAdmin();
     }
-
-    /**
-     * Determine whether the user can restore the model.
-     */
-    public function restore(User $user, RoleGroup $roleGroup): bool
-    {
-        return $user->can(...EmployeeNavPermission::permissions()) || $user->isAdmin();
-    }
-
-    /**
-     * Determine whether the user can permanently delete the model.
-     */
-    public function forceDelete(User $user, RoleGroup $roleGroup): bool
-    {
-        return $user->can(...EmployeeNavPermission::permissions()) || $user->isAdmin();
-    }
 }

@@ -1,0 +1,1 @@
+<?php echo e($livewireKey); ?>.options.<?php echo e($value); ?><?php /**PATH D:\Git Projects\mts-pos-system-v2\storage\framework\views/4f3cff22160190b05710e16a6fb8aa0b.blade.php ENDPATH**/ ?>

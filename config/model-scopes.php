@@ -11,6 +11,11 @@ return [
     |
     */
     'scoped_models' => [
+        // Admin panel scoped models
+        \App\Models\Company::class => [
+            \App\Models\Scopes\AdminCompanyScope::class,
+        ],
+
         // Company scoped models
         \App\Models\Staff::class => [
             \App\Models\Scopes\CompanyScope::class,

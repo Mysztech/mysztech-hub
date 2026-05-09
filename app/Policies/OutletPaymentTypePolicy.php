@@ -57,40 +57,7 @@ class OutletPaymentTypePolicy
     {
         return $user->can('delete_any_outlet::payment::type');
     }
-
-    /**
-     * Determine whether the user can permanently delete.
-     */
-    public function forceDelete(User $user, OutletPaymentType $outletPaymentType): bool
-    {
-        return $user->can('force_delete_outlet::payment::type');
-    }
-
-    /**
-     * Determine whether the user can permanently bulk delete.
-     */
-    public function forceDeleteAny(User $user): bool
-    {
-        return $user->can('force_delete_any_outlet::payment::type');
-    }
-
-    /**
-     * Determine whether the user can restore.
-     */
-    public function restore(User $user, OutletPaymentType $outletPaymentType): bool
-    {
-        return $user->can('restore_outlet::payment::type');
-    }
-
-    /**
-     * Determine whether the user can bulk restore.
-     */
-    public function restoreAny(User $user): bool
-    {
-        return $user->can('restore_any_outlet::payment::type');
-    }
-
-    /**
+/**
      * Determine whether the user can replicate.
      */
     public function replicate(User $user, OutletPaymentType $outletPaymentType): bool

@@ -15,7 +15,7 @@ class AppVersionPolicy
      */
     public function viewAny(User $user): bool
     {
-        return true; // Admin panel access is already restricted
+        return $user->isAdmin() || $user->can('view_any_app_version');
     }
 
     /**
@@ -23,7 +23,7 @@ class AppVersionPolicy
      */
     public function view(User $user, AppVersion $appVersion): bool
     {
-        return true;
+        return $user->isAdmin() || $user->can('view_app_version');
     }
 
     /**
@@ -31,7 +31,7 @@ class AppVersionPolicy
      */
     public function create(User $user): bool
     {
-        return true;
+        return $user->isAdmin() || $user->can('create_app_version');
     }
 
     /**
@@ -39,7 +39,7 @@ class AppVersionPolicy
      */
     public function update(User $user, AppVersion $appVersion): bool
     {
-        return true;
+        return $user->isAdmin() || $user->can('update_app_version');
     }
 
     /**
@@ -47,7 +47,7 @@ class AppVersionPolicy
      */
     public function delete(User $user, AppVersion $appVersion): bool
     {
-        return true;
+        return $user->isAdmin() || $user->can('delete_app_version');
     }
 
     /**
@@ -55,39 +55,7 @@ class AppVersionPolicy
      */
     public function deleteAny(User $user): bool
     {
-        return true;
-    }
-
-    /**
-     * Determine whether the user can permanently delete.
-     */
-    public function forceDelete(User $user, AppVersion $appVersion): bool
-    {
-        return true;
-    }
-
-    /**
-     * Determine whether the user can permanently bulk delete.
-     */
-    public function forceDeleteAny(User $user): bool
-    {
-        return true;
-    }
-
-    /**
-     * Determine whether the user can restore.
-     */
-    public function restore(User $user, AppVersion $appVersion): bool
-    {
-        return true;
-    }
-
-    /**
-     * Determine whether the user can bulk restore.
-     */
-    public function restoreAny(User $user): bool
-    {
-        return true;
+        return $user->isAdmin() || $user->can('delete_any_app_version');
     }
 
     /**
@@ -95,7 +63,7 @@ class AppVersionPolicy
      */
     public function replicate(User $user, AppVersion $appVersion): bool
     {
-        return true;
+        return $user->isAdmin() || $user->can('replicate_app_version');
     }
 
     /**
@@ -103,6 +71,6 @@ class AppVersionPolicy
      */
     public function reorder(User $user): bool
     {
-        return true;
+        return $user->isAdmin() || $user->can('reorder_app_version');
     }
 }
