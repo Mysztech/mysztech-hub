@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Companies;
 use App\Filament\Admin\Resources\Companies\Pages\CreateCompany;
 use App\Filament\Admin\Resources\Companies\Pages\EditCompany;
 use App\Filament\Admin\Resources\Companies\Pages\ListCompanies;
+use App\Filament\Admin\Resources\Companies\RelationManagers\AccessControlRelationManager;
 use App\Filament\Admin\Resources\Companies\RelationManagers\RoleGroupsRelationManager;
 use App\Filament\Admin\Resources\Companies\RelationManagers\StaffsRelationManager;
 use App\Filament\Components\OtpInput;
@@ -189,6 +190,7 @@ class CompanyResource extends Resource
     public static function getRelations(): array
     {
         return [
+            AccessControlRelationManager::class,
             StaffsRelationManager::class,
             RoleGroupsRelationManager::class,
         ];

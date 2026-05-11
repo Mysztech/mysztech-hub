@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class Company extends Model
@@ -88,5 +89,10 @@ class Company extends Model
     public function deletedSaleItems()
     {
         return $this->hasMany(DeletedSaleItem::class);
+    }
+
+    public function accessControl(): HasOne
+    {
+        return $this->hasOne(AccessControl::class);
     }
 }
