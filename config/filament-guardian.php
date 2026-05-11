@@ -71,14 +71,11 @@ return [
             'update',
             'delete',
             'deleteAny',
-            'replicate',
-            'reorder',
         ],
         'single_parameter_methods' => [
             'viewAny',
             'create',
             'deleteAny',
-            'reorder',
         ],
     ],
 

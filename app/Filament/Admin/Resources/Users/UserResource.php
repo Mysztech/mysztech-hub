@@ -24,12 +24,28 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\Facades\Auth;
 
 class UserResource extends Resource
 {
     protected static ?string $model = User::class;
 
     protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-user-group';
+
+    public static function getEloquentQuery(): Builder
+    {
+        $query = parent::getEloquentQuery();
+
+        // If user has global_access permission, return all users
+        if (Auth::user()?->hasDirectPermission('global_access')) {
+            return $query;
+        }
+
+        // Otherwise, only show users whose company was registered by the logged in user
+        return $query->whereHas('staff.company', function (Builder $q) {
+            $q->where('registered_by', Auth::id());
+        });
+    }
 
     public static function form(Schema $schema): Schema
     {
