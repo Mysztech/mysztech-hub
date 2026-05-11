@@ -68,6 +68,7 @@ class EditCompany extends EditRecord
                                         ->label('Start Date')
                                         ->native(false)
                                         ->live()
+                                        ->placeholder('dd/mm/yyyy')
                                         ->afterStateUpdated(function (Set $set, $state, $get) {
                                             $duration = $get('duration');
                                             if ($state && $duration) {
@@ -77,6 +78,7 @@ class EditCompany extends EditRecord
 
                                     DatePicker::make('end_date')
                                         ->label('End Date')
+                                        ->placeholder('dd/mm/yyyy')
                                         ->native(false)
                                         ->disabled()
                                         ->dehydrated(),

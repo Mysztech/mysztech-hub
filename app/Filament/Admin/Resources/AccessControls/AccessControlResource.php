@@ -39,6 +39,8 @@ class AccessControlResource extends Resource
 
     protected static ?string $slug = 'access-controls';
 
+    protected static bool $shouldRegisterNavigation = false;
+
     // public static function canAccess(): bool
     // {
     //     return Auth::user()?->can('view_any_access_control') ?? false;
