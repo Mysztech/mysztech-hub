@@ -9,7 +9,7 @@ class RoleGroupObserver
 {
     public function creating(RoleGroup $roleGroup): void
     {
-        if (auth()->check() && ! auth()->user()->isAdmin()) {
+        if (auth()->check() && ! auth()->user()->isAdmin() && $roleGroup->company_id === null) {
             $roleGroup->company_id = auth()->user()->staff->company_id;
         }
     }

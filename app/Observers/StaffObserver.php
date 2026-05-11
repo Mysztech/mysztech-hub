@@ -16,8 +16,8 @@ class StaffObserver
      */
     public function creating(Staff $staff): void
     {
-        if (auth()->check() && ! auth()->user()->isAdmin()) {
-            $staff->company_id = auth()->user()->staff->company_id;
+        if (auth()->check() && ! auth()->user()->isAdmin() && $staff->company_id === null) {
+             $staff->company_id = auth()->user()->staff->company_id;
         }
     }
 

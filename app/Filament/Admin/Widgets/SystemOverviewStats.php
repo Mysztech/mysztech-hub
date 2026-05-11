@@ -50,7 +50,8 @@ class SystemOverviewStats extends BaseWidget
             ->whereDate('created_at', today());
         
         if ($companyIds !== null) {
-            $todaySalesQuery->whereIn('company_id', $companyIds);
+            // Receipt relates to company through outlet
+            $todaySalesQuery->whereHas('outlet', fn ($q) => $q->whereIn('company_id', $companyIds));
         }
         
         $todaySales = $todaySalesQuery
@@ -94,7 +95,8 @@ class SystemOverviewStats extends BaseWidget
         $itemsQuery = Item::withoutGlobalScopes();
         
         if ($companyIds !== null) {
-            $itemsQuery->whereIn('company_id', $companyIds);
+            // Item relates to company through category
+            $itemsQuery->whereHas('category', fn ($q) => $q->whereIn('company_id', $companyIds));
         }
         
         $totalItems = $itemsQuery->count();
@@ -104,8 +106,9 @@ class SystemOverviewStats extends BaseWidget
         $activePosDevicesQuery = PosDevice::withoutGlobalScopes()->where('is_active', true);
         
         if ($companyIds !== null) {
-            $posDevicesQuery->whereIn('company_id', $companyIds);
-            $activePosDevicesQuery->whereIn('company_id', $companyIds);
+            // PosDevice relates to company through outlet
+            $posDevicesQuery->whereHas('outlet', fn ($q) => $q->whereIn('company_id', $companyIds));
+            $activePosDevicesQuery->whereHas('outlet', fn ($q) => $q->whereIn('company_id', $companyIds));
         }
         
         $totalPosDevices = $posDevicesQuery->count();

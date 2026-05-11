@@ -43,6 +43,8 @@ class User extends Authenticatable implements FilamentUser
         return false;
     }
 
+    // protected $guard_name = ['web', 'admin','api'];
+
     /**
      * The attributes that are mass assignable.
      *

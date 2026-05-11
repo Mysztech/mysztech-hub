@@ -46,7 +46,7 @@ class CreateCompany extends CreateRecord
 
     protected function afterCreate(): void
     {
-        //create user
+        // create user
         $user = User::create([
             'name' => $this->data['username'],
             'email' => $this->data['email'],
@@ -54,20 +54,21 @@ class CreateCompany extends CreateRecord
             'phone_no' => $this->data['phone_no'],
             'email_verified_at' => now(),
         ]);
-        $user->assignRole(RoleEnum::Staff()->label);
-        //create owner
-        $role =  RoleGroup::create([
+        // create owner
+        $role = RoleGroup::create([
             'name' => SystemRoleEnum::Owner()->label,
             'company_id' => $this->record->id,
             'roles' => PermissionEnum::toValues(),
         ]);
-        //create staff
+        // create staff
         $staff = $user->staff()->create([
             'pin' => $this->data['pin'],
             'company_id' => $this->record->id,
             'role_group_id' => $role->id,
         ]);
-        //assign role
+        // assign role
+        $user->guard_name = 'web';
+        $user->assignRole(RoleEnum::Staff()->label);
         $user->syncPermissions($role->roles);
     }
 }

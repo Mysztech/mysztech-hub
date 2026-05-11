@@ -5,7 +5,6 @@ namespace App\Filament\Admin\Resources\Companies;
 use App\Filament\Admin\Resources\Companies\Pages\CreateCompany;
 use App\Filament\Admin\Resources\Companies\Pages\EditCompany;
 use App\Filament\Admin\Resources\Companies\Pages\ListCompanies;
-use App\Filament\Admin\Resources\Companies\RelationManagers\AccessControlRelationManager;
 use App\Filament\Admin\Resources\Companies\RelationManagers\RoleGroupsRelationManager;
 use App\Filament\Admin\Resources\Companies\RelationManagers\StaffsRelationManager;
 use App\Filament\Components\OtpInput;
@@ -29,6 +28,10 @@ class CompanyResource extends Resource
     protected static ?string $model = Company::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-building-office-2';
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Company Management';
+
+    protected static ?int $navigationSort = 0;
 
     public static function form(Schema $schema): Schema
     {
@@ -190,7 +193,6 @@ class CompanyResource extends Resource
     public static function getRelations(): array
     {
         return [
-            AccessControlRelationManager::class,
             StaffsRelationManager::class,
             RoleGroupsRelationManager::class,
         ];
