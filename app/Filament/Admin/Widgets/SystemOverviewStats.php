@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Widgets;
 
+use App\Models\Company;
 use App\Models\Item;
 use App\Models\Outlet;
 use App\Models\PosDevice;
@@ -16,31 +17,99 @@ class SystemOverviewStats extends BaseWidget
 {
     protected static ?int $sort = 1;
 
+    /**
+     * Get company IDs that the current user can access.
+     * Returns null if user has global access (no filtering needed).
+     */
+    protected function getAccessibleCompanyIds(): ?array
+    {
+        $user = auth()->user();
+
+        if (!$user) {
+            return [];
+        }
+
+        // If user has global_access permission, return null (no filtering)
+        if ($user->hasDirectPermission('global_access')) {
+            return null;
+        }
+
+        // Otherwise, return only companies registered by this user
+        return Company::withoutGlobalScopes()
+            ->where('registered_by', $user->id)
+            ->pluck('id')
+            ->toArray();
+    }
+
     protected function getStats(): array
     {
+        $companyIds = $this->getAccessibleCompanyIds();
+
         // Get today's sales data
-        $todaySales = Receipt::withoutGlobalScopes()
-            ->whereDate('created_at', today())
+        $todaySalesQuery = Receipt::withoutGlobalScopes()
+            ->whereDate('created_at', today());
+        
+        if ($companyIds !== null) {
+            $todaySalesQuery->whereIn('company_id', $companyIds);
+        }
+        
+        $todaySales = $todaySalesQuery
             ->selectRaw('COUNT(*) as count, SUM(payable_amount) as revenue')
             ->first();
 
         // Get total users and recent growth
-        $totalUsers = User::withoutGlobalScopes()->count();
-        $usersLastWeek = User::withoutGlobalScopes()->where('created_at', '>=', now()->subWeek())->count();
+        $usersQuery = User::withoutGlobalScopes();
+        $usersLastWeekQuery = User::withoutGlobalScopes()->where('created_at', '>=', now()->subWeek());
+        
+        if ($companyIds !== null) {
+            $usersQuery->whereHas('staff.company', fn ($q) => $q->whereIn('companies.id', $companyIds));
+            $usersLastWeekQuery->whereHas('staff.company', fn ($q) => $q->whereIn('companies.id', $companyIds));
+        }
+        
+        $totalUsers = $usersQuery->count();
+        $usersLastWeek = $usersLastWeekQuery->count();
 
         // Get total staff and active staff
-        $totalStaff = Staff::withoutGlobalScopes()->count();
-        $activeStaff = Staff::withoutGlobalScopes()->whereNotNull('current_shift_id')->count();
+        $staffQuery = Staff::withoutGlobalScopes();
+        $activeStaffQuery = Staff::withoutGlobalScopes()->whereNotNull('current_shift_id');
+        
+        if ($companyIds !== null) {
+            $staffQuery->whereIn('company_id', $companyIds);
+            $activeStaffQuery->whereIn('company_id', $companyIds);
+        }
+        
+        $totalStaff = $staffQuery->count();
+        $activeStaff = $activeStaffQuery->count();
 
         // Get outlets count
-        $totalOutlets = Outlet::withoutGlobalScopes()->count();
+        $outletsQuery = Outlet::withoutGlobalScopes();
+        
+        if ($companyIds !== null) {
+            $outletsQuery->whereIn('company_id', $companyIds);
+        }
+        
+        $totalOutlets = $outletsQuery->count();
 
         // Get items count
-        $totalItems = Item::withoutGlobalScopes()->count();
+        $itemsQuery = Item::withoutGlobalScopes();
+        
+        if ($companyIds !== null) {
+            $itemsQuery->whereIn('company_id', $companyIds);
+        }
+        
+        $totalItems = $itemsQuery->count();
 
         // Get POS devices
-        $activePosDevices = PosDevice::withoutGlobalScopes()->where('is_active', true)->count();
-        $totalPosDevices = PosDevice::withoutGlobalScopes()->count();
+        $posDevicesQuery = PosDevice::withoutGlobalScopes();
+        $activePosDevicesQuery = PosDevice::withoutGlobalScopes()->where('is_active', true);
+        
+        if ($companyIds !== null) {
+            $posDevicesQuery->whereIn('company_id', $companyIds);
+            $activePosDevicesQuery->whereIn('company_id', $companyIds);
+        }
+        
+        $totalPosDevices = $posDevicesQuery->count();
+        $activePosDevices = $activePosDevicesQuery->count();
 
         return [
             Stat::make('Total Users', $totalUsers)
