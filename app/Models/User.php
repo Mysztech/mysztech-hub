@@ -33,6 +33,10 @@ class User extends Authenticatable implements FilamentUser
         }
 
         if ($panel->getId() === 'customer') {
+            // Admin guard users should not access customer panel
+            if ($this->isAdminPanelUser()) {
+                return false;
+            }
             return $this->can(PermissionEnum::AccessBackOffice()->value);
         }
 

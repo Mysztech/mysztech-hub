@@ -60,6 +60,7 @@ class CustomerPanelProvider extends PanelProvider
             ->default()
             ->id('customer')
             ->path('')
+            ->authGuard('web')
             ->login(Login::class)
             ->passwordReset()
             ->globalSearch(false)
