@@ -2,10 +2,12 @@
 
 namespace App\Console\Commands;
 
+use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 class SyncAdminPermissions extends Command
@@ -17,6 +19,7 @@ class SyncAdminPermissions extends Command
      */
     protected $signature = 'app:sync-admin-permissions 
                             {--cleanup : Remove deprecated reorder and replicate permissions}
+                            {--grant-global-access : Grant global_access permission to all super_admin users}
                             {--dry-run : Show what would be done without making changes}';
 
     /**
@@ -63,8 +66,14 @@ class SyncAdminPermissions extends Command
             $this->cleanupDeprecatedPermissions($isDryRun);
         }
 
-        // Step 3: Clear permission cache
-        $this->info('Step 3: Clearing permission cache...');
+        // Step 3: Grant global_access to super_admin users if requested
+        if ($this->option('grant-global-access')) {
+            $this->info('Step 3: Granting global_access permission to super_admin users...');
+            $this->grantGlobalAccessToSuperAdmins($isDryRun);
+        }
+
+        // Step 4: Clear permission cache
+        $this->info('Step 4: Clearing permission cache...');
         
         if (!$isDryRun) {
             app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -122,6 +131,63 @@ class SyncAdminPermissions extends Command
             } else {
                 $this->line("  Deleted {$permissions->count()} permissions and their assignments.");
             }
+        }
+
+        $this->newLine();
+    }
+
+    /**
+     * Grant global_access permission to all super_admin users.
+     */
+    protected function grantGlobalAccessToSuperAdmins(bool $isDryRun): void
+    {
+        $guardName = 'admin';
+        $superAdminRoleName = config('filament-guardian.super_admin.role_name', 'super_admin');
+
+        // Ensure global_access permission exists
+        $permission = Permission::firstOrCreate(
+            ['name' => 'global_access', 'guard_name' => $guardName],
+            ['name' => 'global_access', 'guard_name' => $guardName]
+        );
+
+        // Find all users with super_admin role
+        $superAdminRole = Role::where('name', $superAdminRoleName)
+            ->where('guard_name', $guardName)
+            ->first();
+
+        if (!$superAdminRole) {
+            $this->warn("  Super admin role '{$superAdminRoleName}' not found for guard '{$guardName}'");
+            return;
+        }
+
+        $superAdmins = User::role($superAdminRoleName, $guardName)->get();
+
+        if ($superAdmins->isEmpty()) {
+            $this->warn('  No super_admin users found.');
+            return;
+        }
+
+        $this->line("  Found {$superAdmins->count()} super_admin user(s):");
+
+        foreach ($superAdmins as $user) {
+            $hasPermission = $user->hasDirectPermission('global_access');
+            
+            if ($hasPermission) {
+                $this->line("    - {$user->name} ({$user->email}) - already has global_access");
+                continue;
+            }
+
+            $this->line("    - {$user->name} ({$user->email})");
+
+            if (!$isDryRun) {
+                $user->givePermissionTo($permission);
+            }
+        }
+
+        if ($isDryRun) {
+            $this->line('  Would grant global_access permission to the above users.');
+        } else {
+            $this->line('  Granted global_access permission to the above users.');
         }
 
         $this->newLine();
