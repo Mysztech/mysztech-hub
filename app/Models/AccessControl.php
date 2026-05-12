@@ -19,12 +19,16 @@ class AccessControl extends Model
         'start_date',
         'end_date',
         'is_active',
+        'is_banned',
+        'is_ban_email_sent',
     ];
 
     protected $casts = [
         'start_date' => 'date',
         'end_date' => 'date',
         'is_active' => 'boolean',
+        'is_banned' => 'boolean',
+        'is_ban_email_sent' => 'boolean',
     ];
 
     public function company(): BelongsTo
