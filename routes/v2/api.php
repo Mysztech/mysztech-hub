@@ -65,6 +65,7 @@ use App\Http\Controllers\api\v1\VariantOptionController;
 use App\Http\Controllers\api\v1\WorldCityController;
 use App\Http\Controllers\api\v1\WorldCountryController;
 use App\Http\Controllers\api\v1\WorldDivisionController;
+use App\Http\Controllers\api\v2\AccessControlController;
 use App\Http\Controllers\api\v2\DebugReportController;
 use Illuminate\Support\Facades\Route;
 
@@ -286,5 +287,10 @@ Route::prefix('v2')->name('v2.')->group(function () {
 
         // Debug Reports - Mobile app endpoint to submit debug reports
         Route::post('debug-reports', [DebugReportController::class, 'store'])->name('storeDebugReport');
+
+        // Access Controls
+        Route::get('access-controls/list', [AccessControlController::class, 'list'])->name('listAccessControls');
+        Route::get('access-controls/{id}', [AccessControlController::class, 'show'])->name('showAccessControl');
+        Route::get('access-controls/company/{companyId}', [AccessControlController::class, 'showByCompany'])->name('showAccessControlByCompany');
     });
 });
