@@ -17,6 +17,9 @@ return [
         ],
 
         // Company scoped models
+        \App\Models\AccessControl::class => [
+            \App\Models\Scopes\CompanyScope::class,
+        ],
         \App\Models\Staff::class => [
             \App\Models\Scopes\CompanyScope::class,
         ],
@@ -51,7 +54,7 @@ return [
             \App\Models\Scopes\CompanyScope::class,
         ],
 
-         \App\Models\PosDevice::class => [
+        \App\Models\PosDevice::class => [
             \App\Models\Scopes\CompanyScope::class,
         ],
 
@@ -83,7 +86,7 @@ return [
         \App\Models\PredefinedOrder::class => [
             \App\Models\Scopes\OutletScope::class,
         ],
-       
+
         \App\Models\PaymentType::class => [
             \App\Models\Scopes\OutletScope::class,
         ],
