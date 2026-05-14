@@ -84,6 +84,7 @@ return [
         // \App\Models\OutletSupplier::class,
         \App\Models\OutletTax::class,
         // \App\Models\OutletVariant::class,
+        \App\Models\AccessControl::class,
     ],
 
     /*
