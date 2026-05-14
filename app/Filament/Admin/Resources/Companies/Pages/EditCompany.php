@@ -132,13 +132,15 @@ class EditCompany extends EditRecord
                     if ($isBanned) {
                         $data['is_active'] = false;
                         
-                        // Deactivate all POS devices related to this company
+                        // Deactivate all POS devices related to this company (individually to trigger model events)
                         $company = $this->record;
                         $outletIds = $company->outlets()->pluck('id');
                         
                         if ($outletIds->isNotEmpty()) {
-                            \App\Models\PosDevice::whereIn('outlet_id', $outletIds)
-                                ->update(['is_active' => false]);
+                            $posDevices = \App\Models\PosDevice::whereIn('outlet_id', $outletIds)->get();
+                            foreach ($posDevices as $device) {
+                                $device->update(['is_active' => false]);
+                            }
                         }
                     }
 
