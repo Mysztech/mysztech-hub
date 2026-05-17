@@ -477,7 +477,8 @@ class PendingChangesService extends Controller
                 } else {
 
                     // Create new model with explicit data
-                    $newData = array_merge(['id' => $modelId], $data);
+                    // Use array_merge with $data first so $modelId takes precedence
+                    $newData = array_merge($data, ['id' => $modelId]);
                     $newModel = new $modelClass($newData);
                     $newModel->save();
 
