@@ -26,11 +26,15 @@
                         Please press the HOME button or refresh the page.</p>
                 </div>
             </div>
-            <div class="w-full flex justify-center xl:justify-start">
-                <a href="/">
-                    <button
-                        class="mt-6 xl:ml-36 border border-2 border-[#024a59] rounded-sm px-6 py-2 font-bold text-[#024a59] text-lg hover:bg-[#024a59] hover:text-white">Home</button>
-                </a>
+            <div class="w-full flex justify-center xl:justify-start xl:ml-36">
+                @hasSection('actions')
+                    @yield('actions')
+                @else
+                    <a href="/">
+                        <button
+                            class="mt-6 border border-2 border-[#024a59] rounded-sm px-6 py-2 font-bold text-[#024a59] text-lg hover:bg-[#024a59] hover:text-white">Home</button>
+                    </a>
+                @endif
             </div>
         </div>
         <!-- graphic -->
