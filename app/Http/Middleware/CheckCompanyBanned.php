@@ -1,0 +1,35 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class CheckCompanyBanned
+{
+    /**
+     * Handle an incoming request.
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+        // Only check for authenticated users with staff relationship
+        if (! auth()->check() || ! auth()->user()->staff) {
+            return $next($request);
+        }
+
+        $company = auth()->user()->staff->company;
+
+        // Check if company is banned
+        if ($company?->accessControl?->is_banned) {
+            auth()->logout();
+
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            abort(Response::HTTP_FORBIDDEN, __('auth.company_banned'));
+        }
+
+        return $next($request);
+    }
+}
