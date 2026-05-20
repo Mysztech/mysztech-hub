@@ -13,6 +13,11 @@ class CheckCompanyBanned
      */
     public function handle(Request $request, Closure $next): Response
     {
+        // Skip logout route so banned users can still log out
+        if ($request->routeIs('*.auth.logout') || $request->routeIs('logout')) {
+            return $next($request);
+        }
+
         // Only check for authenticated users with staff relationship
         if (! auth()->check() || ! auth()->user()->staff) {
             return $next($request);
