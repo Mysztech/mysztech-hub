@@ -22,10 +22,10 @@ class CheckCompanyBanned
 
         // Check if company is banned
         if ($company?->accessControl?->is_banned) {
-            auth()->logout();
+            // auth()->logout();
 
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
+            // $request->session()->invalidate();
+            // $request->session()->regenerateToken();
 
             abort(Response::HTTP_FORBIDDEN, __('auth.company_banned'));
         }
