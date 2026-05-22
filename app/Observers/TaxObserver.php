@@ -3,11 +3,6 @@
 namespace App\Observers;
 
 use App\Models\Tax;
-use App\Models\ItemTax;
-use App\Models\CategoryTax;
-use App\Models\OutletTax;
-use App\Models\OrderOptionTax;
-use App\Models\SaleItemTax;
 
 class TaxObserver
 {
@@ -17,11 +12,11 @@ class TaxObserver
      */
     public function deleting(Tax $tax): void
     {
-        // Delete all related pivot records
-        ItemTax::where('tax_id', $tax->id)->delete();
-        CategoryTax::where('tax_id', $tax->id)->delete();
-        OutletTax::where('tax_id', $tax->id)->delete();
-        OrderOptionTax::where('tax_id', $tax->id)->delete();
-        SaleItemTax::where('tax_id', $tax->id)->delete();
+        // Detach through relationships so KeepsDeletedPivots can intercept
+        $tax->items()->detach();
+        $tax->categories()->detach();
+        $tax->outlets()->detach();
+        $tax->orderOptions()->detach();
+        $tax->saleItems()->detach();
     }
 }
