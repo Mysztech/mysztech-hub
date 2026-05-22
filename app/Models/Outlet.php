@@ -13,12 +13,14 @@ use Khsing\World\Models\City;
 use Khsing\World\Models\Country;
 use Khsing\World\Models\Division;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
+use App\Traits\KeepsDeletedPivots;
 
 class Outlet extends Model
 {
     use HasFactory;
     use HasUlids;
     use KeepsDeletedModels;
+    use KeepsDeletedPivots;
 
     protected $fillable = [
         'id',

@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 use Spatie\EloquentSortable\Sortable;
 use Spatie\EloquentSortable\SortableTrait;
+use App\Traits\KeepsDeletedPivots;
 
 class OrderOption extends Model implements Sortable
 {
@@ -18,6 +19,7 @@ class OrderOption extends Model implements Sortable
     use SortableTrait;
     use HasUlids;
     use KeepsDeletedModels;
+    use KeepsDeletedPivots;
     
     protected $fillable = [
         'id',

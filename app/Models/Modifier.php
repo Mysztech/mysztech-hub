@@ -8,12 +8,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
+use App\Traits\KeepsDeletedPivots;
 
 class Modifier extends Model
 {
     use HasFactory;
     use HasUlids;
     use KeepsDeletedModels;
+    use KeepsDeletedPivots;
 
     protected $fillable = [
         'id',

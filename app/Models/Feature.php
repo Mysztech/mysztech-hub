@@ -11,12 +11,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
+use App\Traits\KeepsDeletedPivots;
 
 
 class Feature extends Model
 {
     use HasFactory;
     use HasUlids;
+    use KeepsDeletedPivots;
 
     protected $fillable = ['id', 'name', 'description', 'icon', 'created_at', 'updated_at'];
 

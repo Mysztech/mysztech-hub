@@ -7,12 +7,14 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
+use App\Traits\KeepsDeletedPivots;
 
 class Tax extends Model
 {
     use HasFactory;
     use HasUlids;
     use KeepsDeletedModels;
+    use KeepsDeletedPivots;
     protected $fillable = [
         'id',
         'name',

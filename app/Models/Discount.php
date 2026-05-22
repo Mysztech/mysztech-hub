@@ -8,12 +8,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
+use App\Traits\KeepsDeletedPivots;
 
 class Discount extends Model
 {
     use HasFactory;
     use HasUlids;
     use KeepsDeletedModels;
+    use KeepsDeletedPivots;
 
     protected $fillable = [
         'id',

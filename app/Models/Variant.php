@@ -10,12 +10,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Auth;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
+use App\Traits\KeepsDeletedPivots;
 
 class Variant extends Model
 {
     use HasFactory;
     use HasUlids;
     use KeepsDeletedModels;
+    use KeepsDeletedPivots;
 
     protected $fillable = [
         'id',

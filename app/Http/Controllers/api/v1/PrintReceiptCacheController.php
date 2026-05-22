@@ -21,7 +21,9 @@ class PrintReceiptCacheController extends Controller
 
         try {
             // Build query for print cache
-            $query = PrintReceiptCache::whereNotNull('print_data');
+            $query = PrintReceiptCache::whereNotNull('print_data')
+                ->latest()
+                ->limit(500);
 
             if ($lastSyncAt) {
                 $query->where('updated_at', '>', $lastSyncAt);
