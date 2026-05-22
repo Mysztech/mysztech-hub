@@ -39,26 +39,26 @@ class Tax extends Model
 
     public function saleItems(): BelongsToMany
     {
-        return $this->belongsToMany(SaleItem::class)->using(SaleItemTax::class)->withTimestamps(); // ->withPivot(['id'])
+        return $this->belongsToMany(SaleItem::class, 'tax_saleitem')->using(SaleItemTax::class)->withTimestamps(); // ->withPivot(['id'])
     }
 
     public function items(): BelongsToMany
     {
-        return $this->belongsToMany(Item::class)->using(ItemTax::class)->withTimestamps(); // ->withPivot(['id'])
+        return $this->belongsToMany(Item::class, 'item_tax')->using(ItemTax::class)->withTimestamps(); // ->withPivot(['id'])
     }
 
     public function outlets(): BelongsToMany
     {
-        return $this->belongsToMany(Outlet::class)->using(OutletTax::class)->withTimestamps(); // ->withPivot(['id'])
+        return $this->belongsToMany(Outlet::class, 'outlet_tax')->using(OutletTax::class)->withTimestamps(); // ->withPivot(['id'])
     }
 
     public function categories(): BelongsToMany
     {
-        return $this->belongsToMany(Category::class)->using(CategoryTax::class)->withTimestamps(); // ->withPivot(['id'])
+        return $this->belongsToMany(Category::class, 'category_tax')->using(CategoryTax::class)->withTimestamps(); // ->withPivot(['id'])
     }
 
     public function orderOptions(): BelongsToMany
     {
-        return $this->belongsToMany(OrderOption::class)->using(OrderOptionTax::class)->withTimestamps(); // ->withPivot(['id'])
+        return $this->belongsToMany(OrderOption::class, 'order_option_tax')->using(OrderOptionTax::class)->withTimestamps(); // ->withPivot(['id'])
     }
 }
