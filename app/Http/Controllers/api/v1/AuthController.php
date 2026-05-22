@@ -115,6 +115,14 @@ class AuthController extends Controller
             return $this->return_api(false, Response::HTTP_UNPROCESSABLE_ENTITY, null, null, $validator->errors());
         }
 
+        // Find the company and check access control
+        $company = Company::where('license_key', $validator->validated()['license_key'])->first();
+
+        // Check if company is banned
+        if ($company->accessControl && $company->accessControl->is_banned) {
+            return $this->return_api(false, Response::HTTP_FORBIDDEN, trans('auth.company_banned'), null, null);
+        }
+
         // If login successfull
         if (Auth::attempt([
             'email' => $validator->validated()['email'],

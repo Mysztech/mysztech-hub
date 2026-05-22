@@ -7,6 +7,7 @@ use Caresome\FilamentAuthDesigner\Data\AuthPageConfig;
 use Caresome\FilamentAuthDesigner\Enums\MediaPosition;
 use App\Filament\Customer\Pages\Register;
 use App\Filament\Pages\Login;
+use App\Http\Middleware\CheckCompanyBanned;
 use App\Http\Middleware\CheckRouteAccess;
 use Awcodes\StickyHeader\StickyHeaderPlugin;
 use Filament\Http\Middleware\Authenticate;
@@ -176,6 +177,7 @@ class CustomerPanelProvider extends PanelProvider
                 SubstituteBindings::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
+                CheckCompanyBanned::class,
                 CheckRouteAccess::class,
             ])
             ->authMiddleware([
