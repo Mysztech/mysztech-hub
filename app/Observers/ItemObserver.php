@@ -13,16 +13,12 @@ class ItemObserver
     // Handle deleting items
     public function deleting(Item $item): void
     {
-        // Check if the user is authenticated before proceeding with deletion
-        if (auth()->check() && !auth()->user()->isAdmin()) {
-
-            $item->outlets()->detach();
-            $item->taxes()->detach();
-            $item->modifiers()->detach();
-            $item->discounts()->detach();
-            $item->pageItem()->delete();
-            $item->itemRepresentation->delete();
-        }
+        $item->outlets()->detach();
+        $item->taxes()->detach();
+        $item->modifiers()->detach();
+        $item->discounts()->detach();
+        $item->pageItem()->delete();
+        $item->itemRepresentation?->delete();
     }
 
     /**

@@ -19,11 +19,21 @@ class InventoryObserver
      */
     public function updated(Inventory $inventory): void
     {
-       
+
         if ($inventory->name != $inventory->transactions()->first()->name) {
             dd($inventory->transactions()->first());
             $inventory->transactions()->update(['name' => $inventory->name]);
         }
+    }
+
+    /**
+     * Handle the Inventory "deleting" event.
+     * Delete all related pivot records before the inventory is deleted.
+     */
+    public function deleting(Inventory $inventory): void
+    {
+        // Detach many-to-many relationships
+        $inventory->outlets()->detach();
     }
 
     /**
