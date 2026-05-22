@@ -15,7 +15,7 @@ class SaleItemTax extends Pivot
     use HasFactory;
     use HasOutletsThroughRelation;
 
-    protected $table = 'sale_item_tax';
+    protected $table = 'tax_saleitem';
 
     protected $fillable = ['sale_item_id', 'tax_id', 'created_at', 'updated_at'];
 
