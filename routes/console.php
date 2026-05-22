@@ -14,5 +14,5 @@ Schedule::call(function () {
     CashDrawerLog::where('created_at', '<', now()->subDays(30))->delete();
 })->daily()->at('12:00');
 
-// Prune deleted pivot records older than 3 months (daily at 1:00 AM)
+// Prune deleted pivot records older than 1 months (daily at 1:00 AM)
 Schedule::command('deleted-pivots:prune')->daily()->at('01:00');

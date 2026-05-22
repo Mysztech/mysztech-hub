@@ -13,7 +13,7 @@ class PruneDeletedPivots extends Command
      * @var string
      */
     protected $signature = 'deleted-pivots:prune
-                            {--months=3 : Number of months to retain deleted pivot data}
+                            {--months=1 : Number of months to retain deleted pivot data}
                             {--dry-run : Show how many records would be deleted without actually deleting}';
 
     /**
