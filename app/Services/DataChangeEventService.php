@@ -23,34 +23,35 @@ class DataChangeEventService
     public function dispatchDataChangeEvent(Model $model, string $event, ?string $resourceClass = null): void
     {
         $shiftIds = [];
-        // Check if user is super_admin - if so, broadcast to ALL companies with active shifts
-        if (auth()->user() && auth()->user()->hasRole('super_admin')) {
-            $shiftIds = $this->getAllActiveShifts();
-        } else {
 
-            // Get the company from the authenticated user
-            $company = auth()->user()->staff->company ?? null;
-            if (! $company) {
-                return;
-            }
+        // For models with relationships, ensure we have the latest data
+        // Check for common relationship methods
+        $commonRelationships = ['outlets', 'outlet', 'company', 'shift'];
 
-            // For models with relationships, ensure we have the latest data
-            // Check for common relationship methods
-            $commonRelationships = ['outlets', 'outlet', 'company', 'shift'];
-
-            foreach ($commonRelationships as $relationship) {
-                if (method_exists($model, $relationship) && ! $model->relationLoaded($relationship)) {
-                    try {
-                        $model->load($relationship);
-                    } catch (Exception $e) {
-                        // Silently continue if relationship can't be loaded
-                    }
+        foreach ($commonRelationships as $relationship) {
+            if (method_exists($model, $relationship) && ! $model->relationLoaded($relationship)) {
+                try {
+                    $model->load($relationship);
+                } catch (Exception $e) {
+                    // Silently continue if relationship can't be loaded
                 }
             }
-
-            // Collect all relevant shift IDs based on model relationships
-            $shiftIds = $this->collectShiftIds($model, $company);
         }
+
+        // Determine the company from the model's relationships (works for both super_admin and regular users)
+        $company = $this->getCompanyFromModel($model);
+
+        // If no company found from model, try to get from authenticated user
+        if (! $company && auth()->user()) {
+            $company = auth()->user()->staff->company ?? null;
+        }
+
+        if (! $company) {
+            return;
+        }
+
+        // Collect all relevant shift IDs based on model relationships
+        $shiftIds = $this->collectShiftIds($model, $company);
 
         $modelName = class_basename($model);
 
@@ -129,6 +130,53 @@ class DataChangeEventService
         }
 
         return $model;
+    }
+
+    /**
+     * Get the company from the model's relationships
+     *
+     * @param  Model  $model  The model to extract company from
+     * @return mixed|null The company or null if not found
+     */
+    private function getCompanyFromModel(Model $model)
+    {
+        // Case 1: Model directly has company_id
+        if (isset($model->company_id)) {
+            return \App\Models\Company::find($model->company_id);
+        }
+
+        // Case 2: Model has a company relationship
+        if (method_exists($model, 'company') && $model->company) {
+            return $model->company;
+        }
+
+        // Case 3: Model has outlet_id → outlet → company
+        if (isset($model->outlet_id)) {
+            $outlet = Outlet::find($model->outlet_id);
+            if ($outlet && $outlet->company) {
+                return $outlet->company;
+            }
+        }
+
+        // Case 4: Model has outlet relationship → company
+        if (method_exists($model, 'outlet') && $model->outlet && $model->outlet->company) {
+            return $model->outlet->company;
+        }
+
+        // Case 5: Model has outlets (many-to-many) → get company from first outlet
+        if (method_exists($model, 'outlets')) {
+            $outlets = $model->outlets;
+            if ($outlets && $outlets->isNotEmpty() && $outlets->first()->company) {
+                return $outlets->first()->company;
+            }
+        }
+
+        // Case 6: Model has staff relationship → company
+        if (method_exists($model, 'staff') && $model->staff && $model->staff->company) {
+            return $model->staff->company;
+        }
+
+        return null;
     }
 
     /**
