@@ -20,6 +20,10 @@ class DeletedModelController extends Controller
         $lastSyncAt = request()->header('last-sync-at');
 
         try {
+            if ($lastSyncAt && \Carbon\Carbon::parse($lastSyncAt)->year <= 2001) {
+                return $this->return_paginated_api(true, Response::HTTP_OK, null, [], null, $this->apiPaginator(collect()));
+            }
+
             $query = DeletedModel::query();
 
             if ($lastSyncAt) {
