@@ -9,6 +9,7 @@ use App\Http\Controllers\api\v1\CategoryDiscountController;
 use App\Http\Controllers\api\v1\CategoryTaxController;
 use App\Http\Controllers\api\v1\CustomerController;
 use App\Http\Controllers\api\v1\DeletedModelController;
+use App\Http\Controllers\api\v1\DeletedPivotController;
 use App\Http\Controllers\api\v1\DepartmentPrinterController;
 use App\Http\Controllers\api\v1\DiscountController;
 use App\Http\Controllers\api\v1\DiscountItemController;
@@ -133,6 +134,10 @@ Route::prefix('v2')->name('v2.')->group(function () {
         // Deleted Models
         Route::get('/deleted-models/list', [DeletedModelController::class, 'list']);
         Route::get('/deleted-models/{id}', [DeletedModelController::class, 'show']);
+
+        // Deleted Pivots
+        Route::get('/deleted-pivots/list', [DeletedPivotController::class, 'list']);
+        Route::get('/deleted-pivots/{id}', [DeletedPivotController::class, 'show']);
 
         // Discounts and Discount Items
         Route::get('discounts/list', [DiscountController::class, 'list'])->name('listDiscounts');

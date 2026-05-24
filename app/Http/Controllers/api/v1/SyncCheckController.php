@@ -50,13 +50,13 @@ class SyncCheckController extends Controller
             }
 
             try {
-                // Check if model extends Pivot - if so, always include it
-                $isPivotModel = is_subclass_of($modelClass, Pivot::class);
+                // // Check if model extends Pivot - if so, always include it
+                // $isPivotModel = is_subclass_of($modelClass, Pivot::class);
 
-                if ($isPivotModel && !in_array($shortName, $modelsWithChanges)) {
-                    $modelsWithChanges[] = $shortName;
-                    continue; // Skip further checks for pivot models
-                }
+                // if ($isPivotModel && !in_array($shortName, $modelsWithChanges)) {
+                //     $modelsWithChanges[] = $shortName;
+                //     continue; // Skip further checks for pivot models
+                // }
 
                 // Count records updated since last sync for this model
                 $changedCount = $modelClass::where('updated_at', '>', $lastSyncAt)->count();
