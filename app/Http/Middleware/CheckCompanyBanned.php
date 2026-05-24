@@ -35,6 +35,12 @@ class CheckCompanyBanned
             abort(Response::HTTP_FORBIDDEN, __('auth.company_banned'));
         }
 
+        // Check if access control is active and expired
+        $accessControl = $company?->accessControl;
+        if ($accessControl?->is_active && $accessControl?->end_date?->isPast()) {
+            abort(Response::HTTP_FORBIDDEN, __('auth.access_expired'));
+        }
+
         return $next($request);
     }
 }
