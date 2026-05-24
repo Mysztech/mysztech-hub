@@ -271,7 +271,6 @@ class DataChangeEventService
 
         // Get all active POS devices across all companies
         $activePosDevices = \App\Models\PosDevice::withoutGlobalScopes()
-            ->where('is_active', true)
             ->get();
 
         // For each active device, get only the latest unclosed shift
