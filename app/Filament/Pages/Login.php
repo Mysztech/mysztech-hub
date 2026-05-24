@@ -16,7 +16,7 @@ class Login extends \Filament\Auth\Pages\Login
         return '';
     }
 
-   public function authenticate(): ?LoginResponse
+    public function authenticate(): ?LoginResponse
     {
         // dd("hello");
         try {
@@ -40,11 +40,22 @@ class Login extends \Filament\Auth\Pages\Login
         if ((! $user) || (! $authProvider->validateCredentials($user, $credentials))) {
             $this->throwFailureValidationException();
         }
-    
+
         // Check if user's company is banned
         if ($user->staff?->company?->accessControl?->is_banned) {
             Notification::make()
                 ->title(__('auth.company_banned'))
+                ->danger()
+                ->send();
+
+            return null;
+        }
+
+        // Check if access control is active and expired
+        $accessControl = $user->staff?->company?->accessControl;
+        if ($accessControl?->is_active && $accessControl?->end_date?->isPast()) {
+            Notification::make()
+                ->title(__('auth.access_expired'))
                 ->danger()
                 ->send();
 

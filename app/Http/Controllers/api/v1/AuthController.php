@@ -123,6 +123,11 @@ class AuthController extends Controller
             return $this->return_api(false, Response::HTTP_FORBIDDEN, trans('auth.company_banned'), null, null);
         }
 
+        // Check if access control is active and expired
+        if ($company->accessControl && $company->accessControl->is_active && $company->accessControl->end_date?->isPast()) {
+            return $this->return_api(false, Response::HTTP_FORBIDDEN, trans('auth.access_expired'), null, null);
+        }
+
         // If login successfull
         if (Auth::attempt([
             'email' => $validator->validated()['email'],
@@ -181,7 +186,7 @@ class AuthController extends Controller
         $companyId = $posDevice->outlet->company_id;
         // Validation remains the same
         $validator = Validator::make($request->all(), [
-            'pin' => 'required|exists:staff,pin,company_id,'.$companyId,
+            'pin' => 'required|exists:staff,pin,company_id,' . $companyId,
         ]);
 
         if ($validator->fails()) {

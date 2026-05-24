@@ -16,3 +16,5 @@ Schedule::command('deleted-pivots:prune')->daily()->at('01:00');
 
 // Cleanup orphaned predefined order data (daily at 2:00 AM)
 Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('02:00');
+
+Schedule::command('app:check-access-control-expiry')->daily()->at('00:00');

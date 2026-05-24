@@ -17,5 +17,6 @@ return [
     'password' => 'The provided password is incorrect.',
     'throttle' => 'Too many login attempts. Please try again in :seconds seconds.',
     'company_banned' => 'Your company has been banned. Please contact support.',
+    'access_expired' => 'Your company access has expired. Please contact support to renew.',
 
 ];
