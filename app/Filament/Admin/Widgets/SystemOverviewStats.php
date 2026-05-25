@@ -18,6 +18,8 @@ class SystemOverviewStats extends BaseWidget
 {
     protected static ?int $sort = 1;
 
+    protected int $columns = 4;
+
     /**
      * Get company IDs that the current user can access.
      * Returns null if user has global access (no filtering needed).
@@ -166,6 +168,38 @@ class SystemOverviewStats extends BaseWidget
 
         $expiredCompanies = $expiredCompaniesQuery->count();
 
+        // Get companies expiring within 1 month
+        $expiringInMonthQuery = Company::withoutGlobalScopes()
+            ->whereHas(
+                'accessControl',
+                fn($q) =>
+                $q->where('is_active', true)
+                    ->where('end_date', '>=', now())
+                    ->where('end_date', '<=', now()->addMonth())
+            );
+
+        if ($companyIds !== null) {
+            $expiringInMonthQuery->whereIn('id', $companyIds);
+        }
+
+        $expiringInMonth = $expiringInMonthQuery->count();
+
+        // Get companies expiring within 7 days
+        $expiringIn7DaysQuery = Company::withoutGlobalScopes()
+            ->whereHas(
+                'accessControl',
+                fn($q) =>
+                $q->where('is_active', true)
+                    ->where('end_date', '>=', now())
+                    ->where('end_date', '<=', now()->addDays(7))
+            );
+
+        if ($companyIds !== null) {
+            $expiringIn7DaysQuery->whereIn('id', $companyIds);
+        }
+
+        $expiringIn7Days = $expiringIn7DaysQuery->count();
+
         return [
             Stat::make('Total Companies', $totalCompanies)
                 ->description($companiesLastWeek > 0 ? "+{$companiesLastWeek} this week" : 'No new companies this week')
@@ -222,6 +256,18 @@ class SystemOverviewStats extends BaseWidget
                 ->descriptionIcon('heroicon-m-exclamation-triangle')
                 ->color('warning')
                 ->icon('heroicon-o-clock'),
+
+            Stat::make('Expiring in 1 Month', $expiringInMonth)
+                ->description($expiringInMonth === 1 ? '1 company expiring soon' : "{$expiringInMonth} companies expiring soon")
+                ->descriptionIcon('heroicon-m-calendar')
+                ->color($expiringInMonth > 0 ? 'warning' : 'gray')
+                ->icon('heroicon-o-calendar-days'),
+
+            Stat::make('Expiring in 7 Days', $expiringIn7Days)
+                ->description($expiringIn7Days === 1 ? '1 company expiring very soon' : "{$expiringIn7Days} companies expiring very soon")
+                ->descriptionIcon('heroicon-m-bell-alert')
+                ->color($expiringIn7Days > 0 ? 'danger' : 'gray')
+                ->icon('heroicon-o-bell-alert'),
         ];
     }
 }

@@ -37,13 +37,16 @@ class RoleGroupsRelationManager extends RelationManager
 
         return $schema
             ->components([
-                Section::make()->schema([
-                    TextInput::make('name')->label('Name')
-                        ->placeholder('Ex: Owner')
-                        ->required(),
-                ]),
+                Section::make()
+                    ->columnSpanFull()
+                    ->schema([
+                        TextInput::make('name')->label('Name')
+                            ->placeholder('Ex: Owner')
+                            ->required(),
+                    ]),
 
                 Grid::make(1)
+                    ->columnSpanFull()
                     ->schema([
                         Section::make('Back Office')->schema(array_map(function ($perm) {
                             if ($perm != PermissionEnum::AccessBackOffice()) {
