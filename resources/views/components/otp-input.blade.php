@@ -19,8 +19,8 @@
     $isRtl = $getInputsContainerDirection();
 @endphp
 
-<x-dynamic-component :component="$getFieldWrapperView()" :id="$getId()" :label="$getLabel()" :label-sr-only="$isLabelHidden()"
-    :hint="$getHint()" :hint-icon="$getHintIcon()" :required="$isRequired()" :state-path="$getStatePath()">
+<x-dynamic-component :component="$getFieldWrapperView()" :id="$getId()" :label="$getLabel()" :label-sr-only="$isLabelHidden()" :hint="$getHint()"
+    :hint-icon="$getHintIcon()" :required="$isRequired()" :state-path="$getStatePath()">
     <div x-data="{
         state: $wire.$entangle('{{ $getStatePath() }}'),
         length: {{ $numberInput }},
@@ -54,9 +54,6 @@
                 this.$refs[i + 1].focus();
                 this.$refs[i + 1].select();
             }
-            if (i == this.length) {
-                @this.set('{{ $getStatePath() }}', this.state)
-            }
         },
     
         handlePaste(e) {
@@ -82,8 +79,8 @@
         <div class="flex justify-between gap-6 fi-otp-input-container" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
 
             @foreach (range(1, $numberInput) as $column)
-                <div class="fi-input-wrapper flex items-center gap-2 overflow-hidden rounded-lg border border-gray-300 bg-white px-3 py-2 shadow-sm transition duration-75 focus-within:border-primary-500 focus-within:ring-1 focus-within:ring-primary-500 dark:border-gray-600 dark:bg-gray-900 {{ $isDisabled ? 'bg-gray-50 text-gray-500 dark:bg-gray-800 dark:text-gray-400' : '' }}"
-                    >
+                <div
+                    class="fi-input-wrapper flex items-center gap-2 overflow-hidden rounded-lg border border-gray-300 bg-white px-3 py-2 shadow-sm transition duration-75 focus-within:border-primary-500 focus-within:ring-1 focus-within:ring-primary-500 dark:border-gray-600 dark:bg-gray-900 {{ $isDisabled ? 'bg-gray-50 text-gray-500 dark:bg-gray-800 dark:text-gray-400' : '' }}">
                     @if ($prefixIcon)
                         <x-filament::icon :icon="$prefixIcon" class="h-5 w-5 text-gray-400" />
                     @endif
