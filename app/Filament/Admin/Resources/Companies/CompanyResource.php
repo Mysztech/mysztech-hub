@@ -20,7 +20,10 @@ use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
 
 class CompanyResource extends Resource
@@ -67,7 +70,7 @@ class CompanyResource extends Resource
                             //     $set('license_key', strtoupper((string) $state));
                             // })
                             ->extraInputAttributes(['class' => 'uppercase'])
-                            ->dehydrateStateUsing(fn (?string $state) => $state === null ? $state : strtoupper($state))
+                            ->dehydrateStateUsing(fn(?string $state) => $state === null ? $state : strtoupper($state))
 
                             // ->live(onBlur: false)
                             // ->afterStateUpdated(function (Set $set, $state) {
@@ -125,8 +128,8 @@ class CompanyResource extends Resource
                             ->confirmed()
                             ->password()
                             ->placeholder('Ex: secret123')
-                            ->dehydrateStateUsing(fn (string $state): string => Hash::make($state))
-                            ->dehydrated(fn (?string $state): bool => filled($state))
+                            ->dehydrateStateUsing(fn(string $state): string => Hash::make($state))
+                            ->dehydrated(fn(?string $state): bool => filled($state))
                             ->revealable(),
 
                         TextInput::make('password_confirmation')
@@ -156,7 +159,7 @@ class CompanyResource extends Resource
         return $table
             ->defaultSort('created_at', 'desc')
             ->columns([
-                TextColumn::make('name')->sortable()->searchable(),
+                TextColumn::make('name')->wrap()->sortable()->searchable(),
                 TextColumn::make('license_key')
                     // ->formatStateUsing(fn(string $state) => explode('-', $state)[0] . '-XXXXX-XXXXX-' . explode('-', $state)[3])
                     ->copyable()->searchable(),
@@ -164,13 +167,116 @@ class CompanyResource extends Resource
                     ->label('Registered By')
                     ->placeholder('N/A')
                     ->sortable(),
+                TextColumn::make('accessControl.start_date')
+                    ->label('Start Date')
+                    ->date('d M Y')
+                    ->placeholder('N/A')
+                    ->formatStateUsing(function ($state, $record) {
+                        if ($record->accessControl && $record->accessControl->is_active && $state) {
+                            return $state->format('d M Y');
+                        }
+                        return 'N/A';
+                    })
+                    ->sortable(),
+                TextColumn::make('accessControl.end_date')
+                    ->label('End Date')
+                    ->date('d M Y')
+                    ->placeholder('N/A')
+                    ->sortable()
+                    ->formatStateUsing(function ($state, $record) {
+                        if ($record->accessControl && $record->accessControl->is_active && $state) {
+                            return $state->format('d M Y');
+                        }
+                        return 'N/A';
+                    })
+                    ->sortable(),
+                TextColumn::make('accessControl.is_banned')
+                    ->label('Banned')
+                    ->badge()
+                    ->sortable()
+                    ->color(fn(bool $state = null): string => match ($state) {
+                        true => 'danger',
+                        false => 'success',
+                        default => 'gray',
+                    })
+                    ->formatStateUsing(fn(bool $state = null): string => match ($state) {
+                        true => 'Yes',
+                        false => 'No',
+                        default => 'N/A',
+                    }),
                 TextColumn::make('created_at')
                     ->date('d M Y'),
-                TextColumn::make('updated_at')
-                    ->date('d M Y'),
+
                 // Tables\Columns\TextColumn::make('locale')->searchable(),
             ])
-            ->filters([])
+            ->filters([
+                SelectFilter::make('is_banned')
+                    ->label('Banned Status')
+                    ->options([
+                        'yes' => 'Banned',
+                        'no' => 'Not Banned',
+                    ])
+                    ->query(function (Builder $query, array $data) {
+                        return $query->when(
+                            $data['value'] === 'yes',
+                            fn(Builder $query) => $query->whereHas('accessControl', fn($q) => $q->where('is_banned', true)),
+                        )->when(
+                            $data['value'] === 'no',
+                            fn(Builder $query) => $query->whereHas('accessControl', fn($q) => $q->where('is_banned', false)),
+                        );
+                    }),
+                SelectFilter::make('is_active')
+                    ->label('Active Status')
+                    ->options([
+                        'yes' => 'Active',
+                        'no' => 'Inactive',
+                    ])
+                    ->query(function (Builder $query, array $data) {
+                        return $query->when(
+                            $data['value'] === 'yes',
+                            fn(Builder $query) => $query->whereHas('accessControl', fn($q) => $q->where('is_active', true)),
+                        )->when(
+                            $data['value'] === 'no',
+                            fn(Builder $query) => $query->whereHas('accessControl', fn($q) => $q->where('is_active', false)),
+                        );
+                    }),
+                Filter::make('start_date')
+                    ->form([
+                        \Filament\Forms\Components\DatePicker::make('start_from')
+                            ->label('Start Date From'),
+                        \Filament\Forms\Components\DatePicker::make('start_until')
+                            ->label('Start Date Until'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return $query
+                            ->when(
+                                $data['start_from'],
+                                fn(Builder $query, $date): Builder => $query->whereHas('accessControl', fn($q) => $q->whereDate('start_date', '>=', $date)),
+                            )
+                            ->when(
+                                $data['start_until'],
+                                fn(Builder $query, $date): Builder => $query->whereHas('accessControl', fn($q) => $q->whereDate('start_date', '<=', $date)),
+                            );
+                    }),
+                Filter::make('end_date')
+                    ->form([
+                        \Filament\Forms\Components\DatePicker::make('end_from')
+                            ->label('End Date From'),
+                        \Filament\Forms\Components\DatePicker::make('end_until')
+                            ->label('End Date Until'),
+                    ])
+                    ->query(function (Builder $query, array $data): Builder {
+                        return $query
+                            ->when(
+                                $data['end_from'],
+                                fn(Builder $query, $date): Builder => $query->whereHas('accessControl', fn($q) => $q->whereDate('end_date', '>=', $date)),
+                            )
+                            ->when(
+                                $data['end_until'],
+                                fn(Builder $query, $date): Builder => $query->whereHas('accessControl', fn($q) => $q->whereDate('end_date', '<=', $date)),
+                            );
+                    }),
+            ])
             ->recordActions([
                 EditAction::make(),
             ])
