@@ -37,9 +37,11 @@ class StaffsRelationManager extends RelationManager
                     TextInput::make('name')
                         ->label('Name')
                         ->placeholder('Ex: John Doe')
+                        ->columnSpanFull()
                         ->required(),
 
                     Grid::make(2)
+                        ->columnSpanFull()
                         ->schema([
                             TextInput::make('email')
                                 ->placeholder('example@email.com')
