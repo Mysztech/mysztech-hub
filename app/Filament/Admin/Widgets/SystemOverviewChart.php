@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
 
 class SystemOverviewChart extends ChartWidget
 {
-    protected static ?string $heading = 'System Overview Trends';
+    protected ?string $heading = 'System Overview Trends';
 
     protected static ?int $sort = 2;
 
