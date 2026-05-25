@@ -131,7 +131,7 @@ class SalesSummaryStatsOverview extends BaseWidget
             $today = Carbon::now()->startOfDay()->format('d/m/Y - d/m/Y');
             $isToday = $today == $filters['filterPeriod'];
         }
-        
+
         $prevVal = null;
         if ($isToday) {
             $yesterdayQuery = Receipt::query();
@@ -198,7 +198,7 @@ class SalesSummaryStatsOverview extends BaseWidget
         if (!empty($filters['filterYear'])) {
             // OPTIMIZATION: 1 query with GROUP BY MONTH instead of 12 separate queries
             $year = $filters['filterYear'];
-            
+
             $query = Receipt::query()
                 ->whereYear('created_at', $year)
                 ->selectRaw('MONTH(created_at) as month, SUM(' . $sumField . ') as total');
@@ -331,18 +331,18 @@ class SalesSummaryStatsOverview extends BaseWidget
         $totalDiscount = $this->getData('total_discount');
         $adjustments = $this->getData('adjusted_price');
 
-        // Net sale and gross profit need to subtract refunded and cancelled amounts
+        // Net sale and gross profit: exclude cancelled and refunded receipts
+        // (Cancelled receipts should be ignored, not subtracted)
         $netSaleNormal = $this->getData('net_sale');
         $netSaleRefunded = $this->getData('net_sale', ReceiptStatusEnum::Refunded()->value);
-        $netSaleCancelled = $this->getData('net_sale', ReceiptStatusEnum::Cancelled()->value);
         $netSale = [
-            'currVal' => $netSaleNormal['currVal'] - $netSaleRefunded['currVal'] - $netSaleCancelled['currVal'],
-            'prevVal' => $netSaleNormal['prevVal'] !== null ? $netSaleNormal['prevVal'] - ($netSaleRefunded['prevVal'] ?? 0) - ($netSaleCancelled['prevVal'] ?? 0) : null,
+            'currVal' => $netSaleNormal['currVal'] - $netSaleRefunded['currVal'],
+            'prevVal' => $netSaleNormal['prevVal'] !== null ? $netSaleNormal['prevVal'] - ($netSaleRefunded['prevVal'] ?? 0) : null,
             'trend' => null,
             'trendIcon' => null,
-            'trendChart' => array_map(function ($normal, $refunded, $cancelled) {
-                return $normal - $refunded - $cancelled;
-            }, $netSaleNormal['trendChart'], $netSaleRefunded['trendChart'], $netSaleCancelled['trendChart']),
+            'trendChart' => array_map(function ($normal, $refunded) {
+                return $normal - $refunded;
+            }, $netSaleNormal['trendChart'], $netSaleRefunded['trendChart']),
         ];
         // Recalculate trend for net sale
         $netSaleTrend = $this->getTrendValue($netSale['prevVal'], $netSale['currVal']);
@@ -354,15 +354,14 @@ class SalesSummaryStatsOverview extends BaseWidget
 
         $grossProfitNormal = $this->getData('gross_profit');
         $grossProfitRefunded = $this->getData('gross_profit', ReceiptStatusEnum::Refunded()->value);
-        $grossProfitCancelled = $this->getData('gross_profit', ReceiptStatusEnum::Cancelled()->value);
         $grossProfit = [
-            'currVal' => $grossProfitNormal['currVal'] - $grossProfitRefunded['currVal'] - $grossProfitCancelled['currVal'],
-            'prevVal' => $grossProfitNormal['prevVal'] !== null ? $grossProfitNormal['prevVal'] - ($grossProfitRefunded['prevVal'] ?? 0) - ($grossProfitCancelled['prevVal'] ?? 0) : null,
+            'currVal' => $grossProfitNormal['currVal'] - $grossProfitRefunded['currVal'],
+            'prevVal' => $grossProfitNormal['prevVal'] !== null ? $grossProfitNormal['prevVal'] - ($grossProfitRefunded['prevVal'] ?? 0) : null,
             'trend' => null,
             'trendIcon' => null,
-            'trendChart' => array_map(function ($normal, $refunded, $cancelled) {
-                return $normal - $refunded - $cancelled;
-            }, $grossProfitNormal['trendChart'], $grossProfitRefunded['trendChart'], $grossProfitCancelled['trendChart']),
+            'trendChart' => array_map(function ($normal, $refunded) {
+                return $normal - $refunded;
+            }, $grossProfitNormal['trendChart'], $grossProfitRefunded['trendChart']),
         ];
         // Recalculate trend for gross profit
         $grossProfitTrend = $this->getTrendValue($grossProfit['prevVal'], $grossProfit['currVal']);

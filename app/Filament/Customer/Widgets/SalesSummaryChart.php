@@ -71,9 +71,6 @@ class SalesSummaryChart extends ChartWidget
             $status = ReceiptStatusEnum::Refunded()->value;
         }
 
-        // Net sales and gross profit need special handling: Normal - Cancelled - Refunded
-        $needsDeduction = in_array($activeFilter, ['net_sales', 'gross_profit']);
-
         if (isset($this->pageFilters['filterPeriod'])) {
 
             // Handle when filterPeriod is a string (legacy format)
@@ -108,45 +105,20 @@ class SalesSummaryChart extends ChartWidget
                     $hourStart = $cStart->copy()->setHour($hour)->setMinute(0)->setSecond(0);
                     $hourEnd = $cStart->copy()->setHour($hour)->setMinute(59)->setSecond(59);
 
-                    if ($needsDeduction) {
-                        // For net_sales and gross_profit: calculate as Normal - Cancelled - Refunded
-                        $queryNormal = Receipt::query();
-                        $queryNormal = $this->applyFiltersExceptHours($queryNormal);
-                        $normalSum = $queryNormal->whereNotIn('receipt_status', [
+                    $query = Receipt::query();
+                    // Apply other filters but not hour filters since we're already filtering by hour range
+                    $query = $this->applyFiltersExceptHours($query);
+
+                    if ($status == ReceiptStatusEnum::Normal()->value) {
+                        $chartData[] = $query->whereNotIn('receipt_status', [
                             ReceiptStatusEnum::Cancelled()->value,
                             ReceiptStatusEnum::Refunded()->value
                         ])->whereBetween('created_at', [$hourStart, $hourEnd])
                             ->sum($column);
-
-                        $queryCancelled = Receipt::query();
-                        $queryCancelled = $this->applyFiltersExceptHours($queryCancelled);
-                        $cancelledSum = $queryCancelled->where('receipt_status', ReceiptStatusEnum::Cancelled()->value)
-                            ->whereBetween('created_at', [$hourStart, $hourEnd])
-                            ->sum($column);
-
-                        $queryRefunded = Receipt::query();
-                        $queryRefunded = $this->applyFiltersExceptHours($queryRefunded);
-                        $refundedSum = $queryRefunded->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
-                            ->whereBetween('created_at', [$hourStart, $hourEnd])
-                            ->sum($column);
-
-                        $chartData[] = $normalSum - $cancelledSum - $refundedSum;
                     } else {
-                        $query = Receipt::query();
-                        // Apply other filters but not hour filters since we're already filtering by hour range
-                        $query = $this->applyFiltersExceptHours($query);
-
-                        if ($status == ReceiptStatusEnum::Normal()->value) {
-                            $chartData[] = $query->whereNotIn('receipt_status', [
-                                ReceiptStatusEnum::Cancelled()->value,
-                                ReceiptStatusEnum::Refunded()->value
-                            ])->whereBetween('created_at', [$hourStart, $hourEnd])
-                                ->sum($column);
-                        } else {
-                            $chartData[] = $query->where('receipt_status', $status)
-                                ->whereBetween('created_at', [$hourStart, $hourEnd])
-                                ->sum($column);
-                        }
+                        $chartData[] = $query->where('receipt_status', $status)
+                            ->whereBetween('created_at', [$hourStart, $hourEnd])
+                            ->sum($column);
                     }
 
                     $hourLabels[] = sprintf('%02d:00', $hour);
@@ -160,46 +132,19 @@ class SalesSummaryChart extends ChartWidget
                 //if has <= 31 days, use day
                 $chartData = [];
                 foreach ($dates as $date) {
+                    $query = Receipt::query();
+                    $query = $this->applyFilters($query);
                     $dbDate = $date->format('Y-m-d');
-
-                    if ($needsDeduction) {
-                        // For net_sales and gross_profit: calculate as Normal - Cancelled - Refunded
-                        $queryNormal = Receipt::query();
-                        $queryNormal = $this->applyFilters($queryNormal);
-                        $normalSum = $queryNormal->whereNotIn('receipt_status', [
+                    if ($status == ReceiptStatusEnum::Normal()->value) {
+                        $chartData[] = $query->whereNotIn('receipt_status', [
                             ReceiptStatusEnum::Cancelled()->value,
                             ReceiptStatusEnum::Refunded()->value
                         ])->whereDate('created_at', $dbDate)
                             ->sum($column);
-
-                        $queryCancelled = Receipt::query();
-                        $queryCancelled = $this->applyFilters($queryCancelled);
-                        $cancelledSum = $queryCancelled->where('receipt_status', ReceiptStatusEnum::Cancelled()->value)
-                            ->whereDate('created_at', $dbDate)
-                            ->sum($column);
-
-                        $queryRefunded = Receipt::query();
-                        $queryRefunded = $this->applyFilters($queryRefunded);
-                        $refundedSum = $queryRefunded->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
-                            ->whereDate('created_at', $dbDate)
-                            ->sum($column);
-
-                        $chartData[] = $normalSum - $cancelledSum - $refundedSum;
                     } else {
-                        $query = Receipt::query();
-                        $query = $this->applyFilters($query);
-
-                        if ($status == ReceiptStatusEnum::Normal()->value) {
-                            $chartData[] = $query->whereNotIn('receipt_status', [
-                                ReceiptStatusEnum::Cancelled()->value,
-                                ReceiptStatusEnum::Refunded()->value
-                            ])->whereDate('created_at', $dbDate)
-                                ->sum($column);
-                        } else {
-                            $chartData[] = $query->where('receipt_status', $status)
-                                ->whereDate('created_at', $dbDate)
-                                ->sum($column);
-                        }
+                        $chartData[] = $query->where('receipt_status', $status)
+                            ->whereDate('created_at', $dbDate)
+                            ->sum($column);
                     }
                 }
                 return [
@@ -214,86 +159,10 @@ class SalesSummaryChart extends ChartWidget
 
                 $chartData = [];
                 for ($month = 0; $month < count($months); $month++) {
-                    $startOfMonth = now()->setYear((int) $months[$month]['Y'])->setMonth((int) $months[$month]['m'])->startOfMonth();
-                    $endOfMonth = now()->setYear((int) $months[$month]['Y'])->setMonth((int) $months[$month]['m'])->endOfMonth();
-
-                    if ($needsDeduction) {
-                        // For net_sales and gross_profit: calculate as Normal - Cancelled - Refunded
-                        $queryNormal = Receipt::query();
-                        $queryNormal = $this->applyFilters($queryNormal);
-                        $normalSum = $queryNormal->whereNotIn('receipt_status', [
-                            ReceiptStatusEnum::Cancelled()->value,
-                            ReceiptStatusEnum::Refunded()->value
-                        ])->whereBetween('created_at', [$startOfMonth, $endOfMonth])
-                            ->sum($column);
-
-                        $queryCancelled = Receipt::query();
-                        $queryCancelled = $this->applyFilters($queryCancelled);
-                        $cancelledSum = $queryCancelled->where('receipt_status', ReceiptStatusEnum::Cancelled()->value)
-                            ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
-                            ->sum($column);
-
-                        $queryRefunded = Receipt::query();
-                        $queryRefunded = $this->applyFilters($queryRefunded);
-                        $refundedSum = $queryRefunded->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
-                            ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
-                            ->sum($column);
-
-                        $chartData[$month] = $normalSum - $cancelledSum - $refundedSum;
-                    } else {
-                        $query = Receipt::query();
-                        $query = $this->applyFilters($query);
-
-                        if ($status == ReceiptStatusEnum::Normal()->value) {
-                            $chartData[$month] = $query->whereNotIn('receipt_status', [
-                                ReceiptStatusEnum::Cancelled()->value,
-                                ReceiptStatusEnum::Refunded()->value
-                            ])->whereBetween('created_at', [$startOfMonth, $endOfMonth])
-                                ->sum($column);
-                        } else {
-                            $chartData[$month] = $query->where('receipt_status', $status)
-                                ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
-                                ->sum($column);
-                        }
-                    }
-                }
-                return [
-                    'labels' => array_map(fn($d) => $d['M'] . ' ' . $d['Y'], $months),
-                    'data' => array_values($chartData)
-                ];
-            }
-        } else {
-            $chartData = [];
-            for ($month = 1; $month <= 12; $month++) {
-                $startOfMonth = now()->setYear((int) $year)->setMonth($month)->startOfMonth();
-                $endOfMonth = now()->setYear((int) $year)->setMonth($month)->endOfMonth();
-
-                if ($needsDeduction) {
-                    // For net_sales and gross_profit: calculate as Normal - Cancelled - Refunded
-                    $queryNormal = Receipt::query();
-                    $queryNormal = $this->applyFilters($queryNormal);
-                    $normalSum = $queryNormal->whereNotIn('receipt_status', [
-                        ReceiptStatusEnum::Cancelled()->value,
-                        ReceiptStatusEnum::Refunded()->value
-                    ])->whereBetween('created_at', [$startOfMonth, $endOfMonth])
-                        ->sum($column);
-
-                    $queryCancelled = Receipt::query();
-                    $queryCancelled = $this->applyFilters($queryCancelled);
-                    $cancelledSum = $queryCancelled->where('receipt_status', ReceiptStatusEnum::Cancelled()->value)
-                        ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
-                        ->sum($column);
-
-                    $queryRefunded = Receipt::query();
-                    $queryRefunded = $this->applyFilters($queryRefunded);
-                    $refundedSum = $queryRefunded->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
-                        ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
-                        ->sum($column);
-
-                    $chartData[$month] = $normalSum - $cancelledSum - $refundedSum;
-                } else {
                     $query = Receipt::query();
                     $query = $this->applyFilters($query);
+                    $startOfMonth = now()->setYear((int) $months[$month]['Y'])->setMonth((int) $months[$month]['m'])->startOfMonth();
+                    $endOfMonth = now()->setYear((int) $months[$month]['Y'])->setMonth((int) $months[$month]['m'])->endOfMonth();
 
                     if ($status == ReceiptStatusEnum::Normal()->value) {
                         $chartData[$month] = $query->whereNotIn('receipt_status', [
@@ -306,6 +175,30 @@ class SalesSummaryChart extends ChartWidget
                             ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
                             ->sum($column);
                     }
+                }
+                return [
+                    'labels' => array_map(fn($d) => $d['M'] . ' ' . $d['Y'], $months),
+                    'data' => array_values($chartData)
+                ];
+            }
+        } else {
+            $chartData = [];
+            for ($month = 1; $month <= 12; $month++) {
+                $query = Receipt::query();
+                $query = $this->applyFilters($query);
+                $startOfMonth = now()->setYear((int) $year)->setMonth($month)->startOfMonth();
+                $endOfMonth = now()->setYear((int) $year)->setMonth($month)->endOfMonth();
+
+                if ($status == ReceiptStatusEnum::Normal()->value) {
+                    $chartData[$month] = $query->whereNotIn('receipt_status', [
+                        ReceiptStatusEnum::Cancelled()->value,
+                        ReceiptStatusEnum::Refunded()->value
+                    ])->whereBetween('created_at', [$startOfMonth, $endOfMonth])
+                        ->sum($column);
+                } else {
+                    $chartData[$month] = $query->where('receipt_status', $status)
+                        ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
+                        ->sum($column);
                 }
             }
             return [
