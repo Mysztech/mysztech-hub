@@ -165,7 +165,11 @@ class DataChangeEventService
 
         // Case 5: Model has outlets (many-to-many) → get company from first outlet
         if (method_exists($model, 'outlets')) {
-            $outlets = $model->outlets;
+            // Call as method and handle Builder (for HasOutletsThroughRelation trait)
+            $outlets = $model->outlets();
+            if ($outlets instanceof Builder) {
+                $outlets = $outlets->get();
+            }
             if ($outlets && $outlets->isNotEmpty() && $outlets->first()->company) {
                 return $outlets->first()->company;
             }
