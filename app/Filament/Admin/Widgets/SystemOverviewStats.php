@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Widgets;
 
+use App\Models\AccessControl;
 use App\Models\Company;
 use App\Models\Item;
 use App\Models\Outlet;
@@ -140,6 +141,31 @@ class SystemOverviewStats extends BaseWidget
             $companyChartData[] = $query->count();
         }
 
+        // Get banned companies count
+        $bannedCompaniesQuery = Company::withoutGlobalScopes()
+            ->whereHas('accessControl', fn($q) => $q->where('is_banned', true));
+
+        if ($companyIds !== null) {
+            $bannedCompaniesQuery->whereIn('id', $companyIds);
+        }
+
+        $bannedCompanies = $bannedCompaniesQuery->count();
+
+        // Get companies with expired access (is_active but end_date has passed)
+        $expiredCompaniesQuery = Company::withoutGlobalScopes()
+            ->whereHas(
+                'accessControl',
+                fn($q) =>
+                $q->where('is_active', true)
+                    ->where('end_date', '<', now())
+            );
+
+        if ($companyIds !== null) {
+            $expiredCompaniesQuery->whereIn('id', $companyIds);
+        }
+
+        $expiredCompanies = $expiredCompaniesQuery->count();
+
         return [
             Stat::make('Total Companies', $totalCompanies)
                 ->description($companiesLastWeek > 0 ? "+{$companiesLastWeek} this week" : 'No new companies this week')
@@ -184,6 +210,18 @@ class SystemOverviewStats extends BaseWidget
                 ->descriptionIcon('heroicon-m-signal')
                 ->color($activePosDevices > 0 ? 'success' : 'warning')
                 ->icon('heroicon-o-computer-desktop'),
+
+            Stat::make('Banned Companies', $bannedCompanies)
+                ->description($bannedCompanies === 1 ? '1 company banned' : "{$bannedCompanies} companies banned")
+                ->descriptionIcon('heroicon-m-x-circle')
+                ->color('danger')
+                ->icon('heroicon-o-no-symbol'),
+
+            Stat::make('Expired Access', $expiredCompanies)
+                ->description($expiredCompanies === 1 ? '1 company expired' : "{$expiredCompanies} companies expired")
+                ->descriptionIcon('heroicon-m-exclamation-triangle')
+                ->color('warning')
+                ->icon('heroicon-o-clock'),
         ];
     }
 }
