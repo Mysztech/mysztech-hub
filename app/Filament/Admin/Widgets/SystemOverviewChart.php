@@ -17,6 +17,8 @@ class SystemOverviewChart extends ChartWidget
 
     protected static ?int $sort = 2;
 
+    protected int | string | array $columnSpan = 'full';
+
     public ?string $filter = 'month';
 
     /**
