@@ -18,7 +18,7 @@ class SystemOverviewStats extends BaseWidget
 {
     protected static ?int $sort = 1;
 
-    protected int $columns = 4;
+    protected int | array | null $columns = 4;
 
     /**
      * Get company IDs that the current user can access.
