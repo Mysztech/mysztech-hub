@@ -48,12 +48,12 @@ class SystemOverviewStats extends BaseWidget
         // Get today's sales data
         $todaySalesQuery = Receipt::withoutGlobalScopes()
             ->whereDate('created_at', today());
-        
+
         if ($companyIds !== null) {
             // Receipt relates to company through outlet
-            $todaySalesQuery->whereHas('outlet', fn ($q) => $q->whereIn('company_id', $companyIds));
+            $todaySalesQuery->whereHas('outlet', fn($q) => $q->whereIn('company_id', $companyIds));
         }
-        
+
         $todaySales = $todaySalesQuery
             ->selectRaw('COUNT(*) as count, SUM(payable_amount) as revenue')
             ->first();
@@ -61,60 +61,93 @@ class SystemOverviewStats extends BaseWidget
         // Get total users and recent growth
         $usersQuery = User::withoutGlobalScopes();
         $usersLastWeekQuery = User::withoutGlobalScopes()->where('created_at', '>=', now()->subWeek());
-        
+
         if ($companyIds !== null) {
-            $usersQuery->whereHas('staff.company', fn ($q) => $q->whereIn('companies.id', $companyIds));
-            $usersLastWeekQuery->whereHas('staff.company', fn ($q) => $q->whereIn('companies.id', $companyIds));
+            $usersQuery->whereHas('staff.company', fn($q) => $q->whereIn('companies.id', $companyIds));
+            $usersLastWeekQuery->whereHas('staff.company', fn($q) => $q->whereIn('companies.id', $companyIds));
         }
-        
+
         $totalUsers = $usersQuery->count();
         $usersLastWeek = $usersLastWeekQuery->count();
 
         // Get total staff and active staff
         $staffQuery = Staff::withoutGlobalScopes();
         $activeStaffQuery = Staff::withoutGlobalScopes()->whereNotNull('current_shift_id');
-        
+
         if ($companyIds !== null) {
             $staffQuery->whereIn('company_id', $companyIds);
             $activeStaffQuery->whereIn('company_id', $companyIds);
         }
-        
+
         $totalStaff = $staffQuery->count();
         $activeStaff = $activeStaffQuery->count();
 
         // Get outlets count
         $outletsQuery = Outlet::withoutGlobalScopes();
-        
+
         if ($companyIds !== null) {
             $outletsQuery->whereIn('company_id', $companyIds);
         }
-        
+
         $totalOutlets = $outletsQuery->count();
 
         // Get items count
         $itemsQuery = Item::withoutGlobalScopes();
-        
+
         if ($companyIds !== null) {
             // Item relates to company through category
-            $itemsQuery->whereHas('category', fn ($q) => $q->whereIn('company_id', $companyIds));
+            $itemsQuery->whereHas('category', fn($q) => $q->whereIn('company_id', $companyIds));
         }
-        
+
         $totalItems = $itemsQuery->count();
 
         // Get POS devices
         $posDevicesQuery = PosDevice::withoutGlobalScopes();
         $activePosDevicesQuery = PosDevice::withoutGlobalScopes()->where('is_active', true);
-        
+
         if ($companyIds !== null) {
             // PosDevice relates to company through outlet
-            $posDevicesQuery->whereHas('outlet', fn ($q) => $q->whereIn('company_id', $companyIds));
-            $activePosDevicesQuery->whereHas('outlet', fn ($q) => $q->whereIn('company_id', $companyIds));
+            $posDevicesQuery->whereHas('outlet', fn($q) => $q->whereIn('company_id', $companyIds));
+            $activePosDevicesQuery->whereHas('outlet', fn($q) => $q->whereIn('company_id', $companyIds));
         }
-        
+
         $totalPosDevices = $posDevicesQuery->count();
         $activePosDevices = $activePosDevicesQuery->count();
 
+        // Get total companies
+        $companiesQuery = Company::withoutGlobalScopes();
+        $companiesLastWeekQuery = Company::withoutGlobalScopes()->where('created_at', '>=', now()->subWeek());
+
+        if ($companyIds !== null) {
+            $companiesQuery->whereIn('id', $companyIds);
+            $companiesLastWeekQuery->whereIn('id', $companyIds);
+        }
+
+        $totalCompanies = $companiesQuery->count();
+        $companiesLastWeek = $companiesLastWeekQuery->count();
+
+        // Get company growth chart data (last 7 days)
+        $companyChartData = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $date = now()->subDays($i);
+            $query = Company::withoutGlobalScopes()
+                ->whereDate('created_at', $date->toDateString());
+
+            if ($companyIds !== null) {
+                $query->whereIn('id', $companyIds);
+            }
+
+            $companyChartData[] = $query->count();
+        }
+
         return [
+            Stat::make('Total Companies', $totalCompanies)
+                ->description($companiesLastWeek > 0 ? "+{$companiesLastWeek} this week" : 'No new companies this week')
+                ->descriptionIcon($companiesLastWeek > 0 ? 'heroicon-m-arrow-trending-up' : 'heroicon-m-minus')
+                ->color($companiesLastWeek > 0 ? 'success' : 'gray')
+                ->chart($companyChartData)
+                ->icon('heroicon-o-building-office-2'),
+
             Stat::make('Total Users', $totalUsers)
                 ->description($usersLastWeek > 0 ? "+{$usersLastWeek} this week" : 'No new users this week')
                 ->descriptionIcon($usersLastWeek > 0 ? 'heroicon-m-arrow-trending-up' : 'heroicon-m-minus')

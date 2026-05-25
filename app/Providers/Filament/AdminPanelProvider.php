@@ -92,8 +92,9 @@ class AdminPanelProvider extends PanelProvider
             ])
             ->discoverWidgets(in: app_path('Filament/Admin/Widgets'), for: 'App\Filament\Admin\Widgets')
             ->widgets([
-                Widgets\AccountWidget::class,
+                // Widgets\AccountWidget::class,
                 \App\Filament\Admin\Widgets\SystemOverviewStats::class,
+                \App\Filament\Admin\Widgets\SystemOverviewChart::class,
             ])
             ->plugins([
 
