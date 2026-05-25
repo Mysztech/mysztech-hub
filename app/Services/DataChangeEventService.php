@@ -9,6 +9,7 @@ use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class DataChangeEventService
@@ -22,23 +23,7 @@ class DataChangeEventService
      */
     public function dispatchDataChangeEvent(Model $model, string $event, ?string $resourceClass = null): void
     {
-        $shiftIds = [];
-
-        // For models with relationships, ensure we have the latest data
-        // Check for common relationship methods
-        $commonRelationships = ['outlets', 'outlet', 'company', 'shift'];
-
-        foreach ($commonRelationships as $relationship) {
-            if (method_exists($model, $relationship) && ! $model->relationLoaded($relationship)) {
-                try {
-                    $model->load($relationship);
-                } catch (Exception $e) {
-                    // Silently continue if relationship can't be loaded
-                }
-            }
-        }
-
-        // Determine the company from the model's relationships (works for both super_admin and regular users)
+        // Determine the company from the model's relationships
         $company = $this->getCompanyFromModel($model);
 
         // If no company found from model, try to get from authenticated user
@@ -133,50 +118,59 @@ class DataChangeEventService
     }
 
     /**
+     * Helper: Resolve outlets to a Collection regardless of implementation
+     * Handles both real relationships and HasOutletsThroughRelation trait
+     */
+    private function resolveOutletsCollection(Model $model): ?Collection
+    {
+        if (! method_exists($model, 'outlets')) {
+            return null;
+        }
+
+        $outlets = $model->outlets();
+
+        // Convert Builder or Relation to Collection
+        if ($outlets instanceof Builder || $outlets instanceof Relation) {
+            return $outlets->get();
+        }
+
+        // Already a Collection (shouldn't happen but handle it)
+        if ($outlets instanceof Collection) {
+            return $outlets;
+        }
+
+        return null;
+    }
+
+    /**
      * Get the company from the model's relationships
-     *
-     * @param  Model  $model  The model to extract company from
-     * @return mixed|null The company or null if not found
      */
     private function getCompanyFromModel(Model $model)
     {
-        // Case 1: Model directly has company_id
+        // Direct company relationship or ID
         if (isset($model->company_id)) {
             return \App\Models\Company::find($model->company_id);
         }
-
-        // Case 2: Model has a company relationship
         if (method_exists($model, 'company') && $model->company) {
             return $model->company;
         }
 
-        // Case 3: Model has outlet_id → outlet → company
+        // Through single outlet
         if (isset($model->outlet_id)) {
-            $outlet = Outlet::find($model->outlet_id);
-            if ($outlet && $outlet->company) {
-                return $outlet->company;
-            }
+            return Outlet::find($model->outlet_id)?->company;
         }
-
-        // Case 4: Model has outlet relationship → company
-        if (method_exists($model, 'outlet') && $model->outlet && $model->outlet->company) {
+        if (method_exists($model, 'outlet') && $model->outlet) {
             return $model->outlet->company;
         }
 
-        // Case 5: Model has outlets (many-to-many) → get company from first outlet
-        if (method_exists($model, 'outlets')) {
-            // Call as method and handle Builder (for HasOutletsThroughRelation trait)
-            $outlets = $model->outlets();
-            if ($outlets instanceof Builder) {
-                $outlets = $outlets->get();
-            }
-            if ($outlets && $outlets->isNotEmpty() && $outlets->first()->company) {
-                return $outlets->first()->company;
-            }
+        // Through outlets collection (many-to-many)
+        $outlets = $this->resolveOutletsCollection($model);
+        if ($outlets?->isNotEmpty()) {
+            return $outlets->first()->company;
         }
 
-        // Case 6: Model has staff relationship → company
-        if (method_exists($model, 'staff') && $model->staff && $model->staff->company) {
+        // Through staff
+        if (method_exists($model, 'staff') && $model->staff) {
             return $model->staff->company;
         }
 
@@ -185,106 +179,39 @@ class DataChangeEventService
 
     /**
      * Collect all shift IDs relevant to the model
-     *
-     * @param  Model  $model  The model being changed
-     * @param  mixed  $company  The company from authenticated user
-     * @return array Array of shift IDs
      */
     private function collectShiftIds(Model $model, $company): array
     {
-        $shiftIds = [];
-
-        // Case 1: Model belongs to an outlet
-        if (method_exists($model, 'outlet') && isset($model->outlet_id)) {
-            $outlet = Outlet::find($model->outlet_id);
-            if ($outlet) {
-                $shiftIds = $this->getActiveShiftsForOutlet($outlet);
-            }
-
-            return $shiftIds;
+        // Direct outlet relationship (single)
+        if (isset($model->outlet_id) && $outlet = Outlet::find($model->outlet_id)) {
+            return $this->getActiveShiftsForOutlet($outlet);
         }
 
-        // Case 2: Model has many-to-many relationship with outlets
-        if (method_exists($model, 'outlets')) {
-            // Ensure outlets are loaded for any model with this relationship
-            if (! $model->relationLoaded('outlets')) {
-                try {
-                    $model->load('outlets');
-                } catch (Exception $e) {
-                    // Silently continue if relationship can't be loaded
-                }
+        // Outlets collection (many-to-many)
+        $outlets = $this->resolveOutletsCollection($model);
+        if ($outlets?->isNotEmpty()) {
+            $shiftIds = [];
+            foreach ($outlets as $outlet) {
+                $shiftIds = array_merge($shiftIds, $this->getActiveShiftsForOutlet($outlet));
             }
-
-            // Get the outlets - try both as a relationship and as a method
-            $outlets = null;
-
-            // First try as a loaded relationship
-            if ($model->relationLoaded('outlets')) {
-                $outlets = $model->outlets;
-            } else {
-                // Then try as a method
-                $outlets = $model->outlets();
-
-                // If it's a query builder, execute the query to get the collection
-                if ($outlets instanceof Builder) {
-                    $outlets = $outlets->get();
-                }
-            }
-
-            // Now we should have a collection, check if it's not empty
-            if ($outlets && ($outlets instanceof Collection) && ! $outlets->isEmpty()) {
-                foreach ($outlets as $outlet) {
-                    $activeShifts = $this->getActiveShiftsForOutlet($outlet);
-                    $shiftIds = array_merge($shiftIds, $activeShifts);
-                }
-
-                return array_unique($shiftIds);
-            }
-        }
-
-        // Case 3: Model belongs to a company
-        if (method_exists($model, 'company') || isset($model->company_id)) {
-            // Get all outlets for this company
-            $company->outlets()->each(function ($outlet) use (&$shiftIds) {
-                $activeShifts = $this->getActiveShiftsForOutlet($outlet);
-                $shiftIds = array_merge($shiftIds, $activeShifts);
-            });
-
             return array_unique($shiftIds);
         }
 
-        // Case 4: For relationship with staff (handles User model)
-        if (method_exists($model, 'staff')) {
-            // Load the staff relationship if not already loaded
-            if (!$model->relationLoaded('staff')) {
-                try {
-                    $model->load('staff.company.outlets');
-                } catch (Exception $e) {
-                    // Silently continue if relationship can't be loaded
-                }
-            }
-
-            // Check if staff exists and has a company with outlets
-            if ($model->staff && $model->staff->company) {
-                $model->staff->company->outlets()->each(function ($outlet) use (&$shiftIds) {
-                    $activeShifts = $this->getActiveShiftsForOutlet($outlet);
-                    $shiftIds = array_merge($shiftIds, $activeShifts);
-                });
-
-                if (!empty($shiftIds)) {
-                    return array_unique($shiftIds);
-                }
-            }
+        // Through company's outlets
+        if ($company) {
+            $shiftIds = [];
+            $company->outlets()->each(function ($outlet) use (&$shiftIds) {
+                $shiftIds = array_merge($shiftIds, $this->getActiveShiftsForOutlet($outlet));
+            });
+            return array_unique($shiftIds);
         }
 
-        // Case 5: Model directly belongs to a shift
-        if (method_exists($model, 'shift')) {
-            $shiftIds[] = $model->shift_id;
-
-            return $shiftIds;
+        // Direct shift relationship
+        if (method_exists($model, 'shift') && $model->shift_id) {
+            return [$model->shift_id];
         }
 
-        return $shiftIds;
+        return [];
     }
 
     /**
