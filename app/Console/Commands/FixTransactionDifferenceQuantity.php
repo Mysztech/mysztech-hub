@@ -24,10 +24,32 @@ class FixTransactionDifferenceQuantity extends Command
         $this->info($dryRun ? '=== DRY RUN MODE ===' : '=== FIXING DIFFERENCE QUANTITY ===');
         $this->newLine();
 
+        // Debug: Check what's in the database
+        $stockOutValue = TransactionTypeEnum::Out()->value;
+        $this->line("Looking for type = {$stockOutValue} (Stock Out) with positive difference_quantity");
+
+        // Count all Stock Out transactions first
+        $allStockOut = InventoryTransaction::where('type', $stockOutValue)->count();
+        $this->line("Total Stock Out transactions in database: {$allStockOut}");
+
+        // Count with positive difference_quantity
+        $positiveStockOut = InventoryTransaction::where('type', $stockOutValue)
+            ->where('difference_quantity', '>', 0)
+            ->count();
+        $this->line("Stock Out with positive difference_quantity: {$positiveStockOut}");
+
+        // Count with negative difference_quantity (correct)
+        $negativeStockOut = InventoryTransaction::where('type', $stockOutValue)
+            ->where('difference_quantity', '<', 0)
+            ->count();
+        $this->line("Stock Out with negative difference_quantity: {$negativeStockOut}");
+
+        $this->newLine();
+
         // Build query for transactions that need fixing
         // Stock Out transactions should have NEGATIVE difference_quantity
         // But POS bug stored them as POSITIVE
-        $query = InventoryTransaction::where('type', TransactionTypeEnum::Out())
+        $query = InventoryTransaction::where('type', $stockOutValue)
             ->where('difference_quantity', '>', 0); // Wrong: should be negative
 
         if ($specificInventoryId) {
