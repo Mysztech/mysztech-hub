@@ -2,10 +2,28 @@
 
 namespace App\Observers;
 
+use App\Enums\TransactionTypeEnum;
 use App\Models\InventoryTransaction;
 
 class InventoryTransactionObserver
 {
+    /**
+     * Handle the InventoryTransaction "creating" event.
+     * Fix difference_quantity sign for Stock Out/In transactions before saving.
+     */
+    public function creating(InventoryTransaction $inventoryTransaction): void
+    {
+        $this->fixDifferenceQuantitySign($inventoryTransaction);
+    }
+
+    /**
+     * Handle the InventoryTransaction "updating" event.
+     */
+    public function updating(InventoryTransaction $inventoryTransaction): void
+    {
+        $this->fixDifferenceQuantitySign($inventoryTransaction);
+    }
+
     /**
      * Handle the InventoryTransaction "created" event.
      */
@@ -58,5 +76,36 @@ class InventoryTransactionObserver
     public function forceDeleted(InventoryTransaction $inventoryTransaction): void
     {
         //
+    }
+
+    /**
+     * Ensure difference_quantity has the correct sign based on transaction type.
+     * Stock Out should always have NEGATIVE difference_quantity.
+     * Stock In should always have POSITIVE difference_quantity.
+     */
+    protected function fixDifferenceQuantitySign(InventoryTransaction $transaction): void
+    {
+        if ($transaction->difference_quantity === null) {
+            return;
+        }
+
+        $type = $transaction->type;
+        $differenceQty = (float) $transaction->difference_quantity;
+
+        // Stock Out: must be negative
+        if ($type === TransactionTypeEnum::Out() || $type == TransactionTypeEnum::Out()->value) {
+            if ($differenceQty > 0) {
+                $transaction->difference_quantity = -abs($differenceQty);
+            }
+        }
+
+        // Stock In: must be positive
+        if ($type === TransactionTypeEnum::In() || $type == TransactionTypeEnum::In()->value) {
+            if ($differenceQty < 0) {
+                $transaction->difference_quantity = abs($differenceQty);
+            }
+        }
+
+        // Adjustment: leave as-is (can be positive or negative based on count)
     }
 }
