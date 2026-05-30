@@ -98,8 +98,8 @@ class CreateItem extends CreateRecord
                 $item->save();
             } else {
                 $inventory = Inventory::createFromItem($item, $outletIds, null, $staff);
-                $this->record->inventory_id = $inventory->id;
-                $this->record->save();
+                $item->inventory_id = $inventory->id;
+                $item->save();
             }
         });
     }

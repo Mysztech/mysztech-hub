@@ -159,13 +159,29 @@ class Inventory extends Model
     }
 
     /**
-     * Create inventory from an Item (non-variant) or variant, and attach to outlets.
+     * Create or find inventory from an Item (non-variant) or variant, and sync to outlets.
+     * Uses firstOrCreate to prevent duplicate inventories with same name+company_id.
      */
     public static function createFromItem(Item $item, array $outletIds, ?array $variant = null, ?Staff $staff = null): self
     {
         $data = self::buildDataFromItem($item, $variant, $staff);
-        $inventory = self::create($data);
-        $inventory->outlets()->attach($outletIds);
+
+        // Use firstOrCreate to prevent duplicates based on name + company_id
+        $inventory = self::firstOrCreate(
+            [
+                'name' => $data['name'],
+                'company_id' => $data['company_id'],
+            ],
+            $data
+        );
+
+        // Re-enable inventory if it was disabled
+        if (!$inventory->is_enabled) {
+            $inventory->update(['is_enabled' => true]);
+        }
+
+        // Sync outlets (use sync to handle both new and existing inventories)
+        $inventory->outlets()->syncWithoutDetaching($outletIds);
 
         return $inventory;
     }

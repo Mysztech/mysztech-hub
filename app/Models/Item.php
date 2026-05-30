@@ -233,7 +233,23 @@ class Item extends Model
             }
             $inventoryIds = array_filter(array_column($this->variant_option_json, 'inventory_id'), fn($id) => !empty($id));
         } else {
-            $inventoryIds = $this->inventory_id ? [$this->inventory_id] : [];
+            // For non-variant items, also check if inventory exists by name (in case reference was lost)
+            $existingInventory = $this->inventory_id
+                ? Inventory::find($this->inventory_id)
+                : Inventory::where('name', $this->name)
+                ->where('company_id', $staff?->company_id)
+                ->first();
+
+            if ($existingInventory) {
+                // Restore the reference if it was lost
+                if ($this->inventory_id !== $existingInventory->id) {
+                    $this->inventory_id = $existingInventory->id;
+                    $this->save();
+                }
+                $inventoryIds = [$existingInventory->id];
+            } else {
+                $inventoryIds = [];
+            }
         }
 
         // If all variants need inventory OR no inventory exists at all, do first-time setup

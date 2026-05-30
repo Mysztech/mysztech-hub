@@ -434,8 +434,21 @@ class ItemImporter
         }
 
         // Enable tracking if requested
-        if ($item->tracking_enabled && !$item->inventory_id) {
-            $item->enableTracking();
+        if ($item->tracking_enabled) {
+            // Check if inventory already exists for this item
+            $hasInventory = $item->inventory_id;
+
+            // For variant items, check if any variant has inventory_id
+            if (!$hasInventory && !empty($item->variant_option_json)) {
+                $variantInventoryIds = array_filter(
+                    array_column($item->variant_option_json, 'inventory_id')
+                );
+                $hasInventory = !empty($variantInventoryIds);
+            }
+
+            if (!$hasInventory) {
+                $item->enableTracking();
+            }
         }
 
         return $actionType;
@@ -553,8 +566,3 @@ class ItemImporter
         ]);
     }
 }
-
-
-
-
-
