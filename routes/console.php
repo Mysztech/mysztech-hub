@@ -23,3 +23,5 @@ Schedule::command('deleted-pivots:prune')->daily()->at('01:00');
 Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('02:00');
 
 Schedule::command('app:check-access-control-expiry')->daily()->at('00:00');
+
+Schedule::command('inventory:recalculate-quantities --fix-transactions')->daily()->at('15:15');
