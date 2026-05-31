@@ -3,6 +3,7 @@
 namespace App\Observers;
 
 use App\Enums\TransactionTypeEnum;
+use App\Models\Inventory;
 use App\Models\InventoryTransaction;
 
 class InventoryTransactionObserver
@@ -43,10 +44,12 @@ class InventoryTransactionObserver
 
         // Update the inventory_outlet current_quantity to match stock_after
         if ($inventoryTransaction->outlet_id && $inventoryTransaction->stock_after !== null) {
-            //  dd($inventoryTransaction->outlet_id, $inventory->id);
             $inventory->outlets()->updateExistingPivot($inventoryTransaction->outlet_id, [
                 'current_quantity' => $inventoryTransaction->stock_after,
             ]);
+
+            // Update inventory total (sum of all outlet quantities)
+            $this->updateInventoryTotal($inventory);
         }
     }
 
@@ -55,7 +58,18 @@ class InventoryTransactionObserver
      */
     public function updated(InventoryTransaction $inventoryTransaction): void
     {
-        //
+        // If stock_after changed, update the pivot and inventory total
+        if ($inventoryTransaction->wasChanged('stock_after')) {
+            $inventory = $inventoryTransaction->inventory;
+
+            if ($inventoryTransaction->outlet_id && $inventoryTransaction->stock_after !== null) {
+                $inventory->outlets()->updateExistingPivot($inventoryTransaction->outlet_id, [
+                    'current_quantity' => $inventoryTransaction->stock_after,
+                ]);
+
+                $this->updateInventoryTotal($inventory);
+            }
+        }
     }
 
     /**
@@ -157,6 +171,18 @@ class InventoryTransactionObserver
         } else {
             // Stock In/Out: stock_after = quantity + difference_quantity
             $transaction->stock_after = $currentPivotQty + ($transaction->difference_quantity ?? 0);
+        }
+    }
+
+    /**
+     * Update the inventory's total current_quantity (sum of all outlet quantities).
+     */
+    protected function updateInventoryTotal(Inventory $inventory): void
+    {
+        $newTotal = $inventory->outlets()->sum('inventory_outlet.current_quantity');
+
+        if (abs(($inventory->current_quantity ?? 0) - $newTotal) > 0.001) {
+            $inventory->updateQuietly(['current_quantity' => $newTotal]);
         }
     }
 }
