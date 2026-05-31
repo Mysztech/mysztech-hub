@@ -136,22 +136,41 @@ class RecalculateInventoryQuantities extends Command
 
                 // Process transactions
                 foreach ($outletTransactions as $idx => $transaction) {
+                    $expectedQuantityBefore = $runningQuantity;
                     $expectedStockAfter = $runningQuantity + ($transaction->difference_quantity ?? 0);
-                    $hasIssue = abs(($transaction->stock_after ?? 0) - $expectedStockAfter) > 0.001;
+
+                    $quantityBeforeWrong = abs(($transaction->quantity ?? 0) - $expectedQuantityBefore) > 0.001;
+                    $stockAfterWrong = abs(($transaction->stock_after ?? 0) - $expectedStockAfter) > 0.001;
+                    $hasIssue = $quantityBeforeWrong || $stockAfterWrong;
 
                     $typeLabel = $transaction->type?->label ?? $transaction->type ?? 'Unknown';
 
                     // Log transaction details
-                    $this->log("    #{$idx} [{$typeLabel}] diff:{$transaction->difference_quantity} stock_after:{$transaction->stock_after}" . ($hasIssue ? " ⚠ expected:{$expectedStockAfter}" : ""));
+                    $logLine = "    #{$idx} [{$typeLabel}] diff:{$transaction->difference_quantity}";
+                    $logLine .= " qty_before:{$transaction->quantity}";
+                    $logLine .= " stock_after:{$transaction->stock_after}";
+                    if ($hasIssue) {
+                        $logLine .= " ⚠";
+                        if ($quantityBeforeWrong) {
+                            $logLine .= " qty_before_expected:{$expectedQuantityBefore}";
+                        }
+                        if ($stockAfterWrong) {
+                            $logLine .= " stock_after_expected:{$expectedStockAfter}";
+                        }
+                    }
+                    $this->log($logLine);
 
                     if ($hasIssue && $fixTransactions) {
                         $transactionIssues++;
                         if (!$dryRun) {
-                            $transaction->update(['stock_after' => $expectedStockAfter]);
+                            $transaction->update([
+                                'quantity' => $expectedQuantityBefore,
+                                'stock_after' => $expectedStockAfter,
+                            ]);
                         }
                     }
 
-                    $runningQuantity = $fixTransactions ? $expectedStockAfter : ($transaction->stock_after ?? $expectedStockAfter);
+                    $runningQuantity = $expectedStockAfter;
                 }
 
                 $calculatedQuantity = $runningQuantity;
