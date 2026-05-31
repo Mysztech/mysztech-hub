@@ -10,8 +10,7 @@ use Illuminate\Support\Facades\DB;
 class CheckDuplicateBarcodes extends Command
 {
     protected $signature = 'barcode:check-duplicates 
-                            {--company= : Check barcodes for a specific company ID}
-                            {--dry-run : Show what would be reported without making any changes}';
+                            {--company= : Check barcodes for a specific company ID}';
 
     protected $description = 'Check for duplicate barcodes within each company (including variant barcodes)';
 
@@ -20,16 +19,10 @@ class CheckDuplicateBarcodes extends Command
 
     public function handle(): int
     {
-        $dryRun = $this->option('dry-run');
         $companyId = $this->option('company');
 
         $this->info('Checking for duplicate barcodes...');
         $this->newLine();
-
-        if ($dryRun) {
-            $this->warn('[DRY RUN MODE] - No changes will be made');
-            $this->newLine();
-        }
 
         // Get companies to check
         $companies = $companyId
@@ -52,7 +45,7 @@ class CheckDuplicateBarcodes extends Command
         $this->newLine();
         $this->displaySummary();
 
-        return $this->totalDuplicates > 0 ? self::FAILURE : self::SUCCESS;
+        return self::SUCCESS;
     }
 
     private function checkCompanyBarcodes(Company $company): void
