@@ -75,4 +75,60 @@ class InventoryTransaction extends Model
     {
         return $this->belongsTo(Staff::class, 'performed_by_id');
     }
+
+    // ==================== Accessors ====================
+
+    /**
+     * Get the additions value (Stock In or positive Adjustment).
+     * Returns null if this transaction is a deduction.
+     */
+    public function getAdditionsAttribute(): ?float
+    {
+        // Stock In - use counted_quantity
+        if ($this->type === TransactionTypeEnum::In()) {
+            return (float) $this->counted_quantity;
+        }
+
+        // Stock Adjustment with positive difference
+        if ($this->type === TransactionTypeEnum::Adjustment() && $this->difference_quantity > 0) {
+            return (float) $this->difference_quantity;
+        }
+
+        return null;
+    }
+
+    /**
+     * Get the deductions value (Stock Out or negative Adjustment).
+     * Returns absolute value (positive number) or null if this transaction is an addition.
+     */
+    public function getDeductionsAttribute(): ?float
+    {
+        // Stock Out - use absolute value
+        if ($this->type === TransactionTypeEnum::Out()) {
+            return abs((float) $this->difference_quantity);
+        }
+
+        // Stock Adjustment with negative difference
+        if ($this->type === TransactionTypeEnum::Adjustment() && $this->difference_quantity < 0) {
+            return abs((float) $this->difference_quantity);
+        }
+
+        return null;
+    }
+
+    /**
+     * Check if this transaction is an addition (Stock In or positive Adjustment).
+     */
+    public function getIsAdditionAttribute(): bool
+    {
+        return $this->additions !== null;
+    }
+
+    /**
+     * Check if this transaction is a deduction (Stock Out or negative Adjustment).
+     */
+    public function getIsDeductionAttribute(): bool
+    {
+        return $this->deductions !== null;
+    }
 }
