@@ -20,8 +20,8 @@ class RecalculateInventoryQuantities extends Command
 
     protected $description = 'Recalculate inventory quantities based on transaction history';
 
-    protected $logFile;
     protected $logPath;
+    protected $logBuffer = [];
 
     public function handle(): int
     {
@@ -30,12 +30,11 @@ class RecalculateInventoryQuantities extends Command
         $specificItemId = $this->option('item');
         $fixTransactions = $this->option('fix-transactions');
 
-        // Setup log file
+        // Setup log file path (uses Storage facade for cloud compatibility)
         $this->logPath = 'logs/inventory-recalculate-' . now()->format('Y-m-d_His') . '.log';
-        $this->logFile = storage_path('app/' . $this->logPath);
 
         $this->info($dryRun ? '=== DRY RUN MODE ===' : '=== RECALCULATING INVENTORY QUANTITIES ===');
-        $this->info("Detailed log: storage/app/{$this->logPath}");
+        $this->info("Detailed log: {$this->logPath}");
         $this->newLine();
 
         $this->log("=== INVENTORY RECALCULATION LOG ===");
@@ -215,16 +214,38 @@ class RecalculateInventoryQuantities extends Command
         }
 
         $this->newLine();
-        $this->info("Full log: storage/app/{$this->logPath}");
+        $this->info("Full log: {$this->logPath}");
+
+        // Flush remaining log buffer
+        $this->flushLogBuffer();
 
         return self::SUCCESS;
     }
 
     /**
-     * Write a line to the log file.
+     * Buffer a log line. Flushes every 100 lines for efficiency.
      */
     protected function log(string $message): void
     {
-        file_put_contents($this->logFile, $message . PHP_EOL, FILE_APPEND);
+        $this->logBuffer[] = $message;
+
+        // Flush every 100 lines to reduce I/O operations
+        if (count($this->logBuffer) >= 100) {
+            $this->flushLogBuffer();
+        }
+    }
+
+    /**
+     * Flush the log buffer to storage.
+     */
+    protected function flushLogBuffer(): void
+    {
+        if (empty($this->logBuffer)) {
+            return;
+        }
+
+        $content = implode(PHP_EOL, $this->logBuffer) . PHP_EOL;
+        Storage::append($this->logPath, $content);
+        $this->logBuffer = [];
     }
 }
