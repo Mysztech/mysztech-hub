@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\TransactionTypeEnum;
 use App\Models\Inventory;
 use App\Models\InventoryTransaction;
 use App\Models\Item;
@@ -137,11 +138,28 @@ class RecalculateInventoryQuantities extends Command
                 // Process transactions
                 foreach ($outletTransactions as $idx => $transaction) {
                     $expectedQuantityBefore = $runningQuantity;
-                    $expectedStockAfter = $runningQuantity + ($transaction->difference_quantity ?? 0);
+
+                    // Get type value (handle both enum and raw value)
+                    $type = $transaction->type;
+                    $typeValue = $type instanceof TransactionTypeEnum ? $type->value : $type;
+
+                    // For Adjustment: stock_after = counted_quantity (the physical count)
+                    // For Stock In/Out: stock_after = quantity_before + difference_quantity
+                    if ($typeValue == TransactionTypeEnum::Adjustment()->value) {
+                        $countedQty = (float) ($transaction->counted_quantity ?? 0);
+                        $expectedStockAfter = $countedQty;
+                        $expectedDifferenceQty = $countedQty - $expectedQuantityBefore;
+
+                        $differenceWrong = abs(($transaction->difference_quantity ?? 0) - $expectedDifferenceQty) > 0.001;
+                    } else {
+                        $expectedStockAfter = $runningQuantity + ($transaction->difference_quantity ?? 0);
+                        $expectedDifferenceQty = $transaction->difference_quantity;
+                        $differenceWrong = false;
+                    }
 
                     $quantityBeforeWrong = abs(($transaction->quantity ?? 0) - $expectedQuantityBefore) > 0.001;
                     $stockAfterWrong = abs(($transaction->stock_after ?? 0) - $expectedStockAfter) > 0.001;
-                    $hasIssue = $quantityBeforeWrong || $stockAfterWrong;
+                    $hasIssue = $quantityBeforeWrong || $stockAfterWrong || $differenceWrong;
 
                     $typeLabel = $transaction->type?->label ?? $transaction->type ?? 'Unknown';
 
@@ -149,10 +167,16 @@ class RecalculateInventoryQuantities extends Command
                     $logLine = "    #{$idx} [{$typeLabel}] diff:{$transaction->difference_quantity}";
                     $logLine .= " qty_before:{$transaction->quantity}";
                     $logLine .= " stock_after:{$transaction->stock_after}";
+                    if ($typeValue == TransactionTypeEnum::Adjustment()->value) {
+                        $logLine .= " counted:{$transaction->counted_quantity}";
+                    }
                     if ($hasIssue) {
                         $logLine .= " ⚠";
                         if ($quantityBeforeWrong) {
                             $logLine .= " qty_before_expected:{$expectedQuantityBefore}";
+                        }
+                        if ($differenceWrong) {
+                            $logLine .= " diff_expected:{$expectedDifferenceQty}";
                         }
                         if ($stockAfterWrong) {
                             $logLine .= " stock_after_expected:{$expectedStockAfter}";
@@ -163,10 +187,15 @@ class RecalculateInventoryQuantities extends Command
                     if ($hasIssue && $fixTransactions) {
                         $transactionIssues++;
                         if (!$dryRun) {
-                            $transaction->update([
+                            $updateData = [
                                 'quantity' => $expectedQuantityBefore,
                                 'stock_after' => $expectedStockAfter,
-                            ]);
+                            ];
+                            // For Adjustment, also fix difference_quantity
+                            if ($typeValue == TransactionTypeEnum::Adjustment()->value) {
+                                $updateData['difference_quantity'] = $expectedDifferenceQty;
+                            }
+                            $transaction->update($updateData);
                         }
                     }
 

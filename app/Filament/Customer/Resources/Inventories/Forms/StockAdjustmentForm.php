@@ -225,7 +225,7 @@ class StockAdjustmentForm
 
                 // Update inventory total and last cost
                 $inventory->forceFill([
-                    'current_quantity' => $inventory->outlets()->sum('current_quantity'),
+                    'current_quantity' => $inventory->outlets()->sum('inventory_outlet.current_quantity'),
                     'last_cost' => $transaction->unit_cost ?? $inventory->last_cost,
                     'updated_by_id' => $staff->id,
                 ])->save();

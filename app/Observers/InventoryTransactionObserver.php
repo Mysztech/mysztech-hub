@@ -9,11 +9,15 @@ class InventoryTransactionObserver
 {
     /**
      * Handle the InventoryTransaction "creating" event.
-     * Fix difference_quantity sign for Stock Out/In transactions before saving.
+     * Fix difference_quantity sign and recalculate quantity/stock_after based on actual pivot value.
      */
     public function creating(InventoryTransaction $inventoryTransaction): void
     {
+        // Step 1: Fix the difference_quantity sign
         $this->fixDifferenceQuantitySign($inventoryTransaction);
+
+        // Step 2: Recalculate quantity (before) and stock_after based on actual current pivot quantity
+        $this->recalculateQuantities($inventoryTransaction);
     }
 
     /**
@@ -110,5 +114,49 @@ class InventoryTransactionObserver
         }
 
         // Adjustment: leave as-is (can be positive or negative based on count)
+    }
+
+    /**
+     * Recalculate quantity (before) and stock_after based on actual current pivot quantity.
+     * This ensures transactions always reflect the true inventory state.
+     */
+    protected function recalculateQuantities(InventoryTransaction $transaction): void
+    {
+        // Skip if no outlet_id or inventory_id
+        if (!$transaction->outlet_id || !$transaction->inventory_id) {
+            return;
+        }
+
+        // Get the actual current quantity from the pivot table
+        $inventory = $transaction->inventory;
+        if (!$inventory) {
+            return;
+        }
+
+        $currentPivotQty = $inventory->outlets()
+            ->where('outlet_id', $transaction->outlet_id)
+            ->first()
+            ?->pivot
+            ?->current_quantity ?? 0;
+
+        // Update quantity (before) to match actual current pivot quantity
+        $transaction->quantity = $currentPivotQty;
+
+        // Get the type value
+        $type = $transaction->type;
+        $typeValue = $type instanceof TransactionTypeEnum ? $type->value : $type;
+
+        // For Stock Adjustment: stock_after = counted_quantity (the physical count)
+        // For Stock In/Out: stock_after = quantity + difference_quantity
+        if ($typeValue == TransactionTypeEnum::Adjustment()->value) {
+            // Adjustment: stock_after is the counted quantity
+            $countedQty = (float) ($transaction->counted_quantity ?? 0);
+            $transaction->stock_after = $countedQty;
+            // Recalculate difference_quantity based on corrected before value
+            $transaction->difference_quantity = $countedQty - $currentPivotQty;
+        } else {
+            // Stock In/Out: stock_after = quantity + difference_quantity
+            $transaction->stock_after = $currentPivotQty + ($transaction->difference_quantity ?? 0);
+        }
     }
 }

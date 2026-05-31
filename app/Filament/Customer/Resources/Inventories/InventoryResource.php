@@ -76,7 +76,8 @@ class InventoryResource extends Resource
                     ->sortable(),
 
                 TextColumn::make('current_quantity')
-                    ->label('Quantity')
+                    ->label('Quantity From All Outlets')
+                    ->wrapHeader()
                     ->numeric()
                     ->toggleable()
                     ->alignCenter()

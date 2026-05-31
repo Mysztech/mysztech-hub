@@ -114,7 +114,7 @@ class Inventory extends Model
 
         // Note: inventory_outlet.current_quantity is automatically updated by InventoryTransactionObserver
 
-        $this->current_quantity = $this->outlets()->sum('current_quantity');
+        $this->current_quantity = $this->outlets()->sum('inventory_outlet.current_quantity');
         $this->updated_by_id = Auth::user()->staff->id;
         $this->save();
     }
