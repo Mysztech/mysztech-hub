@@ -92,15 +92,18 @@ class InventoryTransactionObserver
         $type = $transaction->type;
         $differenceQty = (float) $transaction->difference_quantity;
 
+        // Handle both enum instance and raw value (from POS sync)
+        $typeValue = $type instanceof TransactionTypeEnum ? $type->value : $type;
+
         // Stock Out: must be negative
-        if ($type === TransactionTypeEnum::Out() || $type == TransactionTypeEnum::Out()->value) {
+        if ($typeValue == TransactionTypeEnum::Out()->value) {
             if ($differenceQty > 0) {
                 $transaction->difference_quantity = -abs($differenceQty);
             }
         }
 
         // Stock In: must be positive
-        if ($type === TransactionTypeEnum::In() || $type == TransactionTypeEnum::In()->value) {
+        if ($typeValue == TransactionTypeEnum::In()->value) {
             if ($differenceQty < 0) {
                 $transaction->difference_quantity = abs($differenceQty);
             }
