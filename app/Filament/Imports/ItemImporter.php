@@ -8,10 +8,12 @@ use App\Models\Outlet;
 use App\Models\Tax;
 use App\Models\Modifier;
 use App\Models\ItemRepresentation;
+use App\Rules\UniqueBarcodeInCompany;
 use Filament\Actions\Imports\Models\Import;
 use Filament\Actions\Imports\Models\FailedImportRow;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Symfony\Component\Uid\Ulid;
 
 class ItemImporter
@@ -290,6 +292,9 @@ class ItemImporter
             $itemData['variant_option_json'] = $variants;
         }
 
+        // Validate barcodes before creating/updating
+        $this->validateBarcodes($barcode, $variants, $existingItem, $companyId, $firstRow['row_number'] ?? 0);
+
         // Create or update item - collect changes but don't log yet
         $actionType = 'created';
         $fieldChanges = [];
@@ -564,5 +569,65 @@ class ItemImporter
             'data' => ['type' => 'warning'],
             'validation_error' => "Row {$rowNumber} WARNING: {$message}",
         ]);
+    }
+
+    /**
+     * Validate barcodes to prevent duplicates across the company
+     */
+    protected function validateBarcodes($mainBarcode, array $variants, $existingItem, $companyId, $rowNumber): void
+    {
+        $errors = [];
+
+        // Validate main item barcode
+        if (!empty($mainBarcode)) {
+            $validator = Validator::make(
+                ['barcode' => $mainBarcode],
+                ['barcode' => [new UniqueBarcodeInCompany($companyId, $existingItem?->id, 'items')]]
+            );
+
+            if ($validator->fails()) {
+                $errors[] = "Item barcode '{$mainBarcode}': " . $validator->errors()->first('barcode');
+            }
+
+            // Check if main barcode conflicts with any variant barcode in the import
+            foreach ($variants as $variant) {
+                if (!empty($variant['barcode']) && $variant['barcode'] === $mainBarcode) {
+                    $errors[] = "Item barcode '{$mainBarcode}' cannot be the same as variant barcode (variant: {$variant['name']})";
+                    break;
+                }
+            }
+        }
+
+        // Validate variant barcodes
+        $variantBarcodes = [];
+        foreach ($variants as $index => $variant) {
+            $variantBarcode = $variant['barcode'] ?? '';
+
+            if (empty($variantBarcode)) {
+                continue;
+            }
+
+            // Check for duplicate variant barcodes within the import
+            if (isset($variantBarcodes[$variantBarcode])) {
+                $errors[] = "Variant barcode '{$variantBarcode}' is used multiple times in this import (variant: {$variant['name']})";
+                continue;
+            }
+            $variantBarcodes[$variantBarcode] = true;
+
+            // Validate against existing barcodes in the company
+            $validator = Validator::make(
+                ['barcode' => $variantBarcode],
+                ['barcode' => [new UniqueBarcodeInCompany($companyId, $existingItem?->id, 'items')]]
+            );
+
+            if ($validator->fails()) {
+                $errors[] = "Variant barcode '{$variantBarcode}' (variant: {$variant['name']}): " . $validator->errors()->first('barcode');
+            }
+        }
+
+        // Throw exception if any validation errors found
+        if (!empty($errors)) {
+            throw new \Exception("Barcode validation failed:\n" . implode("\n", $errors));
+        }
     }
 }
