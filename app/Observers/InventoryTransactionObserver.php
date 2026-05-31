@@ -27,6 +27,11 @@ class InventoryTransactionObserver
     public function updating(InventoryTransaction $inventoryTransaction): void
     {
         $this->fixDifferenceQuantitySign($inventoryTransaction);
+
+        // If difference_quantity was changed, recalculate total_cost
+        if ($inventoryTransaction->isDirty('difference_quantity')) {
+            $this->recalculateTotalCost($inventoryTransaction);
+        }
     }
 
     /**
@@ -97,37 +102,43 @@ class InventoryTransactionObserver
     }
 
     /**
-     * Ensure difference_quantity has the correct sign based on transaction type.
-     * Stock Out should always have NEGATIVE difference_quantity.
-     * Stock In should always have POSITIVE difference_quantity.
+     * Ensure difference_quantity has the correct sign and magnitude based on transaction type.
+     * Stock In: difference_quantity = +counted_quantity
+     * Stock Out: difference_quantity = -counted_quantity
+     * Adjustment: leave as-is (handled in recalculateQuantities)
      */
     protected function fixDifferenceQuantitySign(InventoryTransaction $transaction): void
     {
-        if ($transaction->difference_quantity === null) {
-            return;
-        }
-
         $type = $transaction->type;
-        $differenceQty = (float) $transaction->difference_quantity;
 
         // Handle both enum instance and raw value (from POS sync)
         $typeValue = $type instanceof TransactionTypeEnum ? $type->value : $type;
 
-        // Stock Out: must be negative
+        $countedQty = (float) ($transaction->counted_quantity ?? 0);
+
+        // Stock Out: difference_quantity = -counted_quantity
         if ($typeValue == TransactionTypeEnum::Out()->value) {
-            if ($differenceQty > 0) {
-                $transaction->difference_quantity = -abs($differenceQty);
+            if ($countedQty > 0) {
+                // Use counted_quantity as source of truth
+                $transaction->difference_quantity = -$countedQty;
+            } elseif ($transaction->difference_quantity !== null && (float) $transaction->difference_quantity > 0) {
+                // Fallback: fix sign if counted_quantity not available
+                $transaction->difference_quantity = -abs((float) $transaction->difference_quantity);
             }
         }
 
-        // Stock In: must be positive
+        // Stock In: difference_quantity = +counted_quantity
         if ($typeValue == TransactionTypeEnum::In()->value) {
-            if ($differenceQty < 0) {
-                $transaction->difference_quantity = abs($differenceQty);
+            if ($countedQty > 0) {
+                // Use counted_quantity as source of truth
+                $transaction->difference_quantity = $countedQty;
+            } elseif ($transaction->difference_quantity !== null && (float) $transaction->difference_quantity < 0) {
+                // Fallback: fix sign if counted_quantity not available
+                $transaction->difference_quantity = abs((float) $transaction->difference_quantity);
             }
         }
 
-        // Adjustment: leave as-is (can be positive or negative based on count)
+        // Adjustment: leave as-is (recalculated in recalculateQuantities based on counted - before)
     }
 
     /**
@@ -172,6 +183,21 @@ class InventoryTransactionObserver
             // Stock In/Out: stock_after = quantity + difference_quantity
             $transaction->stock_after = $currentPivotQty + ($transaction->difference_quantity ?? 0);
         }
+
+        // Recalculate total_cost based on corrected difference_quantity
+        $this->recalculateTotalCost($transaction);
+    }
+
+    /**
+     * Recalculate total_cost based on unit_cost and difference_quantity.
+     * Formula: total_cost = unit_cost × |difference_quantity|
+     */
+    protected function recalculateTotalCost(InventoryTransaction $transaction): void
+    {
+        $unitCost = (float) ($transaction->unit_cost ?? 0);
+        $differenceQty = abs((float) ($transaction->difference_quantity ?? 0));
+
+        $transaction->total_cost = $unitCost * $differenceQty;
     }
 
     /**

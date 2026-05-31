@@ -143,19 +143,29 @@ class RecalculateInventoryQuantities extends Command
                     $type = $transaction->type;
                     $typeValue = $type instanceof TransactionTypeEnum ? $type->value : $type;
 
-                    // For Adjustment: stock_after = counted_quantity (the physical count)
-                    // For Stock In/Out: stock_after = quantity_before + difference_quantity
+                    // For Adjustment: stock_after = counted_quantity, difference = counted - before
+                    // For Stock In: difference_quantity = +counted_quantity, stock_after = before + counted
+                    // For Stock Out: difference_quantity = -counted_quantity, stock_after = before - counted
+                    $countedQty = (float) ($transaction->counted_quantity ?? 0);
+
                     if ($typeValue == TransactionTypeEnum::Adjustment()->value) {
-                        $countedQty = (float) ($transaction->counted_quantity ?? 0);
                         $expectedStockAfter = $countedQty;
                         $expectedDifferenceQty = $countedQty - $expectedQuantityBefore;
-
-                        $differenceWrong = abs(($transaction->difference_quantity ?? 0) - $expectedDifferenceQty) > 0.001;
+                    } elseif ($typeValue == TransactionTypeEnum::In()->value) {
+                        // Stock In: difference = +counted_quantity
+                        $expectedDifferenceQty = $countedQty > 0 ? $countedQty : abs((float) ($transaction->difference_quantity ?? 0));
+                        $expectedStockAfter = $runningQuantity + $expectedDifferenceQty;
+                    } elseif ($typeValue == TransactionTypeEnum::Out()->value) {
+                        // Stock Out: difference = -counted_quantity
+                        $expectedDifferenceQty = $countedQty > 0 ? -$countedQty : -abs((float) ($transaction->difference_quantity ?? 0));
+                        $expectedStockAfter = $runningQuantity + $expectedDifferenceQty;
                     } else {
-                        $expectedStockAfter = $runningQuantity + ($transaction->difference_quantity ?? 0);
-                        $expectedDifferenceQty = $transaction->difference_quantity;
-                        $differenceWrong = false;
+                        // Unknown type: use existing values
+                        $expectedDifferenceQty = $transaction->difference_quantity ?? 0;
+                        $expectedStockAfter = $runningQuantity + $expectedDifferenceQty;
                     }
+
+                    $differenceWrong = abs(($transaction->difference_quantity ?? 0) - $expectedDifferenceQty) > 0.001;
 
                     $quantityBeforeWrong = abs(($transaction->quantity ?? 0) - $expectedQuantityBefore) > 0.001;
                     $stockAfterWrong = abs(($transaction->stock_after ?? 0) - $expectedStockAfter) > 0.001;
@@ -163,13 +173,18 @@ class RecalculateInventoryQuantities extends Command
 
                     $typeLabel = $transaction->type?->label ?? $transaction->type ?? 'Unknown';
 
+                    // Calculate expected total_cost
+                    $unitCost = (float) ($transaction->unit_cost ?? 0);
+                    $expectedTotalCost = $unitCost * abs((float) $expectedDifferenceQty);
+                    $totalCostWrong = abs(($transaction->total_cost ?? 0) - $expectedTotalCost) > 0.001;
+                    $hasIssue = $hasIssue || $totalCostWrong;
+
                     // Log transaction details
                     $logLine = "    #{$idx} [{$typeLabel}] diff:{$transaction->difference_quantity}";
                     $logLine .= " qty_before:{$transaction->quantity}";
                     $logLine .= " stock_after:{$transaction->stock_after}";
-                    if ($typeValue == TransactionTypeEnum::Adjustment()->value) {
-                        $logLine .= " counted:{$transaction->counted_quantity}";
-                    }
+                    $logLine .= " total_cost:{$transaction->total_cost}";
+                    $logLine .= " counted:{$transaction->counted_quantity}";
                     if ($hasIssue) {
                         $logLine .= " ⚠";
                         if ($quantityBeforeWrong) {
@@ -181,6 +196,9 @@ class RecalculateInventoryQuantities extends Command
                         if ($stockAfterWrong) {
                             $logLine .= " stock_after_expected:{$expectedStockAfter}";
                         }
+                        if ($totalCostWrong) {
+                            $logLine .= " total_cost_expected:{$expectedTotalCost}";
+                        }
                     }
                     $this->log($logLine);
 
@@ -190,11 +208,13 @@ class RecalculateInventoryQuantities extends Command
                             $updateData = [
                                 'quantity' => $expectedQuantityBefore,
                                 'stock_after' => $expectedStockAfter,
+                                'difference_quantity' => $expectedDifferenceQty,
                             ];
-                            // For Adjustment, also fix difference_quantity
-                            if ($typeValue == TransactionTypeEnum::Adjustment()->value) {
-                                $updateData['difference_quantity'] = $expectedDifferenceQty;
-                            }
+                            // Recalculate total_cost based on corrected difference_quantity
+                            $unitCost = (float) ($transaction->unit_cost ?? 0);
+                            $finalDifferenceQty = $updateData['difference_quantity'] ?? $transaction->difference_quantity ?? 0;
+                            $updateData['total_cost'] = $unitCost * abs((float) $finalDifferenceQty);
+
                             $transaction->update($updateData);
                         }
                     }
