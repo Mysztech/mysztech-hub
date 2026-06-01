@@ -77,6 +77,13 @@ class InventoryTransactionResource extends Resource
                     })
                     ->toggleable(),
 
+                TextColumn::make('inventory.barcode')
+                    ->label('Barcode')
+                    ->alignCenter()
+                    ->searchable()
+                    ->toggleable()
+                    ->default('—'),
+
                 TextColumn::make('supplier.name')
                     ->label('Supplier')
                     ->sortable()
