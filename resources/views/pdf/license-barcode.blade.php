@@ -190,7 +190,7 @@
         <!-- Instructions -->
         <div class="instructions">
             <p>
-                <strong>⚠️ Important:</strong> This license key is confidential and should not be shared with
+                <strong>Important:</strong> This license key is confidential and should not be shared with
                 unauthorized personnel.
                 If you believe your license key has been compromised, please contact your system administrator
                 immediately.
@@ -201,7 +201,7 @@
         <div class="footer">
             <p><strong>Document Generated:</strong> {{ $date }}</p>
             <p>This is an official system-generated document.</p>
-            <p>&copy; {{ date('Y') }} Company Management System. All rights reserved.</p>
+            <p>&copy; {{ date('Y') }} {{ config('app.name') }}. All rights reserved.</p>
         </div>
     </div>
 </body>
