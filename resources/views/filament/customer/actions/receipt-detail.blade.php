@@ -11,38 +11,28 @@
         <p class="text-xs text-gray-600 dark:text-gray-400">Welcome to {{ config('app.name', 'Mahiran Cafe') }}</p>
     </div>
 
-    @if ($record->show_uuid || $record->formatted_date)
-        <div class="border-dotted border-t border-gray-400 dark:border-gray-600 my-3"></div>
-    @endif
+    <div class="border-dotted border-t border-gray-400 dark:border-gray-600 my-3"></div>
 
-    {{-- Receipt ID and Date --}}
-    <div class="grid grid-cols-2 gap-2 text-xs text-gray-700 dark:text-gray-300 mb-3">
+    {{-- Receipt ID and Date Section --}}
+    <div class="text-xs text-gray-700 dark:text-gray-300 space-y-2 mb-3">
         @if ($record->show_uuid)
-            <div>
-                <span class="font-semibold">Receipt ID</span>
-                <p>{{ $record->show_uuid }}</p>
+            <div class="flex justify-between">
+                <span>Receipt ID</span>
+                <span class="font-semibold">{{ $record->show_uuid }}</span>
             </div>
         @endif
         @if ($record->formatted_date)
-            <div class="{{ $record->show_uuid ? 'text-right' : '' }}">
-                <span class="font-semibold">Date</span>
-                <p>{{ $record->formatted_date }}</p>
+            <div class="flex justify-between">
+                <span>Date</span>
+                <span class="font-semibold">{{ $record->formatted_date }}</span>
             </div>
         @endif
     </div>
 
-    @if (
-        $record->running_number ||
-            $record->pos_device_name ||
-            ($record->staff && $record->staff->user && $record->staff->user->name) ||
-            ($record->orderedBy && $record->orderedBy->user && $record->orderedBy->user->name) ||
-            $record->order_option ||
-            $record->payment_type)
-        <div class="border-dotted border-t border-gray-400 dark:border-gray-600 my-3"></div>
-    @endif
+    <div class="border-dotted border-t border-gray-400 dark:border-gray-600 my-3"></div>
 
     {{-- Order Details --}}
-    <div class="text-xs text-gray-700 dark:text-gray-300 space-y-1 mb-3">
+    <div class="text-xs text-gray-700 dark:text-gray-300 space-y-2 mb-3">
         @if ($record->running_number)
             <div class="flex justify-between">
                 <span>Order #</span>
@@ -71,6 +61,12 @@
             <div class="flex justify-between">
                 <span>Order Option</span>
                 <span class="font-semibold">{{ $record->order_option }}</span>
+            </div>
+        @endif
+        @if ($record->table_name)
+            <div class="flex justify-between">
+                <span>Table</span>
+                <span class="font-semibold">{{ $record->table_name }}</span>
             </div>
         @endif
         @if ($record->payment_type)
