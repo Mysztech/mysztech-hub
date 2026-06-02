@@ -26,14 +26,30 @@
         }
 
         .info-row {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 8px;
+            display: table;
+            width: 100%;
+            margin-bottom: 4px;
             font-size: 12px;
             color: #374151;
         }
 
-        .info-row span:last-child {
+        .info-row span {
+            display: table-cell;
+        }
+
+        .info-row .label {
+            width: 40%;
+            text-align: left;
+        }
+
+        .info-row .colon {
+            width: 5%;
+            text-align: center;
+        }
+
+        .info-row .value {
+            width: 55%;
+            text-align: right;
             font-weight: 600;
         }
 
@@ -120,31 +136,6 @@
             margin-bottom: 16px;
         }
 
-        .split-payment-item {
-            display: flex;
-            align-items: center;
-            margin-bottom: 8px;
-        }
-
-        .split-payment-number {
-            width: 20px;
-            height: 20px;
-            background: #dbeafe;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin-right: 8px;
-            font-size: 11px;
-            font-weight: 600;
-            color: #1d4ed8;
-        }
-
-        .split-payment-item span:last-child {
-            margin-left: auto;
-            font-weight: 600;
-        }
-
         .footer {
             text-align: center;
             margin-top: 20px;
@@ -200,14 +191,16 @@
         {{-- Receipt ID and Date Section --}}
         @if ($receipt->show_uuid)
             <div class="info-row">
-                <span>Receipt ID</span>
-                <span>{{ $receipt->show_uuid }}</span>
+                <span class="label">Receipt ID</span>
+                <span class="colon">:</span>
+                <span class="value">{{ $receipt->show_uuid }}</span>
             </div>
         @endif
         @if ($receipt->formatted_date)
             <div class="info-row">
-                <span>Date</span>
-                <span>{{ $receipt->formatted_date }}</span>
+                <span class="label">Date</span>
+                <span class="colon">:</span>
+                <span class="value">{{ $receipt->formatted_date }}</span>
             </div>
         @endif
 
@@ -216,46 +209,54 @@
         {{-- Order Details --}}
         @if ($receipt->running_number)
             <div class="info-row">
-                <span>Order #</span>
-                <span>{{ $receipt->running_number }}</span>
-            </div>
-        @endif
-        @if ($receipt->remarks)
-            <div class="info-row">
-                <span>Remarks</span>
-                <span>{{ $receipt->remarks }}</span>
-            </div>
-        @endif
-        <div class="info-row">
-            <span>Cashier</span>
-            <span>{{ $receipt->staff_name ?? '' }}</span>
-        </div>
-        <div class="info-row">
-            <span>Ordered By</span>
-            <span>{{ $receipt->ordered_by_staff_name ?? '' }}</span>
-        </div>
-        @if ($receipt->customer_name)
-            <div class="info-row">
-                <span>Customer</span>
-                <span>{{ $receipt->customer_name }}</span>
-            </div>
-        @endif
-        @if ($receipt->order_option)
-            <div class="info-row">
-                <span>Order Option</span>
-                <span>{{ $receipt->order_option }}</span>
+                <span class="label">Order #</span>
+                <span class="colon">:</span>
+                <span class="value">{{ $receipt->running_number }}</span>
             </div>
         @endif
         @if ($receipt->table_name)
             <div class="info-row">
-                <span>Table</span>
-                <span>{{ $receipt->table_name }}</span>
+                <span class="label">Element</span>
+                <span class="colon">:</span>
+                <span class="value">{{ $receipt->table_name }}</span>
+            </div>
+        @endif
+        <div class="info-row">
+            <span class="label">Cashier</span>
+            <span class="colon">:</span>
+            <span class="value">{{ $receipt->staff_name ?? '' }}</span>
+        </div>
+        <div class="info-row">
+            <span class="label">Ordered By</span>
+            <span class="colon">:</span>
+            <span class="value">{{ $receipt->ordered_by_staff_name ?? '' }}</span>
+        </div>
+        @if ($receipt->customer_name)
+            <div class="info-row">
+                <span class="label">Customer</span>
+                <span class="colon">:</span>
+                <span class="value">{{ $receipt->customer_name }}</span>
+            </div>
+        @endif
+        @if ($receipt->order_option)
+            <div class="info-row">
+                <span class="label">Order Option</span>
+                <span class="colon">:</span>
+                <span class="value">{{ $receipt->order_option }}</span>
             </div>
         @endif
         @if ($receipt->payment_type)
             <div class="info-row">
-                <span>Payment Type</span>
-                <span>{{ $receipt->payment_type }}</span>
+                <span class="label">Payment Type</span>
+                <span class="colon">:</span>
+                <span class="value">{{ $receipt->payment_type }}</span>
+            </div>
+        @endif
+        @if ($receipt->remarks)
+            <div class="info-row">
+                <span class="label">Remarks</span>
+                <span class="colon">:</span>
+                <span class="value">{{ $receipt->remarks }}</span>
             </div>
         @endif
 
@@ -448,12 +449,13 @@
             <div class="divider"></div>
 
             <div style="font-size: 12px; color: #374151; margin-bottom: 12px;">
-                <p style="font-weight: 600; margin-bottom: 8px;">Split Payment:</p>
+                <p style="font-weight: 600; margin-bottom: 8px; text-align: center;">Payment Breakdown</p>
+                <div class="divider"></div>
                 @foreach ($receipt->split_amount['payments'] as $payment)
-                    <div class="split-payment-item">
-                        <div class="split-payment-number">{{ $loop->iteration }}</div>
-                        <span>{{ $payment['payment_type'] ?? 'Payment' }}</span>
-                        <span>{{ number_format($payment['amount'] ?? 0, 2) }}</span>
+                    <div class="info-row">
+                        <span class="label">{{ $loop->iteration }}. {{ $payment['payment_type'] ?? 'Payment' }}</span>
+                        <span class="colon">:</span>
+                        <span class="value">RM {{ number_format($payment['amount'] ?? 0, 2) }}</span>
                     </div>
                 @endforeach
             </div>
