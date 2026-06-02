@@ -77,6 +77,7 @@ class Receipt extends Model
         'order_start_time' => 'datetime',
         'order_end_time' => 'datetime',
         'duration' => 'integer',
+        'split_amount' => 'array',
 
     ];
 
