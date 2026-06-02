@@ -158,10 +158,10 @@
 
 <body>
     <div class="receipt-container">
-        {{-- Logo from Receipt Settings --}}
-        @if (!empty($receiptSetting?->emailed_logo))
+        {{-- Logo from Receipt Settings (printed logo) --}}
+        @if (!empty($receiptSetting?->printed_logo))
             @php
-                $logoUrl = Storage::disk('receipt')->url($receiptSetting->emailed_logo);
+                $logoUrl = Storage::disk('receipt')->url($receiptSetting->printed_logo);
                 $logoData = null;
                 $logoMime = 'image/png';
 
@@ -226,18 +226,14 @@
                 <span>{{ $receipt->remarks }}</span>
             </div>
         @endif
-        @if ($receipt->staff && $receipt->staff->user && $receipt->staff->user->name)
-            <div class="info-row">
-                <span>Cashier</span>
-                <span>{{ $receipt->staff->user->name }}</span>
-            </div>
-        @endif
-        @if ($receipt->orderedBy && $receipt->orderedBy->user && $receipt->orderedBy->user->name)
-            <div class="info-row">
-                <span>Ordered By</span>
-                <span>{{ $receipt->orderedBy->user->name }}</span>
-            </div>
-        @endif
+        <div class="info-row">
+            <span>Cashier</span>
+            <span>{{ $receipt->staff_name ?? '' }}</span>
+        </div>
+        <div class="info-row">
+            <span>Ordered By</span>
+            <span>{{ $receipt->ordered_by_staff_name ?? '' }}</span>
+        </div>
         @if ($receipt->customer_name)
             <div class="info-row">
                 <span>Customer</span>
@@ -252,7 +248,7 @@
         @endif
         @if ($receipt->table_name)
             <div class="info-row">
-                <span>Element</span>
+                <span>Table</span>
                 <span>{{ $receipt->table_name }}</span>
             </div>
         @endif
@@ -285,7 +281,8 @@
                     <td class="col-qty text-center">{{ $item->formatted_quantity ?? $item->quantity }}</td>
                     <td class="col-price text-right">{{ number_format($item->price ?? $item->unit_price, 2) }}</td>
                     <td class="col-total text-right">
-                        {{ number_format(($item->price ?? $item->unit_price) * $item->quantity, 2) }}</td>
+                        {{ number_format($item->gross_amount ?? ($item->price ?? $item->unit_price) * $item->quantity, 2) }}
+                    </td>
                 </tr>
             </table>
             {{-- Variants --}}
@@ -296,7 +293,7 @@
             @if ($item->modifiers != null)
                 @foreach ($item->modifiers as $modifier)
                     <div class="item-note">
-                        Add On {{ $modifier['name'] }}:
+                        {{ $modifier['name'] }}:
                         {{ implode(', ', array_map(fn($opt) => $opt['name'], $modifier['modifier_options'])) }}
                     </div>
                 @endforeach
@@ -304,6 +301,10 @@
             {{-- Comment --}}
             @if ($item->comment)
                 <div class="item-note">Note: {{ $item->comment }}</div>
+            @endif
+            {{-- Dashed line after each item except the last --}}
+            @if (!$loop->last)
+                <div class="divider" style="margin: 8px 0;"></div>
             @endif
         @endforeach
 
@@ -316,7 +317,7 @@
                 <span>{{ number_format($receipt->gross_sale, 2) }}</span>
             </div>
 
-            @if ($receipt->adjusted_price > 0)
+            @if (($receipt->adjusted_price ?? 0) != 0)
                 <div class="totals-row">
                     <span>Adjustment</span>
                     <span>-{{ number_format($receipt->adjusted_price, 2) }}</span>
@@ -458,14 +459,27 @@
             </div>
         @endif
 
+        {{-- E-Invoice QR Code Section --}}
+        @if (!empty($receipt->e_invoice_url))
+            <div style="text-align: center; margin-bottom: 12px; font-size: 11px;">
+                <div style="margin-bottom: 8px;">Please scan the QR code below for LHDN E-Invoice request. E-invoice
+                    self request must be made within the current month.</div>
+                <div style="margin-bottom: 8px;">
+                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data={{ urlencode($receipt->e_invoice_url) }}"
+                        width="100" height="100" alt="E-Invoice QR Code">
+                </div>
+                <div style="font-size: 10px; word-break: break-all;">{{ $receipt->e_invoice_url }}</div>
+            </div>
+        @endif
+
         <div class="footer">
             @if (!empty($receiptSetting?->footer))
                 <div>{!! $receiptSetting->footer !!}</div>
             @else
-                <div>Thank you for your business!</div>
+                <div>Thank you!</div>
             @endif
 
-            <div style="margin-top: 8px;">Generated on {{ now()->format('d-m-Y h:i A') }}</div>
+            <div style="margin-top: 8px;">{{ now()->format('d/m/Y h:i A') }}</div>
         </div>
 
     </div>
