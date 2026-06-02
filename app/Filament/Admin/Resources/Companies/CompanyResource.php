@@ -25,6 +25,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
+use Picqer\Barcode\BarcodeGeneratorPNG;
+use Illuminate\Support\Facades\Response;
 
 class CompanyResource extends Resource
 {
@@ -96,7 +98,7 @@ class CompanyResource extends Resource
                             //     $groups = array_slice($groups, 0, 4);
                             //     return implode('-', $groups);
                             // })
-                            ->suffixAction(
+                            ->suffixActions([
                                 Action::make('generateKey')
                                     ->icon('heroicon-m-arrow-path-rounded-square')
                                     ->action(function (Set $set, $state) {
@@ -105,8 +107,32 @@ class CompanyResource extends Resource
                                             $key = Helper::GenerateLicenseKey(5, 4);
                                         }
                                         $set('license_key', $key);
-                                    })
-                            ),
+                                    }),
+                                Action::make('downloadBarcode')
+                                    ->icon('heroicon-o-arrow-down-tray')
+                                    ->label('Download Barcode')
+                                    ->action(function ($state) {
+                                        if (empty($state)) {
+                                            \Filament\Notifications\Notification::make()
+                                                ->title('No license key')
+                                                ->body('Please enter or generate a license key first.')
+                                                ->warning()
+                                                ->send();
+                                            return;
+                                        }
+
+                                        $generator = new BarcodeGeneratorPNG();
+                                        $barcode = $generator->getBarcode($state, $generator::TYPE_CODE_128);
+
+                                        $filename = 'license-key-' . str_replace('-', '', $state) . '.png';
+
+                                        return Response::streamDownload(function () use ($barcode) {
+                                            echo $barcode;
+                                        }, $filename, [
+                                            'Content-Type' => 'image/png',
+                                        ]);
+                                    }),
+                            ]),
                     ]),
 
                 Section::make('Login Details')

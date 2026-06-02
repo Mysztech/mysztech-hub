@@ -31,6 +31,7 @@
         "maatwebsite/excel": "*",
         "malzariey/filament-daterangepicker-filter": "^5.0",
         "owenvoke/blade-fontawesome": "*",
+        "picqer/php-barcode-generator": "*",
         "pusher/pusher-php-server": "*",
         "pxlrbt/filament-environment-indicator": "^3.5",
         "pxlrbt/filament-spotlight": "^2.1",
