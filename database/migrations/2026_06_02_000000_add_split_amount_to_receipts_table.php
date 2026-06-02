@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('receipts', function (Blueprint $table) {
-            $table->json('split_amount')->nullable()->after('customer_id');
+            $table->text('split_amount')->nullable()->after('customer_id');
         });
     }
 

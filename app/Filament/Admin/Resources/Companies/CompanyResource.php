@@ -203,6 +203,7 @@ class CompanyResource extends Resource
                     ->copyable()->searchable(),
                 TextColumn::make('registeredByAdmin.name')
                     ->label('Registered By')
+                    ->searchable()
                     ->placeholder('N/A')
                     ->sortable(),
                 TextColumn::make('accessControl.start_date')
