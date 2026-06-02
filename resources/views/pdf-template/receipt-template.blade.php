@@ -453,7 +453,8 @@
                 <div class="divider"></div>
                 @foreach ($receipt->split_amount['payments'] as $payment)
                     <div class="info-row">
-                        <span class="label">{{ $loop->iteration }}. {{ $payment['payment_type'] ?? 'Payment' }}</span>
+                        <span class="label">{{ $loop->iteration }}.
+                            {{ $payment['payment_type'] ?? 'Payment' }}</span>
                         <span class="colon">:</span>
                         <span class="value">RM {{ number_format($payment['amount'] ?? 0, 2) }}</span>
                     </div>
