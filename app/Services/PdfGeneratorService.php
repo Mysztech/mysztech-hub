@@ -16,8 +16,8 @@ class PdfGeneratorService
      */
     public function generateReceiptPdf(Receipt $receipt): string
     {
-        // Make sure the relation is loaded (safe)
-        $receipt->loadMissing('outlet.receiptSetting');
+        // Make sure the relations are loaded (safe)
+        $receipt->loadMissing(['outlet.receiptSetting', 'receiptItems']);
 
         // Generate PDF filename and path for storage
         $filename = 'receipt_' . $receipt->id . '_' . now()->format('Y-m-d_H-i-s') . '.pdf';
@@ -63,8 +63,8 @@ class PdfGeneratorService
      */
     public function generateInvoicePdf(Receipt $receipt): string
     {
-        // Make sure the relation is loaded (safe)
-        $receipt->loadMissing('outlet.receiptSetting');
+        // Make sure the relations are loaded (safe)
+        $receipt->loadMissing(['outlet.receiptSetting', 'receiptItems']);
 
         // Generate PDF filename and path for storage
         $filename = 'invoice_' . $receipt->id . '_' . now()->format('Y-m-d_H-i-s') . '.pdf';
