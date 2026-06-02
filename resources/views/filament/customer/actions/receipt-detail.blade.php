@@ -65,7 +65,7 @@
         @endif
         @if ($record->table_name)
             <div class="flex justify-between">
-                <span>Table</span>
+                <span>Element</span>
                 <span class="font-semibold">{{ $record->table_name }}</span>
             </div>
         @endif
