@@ -2,7 +2,7 @@
     {{-- Grand Total Header --}}
     <div class="text-center mb-4">
         <h1 class="text-4xl font-bold dark:text-white">RM {{ number_format($record->payable_amount ?? 0, 2) }}</h1>
-        <h6 class="text-sm text-gray-500 dark:text-gray-400">Total</h6>
+        <h6 class="text-sm text-gray-500 dark:text-gray-400">Grand Total</h6>
     </div>
 
     <div class="border-dotted border-t border-gray-400 dark:border-gray-600 my-3"></div>
@@ -244,15 +244,18 @@
             <span>{{ number_format($record->total_cash_rounding, 2) }}</span>
         </div>
 
-        <div class="flex justify-between">
-            <span>Cash</span>
-            <span>{{ number_format($record->total_collected, 2) }}</span>
-        </div>
+        {{-- Cash and Change (only for cash payments) - matching Flutter logic --}}
+        @if ($record->payment_type && stripos($record->payment_type, 'cash') !== false)
+            <div class="flex justify-between">
+                <span>Cash</span>
+                <span>{{ number_format($record->cash ?? 0, 2) }}</span>
+            </div>
 
-        <div class="flex justify-between">
-            <span>Change</span>
-            <span>{{ number_format($record->total_collected - $record->payable_amount, 2) }}</span>
-        </div>
+            <div class="flex justify-between">
+                <span>Change</span>
+                <span>{{ number_format(($record->cash ?? 0) - ($record->payable_amount ?? 0), 2) }}</span>
+            </div>
+        @endif
     </div>
 
     <div class="border-dotted border-t border-gray-400 dark:border-gray-600 my-3"></div>
