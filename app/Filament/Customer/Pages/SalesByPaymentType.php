@@ -5,13 +5,13 @@ namespace App\Filament\Customer\Pages;
 use App\Enums\PermissionEnum;
 use App\Models\Receipt;
 use App\Filament\Customer\Widgets\SalesByPaymentTypeTable;
-use App\Filament\Exports\SalesByPaymentTypeExporter;
 use App\Traits\HasDashboardFilter;
-use Filament\Actions\ExportAction;
+use Filament\Actions\Action;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersAction;
 use Illuminate\Contracts\Support\Htmlable;
 use Livewire\Attributes\Url;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SalesByPaymentType extends BaseDashboard
 {
@@ -50,12 +50,44 @@ class SalesByPaymentType extends BaseDashboard
     {
         return [
             ...$this->dashboardFilters(Receipt::class),
-            ExportAction::make()
-                ->exporter(SalesByPaymentTypeExporter::class)
+            Action::make('export')
+                ->label('Export')
                 ->icon('heroicon-o-document-arrow-down')
                 ->color('primary')
-                ->label('Export')
-                ->maxRows(100000),
+                ->action(function () {
+                    $filterData = $this->filters ?? [];
+                    $records = SalesByPaymentTypeTable::generateQuery($filterData);
+
+                    return response()->streamDownload(function () use ($records) {
+                        $handle = fopen('php://output', 'w');
+                        
+                        // Write CSV header
+                        fputcsv($handle, [
+                            'Payment type',
+                            'Payment transactions',
+                            'Payment amount',
+                            'Refund transactions',
+                            'Refund amount',
+                            'Net amount',
+                        ]);
+
+                        // Write data rows
+                        foreach ($records as $record) {
+                            fputcsv($handle, [
+                                $record['name'] ?? '',
+                                $record['payment_transactions'] ?? 0,
+                                number_format($record['payment_amount'] ?? 0, 2, '.', ''),
+                                $record['refund_transactions'] ?? 0,
+                                number_format($record['refund_amount'] ?? 0, 2, '.', ''),
+                                number_format($record['net_amount'] ?? 0, 2, '.', ''),
+                            ]);
+                        }
+
+                        fclose($handle);
+                    }, 'sales-by-payment-type-' . now()->format('Y-m-d') . '.csv', [
+                        'Content-Type' => 'text/csv',
+                    ]);
+                }),
         ];
     }
 
