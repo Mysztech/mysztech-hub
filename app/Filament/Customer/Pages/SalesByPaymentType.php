@@ -60,7 +60,7 @@ class SalesByPaymentType extends BaseDashboard
 
                     return response()->streamDownload(function () use ($records) {
                         $handle = fopen('php://output', 'w');
-                        
+
                         // Write CSV header
                         fputcsv($handle, [
                             'Payment type',
