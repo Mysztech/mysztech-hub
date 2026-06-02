@@ -1,14 +1,8 @@
 <div class="w-full p-6 pb-8 bg-white dark:bg-gray-800 relative z-0 shadow-md rounded-b-lg receipt-edge">
-    {{-- Header Section --}}
+    {{-- Grand Total Header --}}
     <div class="text-center mb-4">
-        <div class="mb-2">
-            {{-- Add your logo here if available --}}
-            <div class="text-gray-400 dark:text-gray-500 text-xs">
-                {{-- Logo placeholder --}}
-            </div>
-        </div>
-        <h2 class="text-lg font-bold dark:text-white">{{ config('app.name', 'Mahiran Cafe') }}</h2>
-        <p class="text-xs text-gray-600 dark:text-gray-400">Welcome to {{ config('app.name', 'Mahiran Cafe') }}</p>
+        <h1 class="text-4xl font-bold dark:text-white">RM {{ number_format($record->payable_amount ?? 0, 2) }}</h1>
+        <h6 class="text-sm text-gray-500 dark:text-gray-400">Total</h6>
     </div>
 
     <div class="border-dotted border-t border-gray-400 dark:border-gray-600 my-3"></div>
@@ -39,10 +33,10 @@
                 <span class="font-semibold">{{ $record->running_number }}</span>
             </div>
         @endif
-        @if ($record->pos_device_name)
+        @if ($record->remarks)
             <div class="flex justify-between">
-                <span>Element</span>
-                <span class="font-semibold">{{ $record->pos_device_name }}</span>
+                <span>Remarks</span>
+                <span class="font-semibold">{{ $record->remarks }}</span>
             </div>
         @endif
         @if ($record->staff && $record->staff->user && $record->staff->user->name)
@@ -55,6 +49,12 @@
             <div class="flex justify-between">
                 <span>Ordered By</span>
                 <span class="font-semibold">{{ $record->orderedBy->user->name }}</span>
+            </div>
+        @endif
+        @if ($record->customer_name)
+            <div class="flex justify-between">
+                <span>Customer</span>
+                <span class="font-semibold">{{ $record->customer_name }}</span>
             </div>
         @endif
         @if ($record->order_option)
@@ -141,19 +141,66 @@
             </div>
         @endif
 
-        @if ($record->total_discount > 0)
-            <div class="flex justify-between">
-                <span>Opening Sale</span>
-                <span>-{{ number_format($record->total_discount, 2) }}</span>
-            </div>
-        @endif
+        {{-- Individual Discount Breakdown - matching Flutter logic --}}
+        @php
+            $discountBreakdown = [];
+            foreach ($record->receiptItems as $item) {
+                if ($item->discounts && is_array($item->discounts)) {
+                    foreach ($item->discounts as $discount) {
+                        $discountName = $discount['name'] ?? 'Discount';
+                        $discountAmount = $discount['amount'] ?? 0;
 
-        @if ($record->total_taxes > 0)
-            <div class="flex justify-between">
-                <span>Items disc only</span>
-                <span>-{{ number_format($record->total_taxes, 2) }}</span>
-            </div>
-        @endif
+                        if (!isset($discountBreakdown[$discountName])) {
+                            $discountBreakdown[$discountName] = 0;
+                        }
+                        $discountBreakdown[$discountName] += $discountAmount;
+                    }
+                }
+            }
+        @endphp
+
+        @foreach ($discountBreakdown as $discountName => $amount)
+            @if ($amount > 0)
+                <div class="flex justify-between">
+                    <span>{{ $discountName }}</span>
+                    <span>-{{ number_format($amount, 2) }}</span>
+                </div>
+            @endif
+        @endforeach
+
+        {{-- Individual Tax Breakdown - matching Flutter logic --}}
+        @php
+            $taxBreakdown = [];
+            foreach ($record->receiptItems as $item) {
+                if ($item->taxes && is_array($item->taxes)) {
+                    foreach ($item->taxes as $tax) {
+                        $taxName = $tax['name'] ?? 'Tax';
+                        $taxAmount = $tax['amount'] ?? 0;
+                        $taxType = $tax['type'] ?? '';
+
+                        // Format tax name based on type (matching Flutter logic)
+                        $displayName = $taxName;
+                        if ($taxType === 'Included') {
+                            $displayName = "$taxName (Included)";
+                        }
+
+                        if (!isset($taxBreakdown[$displayName])) {
+                            $taxBreakdown[$displayName] = 0;
+                        }
+                        $taxBreakdown[$displayName] += $taxAmount;
+                    }
+                }
+            }
+        @endphp
+
+        @foreach ($taxBreakdown as $taxName => $amount)
+            @if ($amount > 0)
+                <div class="flex justify-between">
+                    <span>{{ $taxName }}</span>
+                    <span>{{ number_format($amount, 2) }}</span>
+                </div>
+            @endif
+        @endforeach
     </div>
 
     <div class="border-dotted border-t border-gray-400 dark:border-gray-600 my-3"></div>
@@ -188,10 +235,32 @@
         <span>{{ number_format($record->payable_amount ?? 0, 2) }}</span>
     </div>
 
-    <div class="text-center mt-4 text-xs text-gray-500 dark:text-gray-400">
-        <p>Thank you!</p>
-        <p>{{ now()->format('d/m/Y h:i A') }}</p>
-    </div>
+    {{-- Split Payment Breakdown --}}
+    @if ($record->split_amount && is_array(json_decode($record->split_amount, true)))
+        @php
+            $splitPayments = json_decode($record->split_amount, true);
+        @endphp
+        @if (count($splitPayments) > 0)
+            <div class="border-dotted border-t border-gray-400 dark:border-gray-600 my-3"></div>
+
+            <div class="text-xs text-gray-700 dark:text-gray-300 mb-3">
+                <p class="font-semibold mb-2">Split Payment:</p>
+                @foreach ($splitPayments as $index => $payment)
+                    <div class="flex items-center mb-2">
+                        <div
+                            class="w-5 h-5 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center mr-2">
+                            <span
+                                class="text-xs font-semibold text-blue-700 dark:text-blue-300">{{ $index + 1 }}</span>
+                        </div>
+                        <span class="flex-1">{{ $payment['payment_type'] ?? 'Payment' }}</span>
+                        <span class="font-semibold">{{ number_format($payment['amount'] ?? 0, 2) }}</span>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    @endif
+
+
 </div>
 
 <div class="space-y-3">
