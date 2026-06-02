@@ -56,6 +56,7 @@ class Receipt extends Model
         'created_at',
         'updated_at',
         'customer_id',
+        'split_amount',
     ];
 
     // Casts
@@ -76,6 +77,7 @@ class Receipt extends Model
         'order_start_time' => 'datetime',
         'order_end_time' => 'datetime',
         'duration' => 'integer',
+        'split_amount' => 'json',
 
     ];
 

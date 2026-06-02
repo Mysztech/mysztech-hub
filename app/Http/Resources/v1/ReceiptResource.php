@@ -54,6 +54,7 @@ class ReceiptResource extends BaseResource
             'duration' => $this->duration,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
+            'split_amount' => $this->split_amount,
         ];
     }
 }
