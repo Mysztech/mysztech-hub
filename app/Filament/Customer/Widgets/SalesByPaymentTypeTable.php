@@ -154,8 +154,8 @@ class SalesByPaymentTypeTable extends BaseWidget
             }
         }
 
-        // Convert to collection and sort by name
-        return collect($paymentData)->sortBy('name')->values()->map(fn($item) => (object) $item);
+        // Convert to collection and sort by name - return as arrays (not stdClass)
+        return collect($paymentData)->sortBy('name')->values();
     }
 
     public function table(Table $table): Table
