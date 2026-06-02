@@ -144,7 +144,16 @@
         {{-- Individual Discount Breakdown - matching Flutter logic --}}
         @php
             $discountBreakdown = [];
+            
+            // Debug: Check if receiptItems are loaded
+            // dd($record->receiptItems->toArray());
+            
             foreach ($record->receiptItems as $item) {
+                // Debug: Check discount structure
+                // if ($item->discounts) {
+                //     dump(['item' => $item->name, 'discounts' => $item->discounts]);
+                // }
+                
                 if ($item->discounts && is_array($item->discounts)) {
                     foreach ($item->discounts as $discount) {
                         $discountName = $discount['name'] ?? 'Discount';
@@ -157,6 +166,9 @@
                     }
                 }
             }
+            
+            // Debug: Check breakdown result
+            // dump(['discountBreakdown' => $discountBreakdown]);
         @endphp
 
         @foreach ($discountBreakdown as $discountName => $amount)
@@ -236,7 +248,11 @@
     </div>
 
     {{-- Split Payment Breakdown --}}
-    @if ($record->split_amount && is_array($record->split_amount) && isset($record->split_amount['payments']) && count($record->split_amount['payments']) > 0)
+    @if (
+        $record->split_amount &&
+            is_array($record->split_amount) &&
+            isset($record->split_amount['payments']) &&
+            count($record->split_amount['payments']) > 0)
         <div class="border-dotted border-t border-gray-400 dark:border-gray-600 my-3"></div>
 
         <div class="text-xs text-gray-700 dark:text-gray-300 mb-3">
