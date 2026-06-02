@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
 use Picqer\Barcode\BarcodeGeneratorPNG;
 use Illuminate\Support\Facades\Response;
+use Barryvdh\DomPDF\Facade\Pdf;
 
 class CompanyResource extends Resource
 {
@@ -111,7 +112,7 @@ class CompanyResource extends Resource
                                 Action::make('downloadBarcode')
                                     ->icon('heroicon-o-arrow-down-tray')
                                     ->label('Download Barcode')
-                                    ->action(function ($state) {
+                                    ->action(function ($state, $get) {
                                         if (empty($state)) {
                                             \Filament\Notifications\Notification::make()
                                                 ->title('No license key')
@@ -122,15 +123,24 @@ class CompanyResource extends Resource
                                         }
 
                                         $generator = new BarcodeGeneratorPNG();
-                                        $barcode = $generator->getBarcode($state, $generator::TYPE_CODE_128);
+                                        $barcode = $generator->getBarcode($state, $generator::TYPE_CODE_128, 3, 80);
+                                        $barcodeBase64 = base64_encode($barcode);
 
-                                        $filename = 'license-key-' . str_replace('-', '', $state) . '.png';
-
-                                        return Response::streamDownload(function () use ($barcode) {
-                                            echo $barcode;
-                                        }, $filename, [
-                                            'Content-Type' => 'image/png',
+                                        $pdf = Pdf::loadView('pdf.license-barcode', [
+                                            'licenseKey' => $state,
+                                            'barcodeBase64' => $barcodeBase64,
+                                            'date' => now()->format('F d, Y'),
                                         ]);
+
+                                        $companyName = $get('name') ?: 'Company';
+                                        $companyName = preg_replace('/[^A-Za-z0-9\-\s]/', '', $companyName);
+                                        $companyName = trim($companyName);
+
+                                        $filename = 'License Key - ' . $companyName . '.pdf';
+
+                                        return response()->streamDownload(function () use ($pdf) {
+                                            echo $pdf->output();
+                                        }, $filename);
                                     }),
                             ]),
                     ]),
