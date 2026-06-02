@@ -126,13 +126,15 @@ class CompanyResource extends Resource
                                         $barcode = $generator->getBarcode($state, $generator::TYPE_CODE_128, 3, 80);
                                         $barcodeBase64 = base64_encode($barcode);
 
+                                        $companyName = $get('name') ?: 'Company';
+
                                         $pdf = Pdf::loadView('pdf.license-barcode', [
                                             'licenseKey' => $state,
                                             'barcodeBase64' => $barcodeBase64,
                                             'date' => now()->format('F d, Y'),
+                                            'companyName' => $companyName,
                                         ]);
 
-                                        $companyName = $get('name') ?: 'Company';
                                         $companyName = preg_replace('/[^A-Za-z0-9\-\s]/', '', $companyName);
                                         $companyName = trim($companyName);
 
