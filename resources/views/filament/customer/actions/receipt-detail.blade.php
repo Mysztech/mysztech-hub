@@ -144,20 +144,22 @@
         {{-- Individual Discount Breakdown - matching Flutter logic --}}
         @php
             $discountBreakdown = [];
-            
-            // Debug: Check if receiptItems are loaded
-            // dd($record->receiptItems->toArray());
-            
+
             foreach ($record->receiptItems as $item) {
-                // Debug: Check discount structure
-                // if ($item->discounts) {
-                //     dump(['item' => $item->name, 'discounts' => $item->discounts]);
-                // }
-                
                 if ($item->discounts && is_array($item->discounts)) {
                     foreach ($item->discounts as $discount) {
                         $discountName = $discount['name'] ?? 'Discount';
-                        $discountAmount = $discount['amount'] ?? 0;
+                        $discountType = $discount['type'] ?? 1; // 1 = percentage, 2 = fixed
+                        $discountValue = $discount['value'] ?? 0;
+
+                        // Calculate the actual discount amount
+                        if ($discountType == 1) {
+                            // Percentage discount: (gross_amount * value / 100)
+                            $discountAmount = ($item->gross_amount * $discountValue) / 100;
+                        } else {
+                            // Fixed amount discount
+                            $discountAmount = $discountValue * $item->quantity;
+                        }
 
                         if (!isset($discountBreakdown[$discountName])) {
                             $discountBreakdown[$discountName] = 0;
@@ -166,9 +168,6 @@
                     }
                 }
             }
-            
-            // Debug: Check breakdown result
-            // dump(['discountBreakdown' => $discountBreakdown]);
         @endphp
 
         @foreach ($discountBreakdown as $discountName => $amount)
@@ -187,12 +186,29 @@
                 if ($item->taxes && is_array($item->taxes)) {
                     foreach ($item->taxes as $tax) {
                         $taxName = $tax['name'] ?? 'Tax';
-                        $taxAmount = $tax['amount'] ?? 0;
-                        $taxType = $tax['type'] ?? '';
 
-                        // Format tax name based on type (matching Flutter logic)
+                        // Use totalTaxAmount if available, otherwise calculate
+                        if (isset($tax['totalTaxAmount'])) {
+                            $taxAmount = $tax['totalTaxAmount'];
+                        } else {
+                            $taxType = $tax['type'] ?? 1; // 1 = percentage, 2 = fixed
+                            $taxRate = $tax['rate'] ?? ($tax['value'] ?? 0); // Try 'rate' first, fallback to 'value'
+
+                            // Calculate the actual tax amount
+                            if ($taxType == 1) {
+                                // Percentage tax
+                                $taxAmount = ($item->gross_amount * $taxRate) / 100;
+                            } else {
+                                // Fixed amount tax
+                                $taxAmount = $taxRate * $item->quantity;
+                            }
+                        }
+
+                        $taxOption = $tax['option'] ?? 1; // 1 = Excluded, 2 = Included
+
+                        // Format tax name based on option (matching Flutter logic)
                         $displayName = $taxName;
-                        if ($taxType === 'Included') {
+                        if ($taxOption == 2) {
                             $displayName = "$taxName (Included)";
                         }
 
