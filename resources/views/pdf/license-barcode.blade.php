@@ -160,6 +160,9 @@
         <div class="header">
             <h1>License Key Barcode</h1>
             <p>Official Company License Documentation</p>
+            @if (isset($companyName))
+                <p style="margin-top: 10px; font-size: 16px; color: #1e40af; font-weight: bold;">{{ $companyName }}</p>
+            @endif
         </div>
 
         <!-- Description -->
