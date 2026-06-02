@@ -107,6 +107,9 @@ class ReceiptsListTable extends BaseWidget
                         }
                         $this->sendReceipt = $record;
 
+                        // Eager load receiptItems for discount and tax breakdown
+                        $record->load('receiptItems');
+
                         return
                             view(
                                 'filament.customer.actions.receipt-detail',

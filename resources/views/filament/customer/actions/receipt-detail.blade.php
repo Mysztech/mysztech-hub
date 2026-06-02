@@ -236,16 +236,17 @@
     </div>
 
     {{-- Split Payment Breakdown --}}
-    @if ($record->split_amount && is_array($record->split_amount) && count($record->split_amount) > 0)
+    @if ($record->split_amount && is_array($record->split_amount) && isset($record->split_amount['payments']) && count($record->split_amount['payments']) > 0)
         <div class="border-dotted border-t border-gray-400 dark:border-gray-600 my-3"></div>
 
         <div class="text-xs text-gray-700 dark:text-gray-300 mb-3">
             <p class="font-semibold mb-2">Split Payment:</p>
-            @foreach ($record->split_amount as $payment)
+            @foreach ($record->split_amount['payments'] as $payment)
                 <div class="flex items-center mb-2">
                     <div
                         class="w-5 h-5 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center mr-2">
-                        <span class="text-xs font-semibold text-blue-700 dark:text-blue-300">{{ $loop->iteration }}</span>
+                        <span
+                            class="text-xs font-semibold text-blue-700 dark:text-blue-300">{{ $loop->iteration }}</span>
                     </div>
                     <span class="flex-1">{{ $payment['payment_type'] ?? 'Payment' }}</span>
                     <span class="font-semibold">{{ number_format($payment['amount'] ?? 0, 2) }}</span>
