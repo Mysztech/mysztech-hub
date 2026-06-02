@@ -49,7 +49,7 @@
 
         .info-row .value {
             width: 55%;
-            text-align: right;
+            text-align: left;
             font-weight: 600;
         }
 
@@ -122,6 +122,10 @@
             display: flex;
             justify-content: space-between;
             margin-bottom: 4px;
+        }
+
+        .totals-row span:last-child {
+            font-weight: 600;
         }
 
         .totals-row.bold {
