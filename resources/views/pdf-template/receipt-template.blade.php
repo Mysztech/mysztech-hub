@@ -15,89 +15,149 @@
         .receipt-container {
             max-width: 400px;
             margin: 0 auto;
-            border: 1px solid #ddd;
-            padding: 20px;
+            background: #fff;
+            padding: 24px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
         }
 
-        .header {
-            text-align: center;
-            margin-bottom: 20px;
-            border-bottom: 2px solid #000;
-            padding-bottom: 10px;
+        .divider {
+            border-top: 1px dotted #9ca3af;
+            margin: 12px 0;
         }
 
-        .outlet-name {
-            font-size: 18px;
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 12px;
+            color: #374151;
+        }
+
+        .info-row span:last-child {
+            font-weight: 600;
+        }
+
+        .items-header {
+            display: table;
+            width: 100%;
+            font-size: 12px;
             font-weight: bold;
-            margin-bottom: 5px;
+            color: #374151;
+            margin-bottom: 8px;
         }
 
-        .receipt-info {
-            margin-bottom: 15px;
-        }
-
-        .receipt-info div {
-            margin-bottom: 3px;
+        .items-header>div {
+            display: table-cell;
         }
 
         .items-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 15px;
         }
 
-        .items-table th,
         .items-table td {
-            padding: 5px;
-            text-align: left;
-            border-bottom: 1px solid #ddd;
+            padding: 4px 0;
+            font-size: 12px;
+            color: #374151;
+            vertical-align: top;
         }
 
-        .items-table th {
-            background-color: #f5f5f5;
-            font-weight: bold;
+        .col-item {
+            width: 50%;
+        }
+
+        .col-qty {
+            width: 16.67%;
+            text-align: center;
+        }
+
+        .col-price {
+            width: 16.67%;
+            text-align: right;
+        }
+
+        .col-total {
+            width: 16.67%;
+            text-align: right;
         }
 
         .text-right {
             text-align: right;
         }
 
-        .totals {
-            border-top: 2px solid #000;
-            padding-top: 10px;
-            margin-top: 10px;
+        .text-center {
+            text-align: center;
         }
 
-        .totals div {
+        .item-note {
+            font-size: 11px;
+            font-style: italic;
+            color: #6b7280;
+            padding-left: 4px;
+            margin-top: 2px;
+        }
+
+        .totals-section {
+            font-size: 12px;
+            color: #374151;
+        }
+
+        .totals-row {
             display: flex;
             justify-content: space-between;
-            margin-bottom: 3px;
+            margin-bottom: 4px;
         }
 
-        .grand-total {
+        .totals-row.bold {
             font-weight: bold;
+        }
+
+        .grand-total-row {
+            display: flex;
+            justify-content: space-between;
             font-size: 14px;
-            border-top: 1px solid #000;
-            padding-top: 5px;
-            margin-top: 5px;
+            font-weight: bold;
+            margin-bottom: 16px;
+        }
+
+        .split-payment-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .split-payment-number {
+            width: 20px;
+            height: 20px;
+            background: #dbeafe;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 8px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #1d4ed8;
+        }
+
+        .split-payment-item span:last-child {
+            margin-left: auto;
+            font-weight: 600;
         }
 
         .footer {
             text-align: center;
             margin-top: 20px;
             padding-top: 10px;
-            border-top: 1px solid #ddd;
+            border-top: 1px dotted #9ca3af;
             font-size: 10px;
+            color: #6b7280;
         }
     </style>
 </head>
 
 <body>
     <div class="receipt-container">
-        <!-- {{-- Placeholder image (always shows at top) --}}
-        <div style="text-align: center; margin-bottom: 10px;">
-            <img src="https://dummyimage.com/600x400/000/fff" width="100" alt="Placeholder Image">
-        </div> -->
         {{-- Logo from Receipt Settings --}}
         @if (!empty($receiptSetting?->emailed_logo))
             @php
@@ -106,12 +166,10 @@
                 $logoMime = 'image/png';
 
                 try {
-                    // Fetch image content from URL and convert to base64
                     $imageContent = @file_get_contents($logoUrl);
 
                     if ($imageContent !== false) {
                         $logoData = base64_encode($imageContent);
-                        // Detect mime type from content
                         $finfo = new finfo(FILEINFO_MIME_TYPE);
                         $logoMime = $finfo->buffer($imageContent);
                     }
@@ -126,81 +184,142 @@
                 </div>
             @endif
         @endif
-        <div class="header">
-            <div class="outlet-name">{{ $receipt->outlet->name ?? 'POS System' }}</div>
 
-            {{-- Optional header line from DB --}}
+        {{-- Company Name and Outlet Header --}}
+        <div style="text-align: center; margin-bottom: 12px;">
             @if (!empty($receiptSetting?->header))
-                <div style="margin-top: 5px;">
+                <div style="font-size: 14px; font-weight: bold;">
                     {!! $receiptSetting->header !!}
                 </div>
             @endif
-
-            <div>RECEIPT</div>
+            <div style="font-size: 14px; margin-top: 4px;">Welcome to {{ $receipt->outlet->name ?? 'POS System' }}</div>
         </div>
 
+        <div class="divider"></div>
 
+        {{-- Receipt ID and Date Section --}}
+        @if ($receipt->show_uuid)
+            <div class="info-row">
+                <span>Receipt ID</span>
+                <span>{{ $receipt->show_uuid }}</span>
+            </div>
+        @endif
+        @if ($receipt->formatted_date)
+            <div class="info-row">
+                <span>Date</span>
+                <span>{{ $receipt->formatted_date }}</span>
+            </div>
+        @endif
 
-        <div class="receipt-info">
-            <div><strong>Receipt #:</strong> {{ $receipt->show_uuid ?? $receipt->id }}</div>
-            <div><strong>Date:</strong> {{ $receipt->formatted_date }}</div>
-            <div><strong>Order:</strong> {{ $receipt->open_order_name ?? '-' }}</div>
-            <div><strong>Employee:</strong> {{ $receipt->staff->user->name ?? ($receipt->staff_name ?? 'N/A') }}</div>
-            <div><strong>POS:</strong> {{ $receipt->pos_device_name ?? '-' }}</div>
-            @if ($receipt->table_name)
-                <div> {{ $receipt->table_name }}</div>
-            @endif
-            @if ($receipt->customer_name)
-                <div><strong>Customer:</strong> {{ $receipt->customer_name }}</div>
-            @endif
-            <div><strong>Order Option:</strong> {{ $receipt->order_option ?? '-' }}</div>
-        </div>
+        <div class="divider"></div>
 
+        {{-- Order Details --}}
+        @if ($receipt->running_number)
+            <div class="info-row">
+                <span>Order #</span>
+                <span>{{ $receipt->running_number }}</span>
+            </div>
+        @endif
+        @if ($receipt->remarks)
+            <div class="info-row">
+                <span>Remarks</span>
+                <span>{{ $receipt->remarks }}</span>
+            </div>
+        @endif
+        @if ($receipt->staff && $receipt->staff->user && $receipt->staff->user->name)
+            <div class="info-row">
+                <span>Cashier</span>
+                <span>{{ $receipt->staff->user->name }}</span>
+            </div>
+        @endif
+        @if ($receipt->orderedBy && $receipt->orderedBy->user && $receipt->orderedBy->user->name)
+            <div class="info-row">
+                <span>Ordered By</span>
+                <span>{{ $receipt->orderedBy->user->name }}</span>
+            </div>
+        @endif
+        @if ($receipt->customer_name)
+            <div class="info-row">
+                <span>Customer</span>
+                <span>{{ $receipt->customer_name }}</span>
+            </div>
+        @endif
+        @if ($receipt->order_option)
+            <div class="info-row">
+                <span>Order Option</span>
+                <span>{{ $receipt->order_option }}</span>
+            </div>
+        @endif
+        @if ($receipt->table_name)
+            <div class="info-row">
+                <span>Element</span>
+                <span>{{ $receipt->table_name }}</span>
+            </div>
+        @endif
+        @if ($receipt->payment_type)
+            <div class="info-row">
+                <span>Payment Type</span>
+                <span>{{ $receipt->payment_type }}</span>
+            </div>
+        @endif
+
+        <div class="divider"></div>
+
+        {{-- Items Header --}}
         <table class="items-table">
-            <thead>
-                <tr>
-                    <th>Item</th>
-                    <th class="text-right">Qty x Price</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($receipt->receiptItems as $item)
-                    <tr>
-                        <td>
-                            {{ $item->name ?? $item->item_name }}
-                            @if ($item->variants != null)
-                                <br><small
-                                    style="font-style: italic; color: #666;">{{ $item->variants['name'] }}</small>
-                            @endif
-                            @if ($item->modifiers != null)
-                                @foreach ($item->modifiers as $modifier)
-                                    <br><small
-                                        style="font-style: italic; color: #666;">{{ implode(', ', array_map(fn($opt) => $opt['name'], $modifier['modifier_options'])) }}</small>
-                                @endforeach
-                            @endif
-                            @if ($item->comment)
-                                <br><small style="font-style: italic; color: #666;">Note: {{ $item->comment }}</small>
-                            @endif
-                        </td>
-                        <td class="text-right">
-                            {{ $item->formatted_quantity ?? $item->quantity }} x RM
-                            {{ number_format($item->price ?? $item->unit_price, 2) }}
-                        </td>
-                    </tr>
-                @endforeach
-            </tbody>
+            <tr style="font-weight: bold;">
+                <td class="col-item">Item Name</td>
+                <td class="col-qty text-center">Qty</td>
+                <td class="col-price text-right">Price</td>
+                <td class="col-total text-right">Total</td>
+            </tr>
         </table>
 
-        <div class="totals">
-            <div>
-                <span>Subtotal:</span>
-                <span>RM {{ number_format($receipt->gross_sale, 2) }}</span>
+        <div class="divider" style="margin-top: 0;"></div>
+
+        {{-- Items List --}}
+        @foreach ($receipt->receiptItems as $item)
+            <table class="items-table">
+                <tr>
+                    <td class="col-item">{{ $item->name ?? $item->item_name }}</td>
+                    <td class="col-qty text-center">{{ $item->formatted_quantity ?? $item->quantity }}</td>
+                    <td class="col-price text-right">{{ number_format($item->price ?? $item->unit_price, 2) }}</td>
+                    <td class="col-total text-right">
+                        {{ number_format(($item->price ?? $item->unit_price) * $item->quantity, 2) }}</td>
+                </tr>
+            </table>
+            {{-- Variants --}}
+            @if ($item->variants != null)
+                <div class="item-note">{{ $item->variants['name'] }}</div>
+            @endif
+            {{-- Modifiers --}}
+            @if ($item->modifiers != null)
+                @foreach ($item->modifiers as $modifier)
+                    <div class="item-note">
+                        Add On {{ $modifier['name'] }}:
+                        {{ implode(', ', array_map(fn($opt) => $opt['name'], $modifier['modifier_options'])) }}
+                    </div>
+                @endforeach
+            @endif
+            {{-- Comment --}}
+            @if ($item->comment)
+                <div class="item-note">Note: {{ $item->comment }}</div>
+            @endif
+        @endforeach
+
+        <div class="divider"></div>
+
+        {{-- Totals Section --}}
+        <div class="totals-section">
+            <div class="totals-row">
+                <span>Subtotal</span>
+                <span>{{ number_format($receipt->gross_sale, 2) }}</span>
             </div>
 
             @if ($receipt->adjusted_price > 0)
-                <div>
-                    <span>Adjustment:</span>
-                    <span>-RM {{ number_format($receipt->adjusted_price, 2) }}</span>
+                <div class="totals-row">
+                    <span>Adjustment</span>
+                    <span>-{{ number_format($receipt->adjusted_price, 2) }}</span>
                 </div>
             @endif
 
@@ -231,9 +350,9 @@
 
             @foreach ($discountBreakdown as $discountName => $amount)
                 @if ($amount > 0)
-                    <div>
-                        <span>{{ $discountName }}:</span>
-                        <span>-RM {{ number_format($amount, 2) }}</span>
+                    <div class="totals-row">
+                        <span>{{ $discountName }}</span>
+                        <span>-{{ number_format($amount, 2) }}</span>
                     </div>
                 @endif
             @endforeach
@@ -276,74 +395,77 @@
 
             @foreach ($taxBreakdown as $taxName => $amount)
                 @if ($amount > 0)
-                    <div>
-                        <span>{{ $taxName }}:</span>
-                        <span>RM {{ number_format($amount, 2) }}</span>
+                    <div class="totals-row">
+                        <span>{{ $taxName }}</span>
+                        <span>{{ number_format($amount, 2) }}</span>
                     </div>
                 @endif
             @endforeach
+        </div>
 
-            <div style="font-weight: bold; border-top: 1px solid #ddd; padding-top: 5px; margin-top: 5px;">
-                <span>Total:</span>
-                <span>RM {{ number_format($receipt->net_sale, 2) }}</span>
+        <div class="divider"></div>
+
+        <div class="totals-section">
+            <div class="totals-row bold">
+                <span>Total</span>
+                <span>{{ number_format($receipt->net_sale, 2) }}</span>
             </div>
 
-            <div>
-                <span>Rounding:</span>
-                <span>RM {{ number_format($receipt->total_cash_rounding, 2) }}</span>
+            <div class="totals-row">
+                <span>Rounding</span>
+                <span>{{ number_format($receipt->total_cash_rounding, 2) }}</span>
             </div>
 
             {{-- Cash and Change (only for cash payments) --}}
             @if ($receipt->payment_type && stripos($receipt->payment_type, 'cash') !== false)
-                <div>
-                    <span>Cash:</span>
-                    <span>RM {{ number_format($receipt->cash ?? 0, 2) }}</span>
+                <div class="totals-row">
+                    <span>Cash</span>
+                    <span>{{ number_format($receipt->cash ?? 0, 2) }}</span>
                 </div>
 
-                <div>
-                    <span>Change:</span>
-                    <span>RM {{ number_format(($receipt->cash ?? 0) - ($receipt->payable_amount ?? 0), 2) }}</span>
-                </div>
-            @endif
-
-            <div class="grand-total">
-                <span>Grand Total:</span>
-                <span>RM {{ number_format($receipt->payable_amount ?? 0, 2) }}</span>
-            </div>
-
-            {{-- Split Payment Breakdown --}}
-            @if (
-                $receipt->split_amount &&
-                    is_array($receipt->split_amount) &&
-                    isset($receipt->split_amount['payments']) &&
-                    count($receipt->split_amount['payments']) > 0)
-                <div style="border-top: 1px solid #ddd; padding-top: 8px; margin-top: 8px;">
-                    <div style="font-weight: bold; margin-bottom: 5px;">Split Payment:</div>
-                    @foreach ($receipt->split_amount['payments'] as $index => $payment)
-                        <div>
-                            <span>{{ $index + 1 }}. {{ $payment['payment_type'] ?? 'Payment' }}:</span>
-                            <span>RM {{ number_format($payment['amount'] ?? 0, 2) }}</span>
-                        </div>
-                    @endforeach
+                <div class="totals-row">
+                    <span>Change</span>
+                    <span>{{ number_format(($receipt->cash ?? 0) - ($receipt->payable_amount ?? 0), 2) }}</span>
                 </div>
             @endif
         </div>
 
-        @if ($receipt->remarks)
-            <div style="margin-top: 15px;">
-                <strong>Remarks:</strong> {{ $receipt->remarks }}
+        <div class="divider"></div>
+
+        {{-- Grand Total --}}
+        <div class="grand-total-row">
+            <span>Grand Total (RM)</span>
+            <span>{{ number_format($receipt->payable_amount ?? 0, 2) }}</span>
+        </div>
+
+        {{-- Split Payment Breakdown --}}
+        @if (
+            $receipt->split_amount &&
+                is_array($receipt->split_amount) &&
+                isset($receipt->split_amount['payments']) &&
+                count($receipt->split_amount['payments']) > 0)
+            <div class="divider"></div>
+
+            <div style="font-size: 12px; color: #374151; margin-bottom: 12px;">
+                <p style="font-weight: 600; margin-bottom: 8px;">Split Payment:</p>
+                @foreach ($receipt->split_amount['payments'] as $payment)
+                    <div class="split-payment-item">
+                        <div class="split-payment-number">{{ $loop->iteration }}</div>
+                        <span>{{ $payment['payment_type'] ?? 'Payment' }}</span>
+                        <span>{{ number_format($payment['amount'] ?? 0, 2) }}</span>
+                    </div>
+                @endforeach
             </div>
         @endif
 
         <div class="footer">
             @if (!empty($receiptSetting?->footer))
-                {{-- output HTML stored in DB (use {!! !!} because DB may contain simple HTML) --}}
                 <div>{!! $receiptSetting->footer !!}</div>
             @else
                 <div>Thank you for your business!</div>
             @endif
 
-            <div>Generated on {{ now()->format('d-m-Y h:i A') }}</div>
+            <div style="margin-top: 8px;">Generated on {{ now()->format('d-m-Y h:i A') }}</div>
         </div>
 
     </div>
