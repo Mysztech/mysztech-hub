@@ -135,7 +135,9 @@ return [
     ],
 
     'flush' => [
-        //
+        \Filament\Facades\Filament::class,
+        \Filament\Panel::class,
+        'filament',
     ],
 
     /*
