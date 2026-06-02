@@ -124,7 +124,12 @@
             margin-bottom: 4px;
         }
 
+        .totals-row span:first-child {
+            text-align: left;
+        }
+
         .totals-row span:last-child {
+            text-align: right;
             font-weight: 600;
         }
 
@@ -138,6 +143,10 @@
             font-size: 14px;
             font-weight: bold;
             margin-bottom: 16px;
+        }
+
+        .grand-total-row span:last-child {
+            text-align: right;
         }
 
         .footer {
