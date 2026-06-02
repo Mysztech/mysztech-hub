@@ -18,7 +18,7 @@ class SalesByPaymentTypeExporter extends Exporter
 {
     protected static ?string $model = PaymentType::class;
 
-    public static function modifyQuery(Builder $query): Builder
+    public function getRecords(): \Illuminate\Support\Collection
     {
         $filterData = session()->get(SalesByPaymentType::getSharedFiltersSessionKey());
         return SalesByPaymentTypeTable::generateQuery($filterData);

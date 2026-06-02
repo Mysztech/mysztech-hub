@@ -155,52 +155,20 @@ class SalesByPaymentTypeTable extends BaseWidget
         }
 
         // Convert to collection and sort by name
-        $collection = collect($paymentData)->sortBy('name')->values();
-
-        // Return a query builder that returns our processed data
-        return new class($collection) {
-            private $data;
-
-            public function __construct($data)
-            {
-                $this->data = $data;
-            }
-
-            public function get()
-            {
-                return $this->data->map(function ($item) {
-                    return (object) $item;
-                });
-            }
-
-            public function paginate($perPage = 15)
-            {
-                return new \Illuminate\Pagination\LengthAwarePaginator(
-                    $this->data->map(fn($item) => (object) $item),
-                    $this->data->count(),
-                    $perPage,
-                    1
-                );
-            }
-        };
-    }
-
-    private function queryData()
-    {
-        // Use filters from page
-        $filterData = $this->filters ?? [];
-
-        return self::generateQuery($filterData);
+        return collect($paymentData)->sortBy('name')->values()->map(fn($item) => (object) $item);
     }
 
     public function table(Table $table): Table
     {
+        // Use filters from page
+        $filterData = $this->filters ?? [];
+
         return $table
             ->heading('')
-            ->query($this->queryData())
             ->poll('10s')
             ->emptyStateHeading('No transactions yet.')
-            ->defaultKeySort(false)
+            ->paginated(false)
+            ->records(fn() => self::generateQuery($filterData))
             ->columns([
                 TextColumn::make('name')
                     ->label('Payment type')
