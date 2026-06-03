@@ -110,6 +110,16 @@
             font-size: 12px;
         }
 
+        .totals-table td:first-child {
+            width: 70%;
+            text-align: left;
+        }
+
+        .totals-table td:last-child {
+            width: 30%;
+            text-align: right;
+        }
+
         .totals-table .grand-total-row {
             background: #004085;
             color: white;
@@ -169,7 +179,7 @@
                 <div class="order-details">
                     Order: {{ $receipt->open_order_name ?? 'N/A' }}<br>
                     Payment: {{ $receipt->payment_type ?? 'Cash' }}<br>
-                    Staff: {{ $receipt->staff->user->name ?? 'N/A' }}
+                    Staff: {{ $receipt->staff_name ?? 'N/A' }}
                 </div>
             </div>
         </div>
@@ -207,7 +217,7 @@
                         </td>
                         <td>{{ $item->formatted_quantity ?? $item->quantity }}</td>
                         <td>RM {{ number_format($item->unit_price ?? $item->price, 2) }}</td>
-                        <td style="text-align: right;">RM {{ number_format($item->price, 2) }}</td>
+                        <td style="text-align: right;">RM {{ number_format($item->gross_amount ?? ($item->price * $item->quantity), 2) }}</td>
                     </tr>
                 @endforeach
             </tbody>
@@ -220,7 +230,7 @@
                     <td>Gross Sale</td>
                     <td style="text-align: right;">RM {{ number_format($receipt->gross_sale, 2) }}</td>
                 </tr>
-                @if ($receipt->adjusted_price > 0)
+                @if (($receipt->adjusted_price ?? 0) != 0)
                     <tr>
                         <td>Adjustment</td>
                         <td style="text-align: right;">-RM {{ number_format($receipt->adjusted_price, 2) }}</td>
