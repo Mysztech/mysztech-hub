@@ -119,33 +119,49 @@
         }
 
         .totals-row {
-            display: flex;
-            justify-content: space-between;
+            display: table;
+            width: 100%;
             margin-bottom: 4px;
         }
 
+        .totals-row span {
+            display: table-cell;
+        }
+
         .totals-row span:first-child {
+            width: 70%;
             text-align: left;
         }
 
         .totals-row span:last-child {
+            width: 30%;
             text-align: right;
             font-weight: 600;
         }
 
-        .totals-row.bold {
+        .totals-row.bold span {
             font-weight: bold;
         }
 
         .grand-total-row {
-            display: flex;
-            justify-content: space-between;
+            display: table;
+            width: 100%;
             font-size: 14px;
             font-weight: bold;
             margin-bottom: 16px;
         }
 
+        .grand-total-row span {
+            display: table-cell;
+        }
+
+        .grand-total-row span:first-child {
+            width: 70%;
+            text-align: left;
+        }
+
         .grand-total-row span:last-child {
+            width: 30%;
             text-align: right;
         }
 
