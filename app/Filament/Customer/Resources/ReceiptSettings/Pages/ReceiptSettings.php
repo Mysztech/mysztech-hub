@@ -97,14 +97,12 @@ class ReceiptSettings extends Page implements HasForms
 
                                 if(app()->environment('local')) {
                                     $manager = new ImageManager(GDDriver::class);
-                                    $contents = $file;
                                 } else {
                                     $manager = new ImageManager(Driver::class);
-                                    $contents = file_get_contents($file->getRealPath());
                                 }
 
                                 // Load and manipulate image - read from file path
-                                $image = $manager->decode($contents)
+                                $image = $manager->decode($file->get())
                                     ->scale(width: 200, height: 200)
                                     ->grayscale()
                                     ->encodeUsingFormat(Format::JPEG, progressive: true, quality: 85);
