@@ -16,9 +16,11 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Storage;
 use Intervention\Image\Drivers\Imagick\Driver;
+use Intervention\Image\Drivers\Gd\Driver as GDDriver;
 use Intervention\Image\ImageManager;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Throwable;
+use Intervention\Image\Format;
 
 class ReceiptSettings extends Page implements HasForms
 {
@@ -93,14 +95,17 @@ class ReceiptSettings extends Page implements HasForms
                                 $filename = uniqid() . '.jpg';
                                 $path = $directory . '/' . $filename;
 
-                                // Create ImageManager instance with GD driver
-                                $manager = new ImageManager(Driver::class);
+                                if(app()->environment('local')) {
+                                    $manager = new ImageManager(GDDriver::class);
+                                } else {
+                                    $manager = new ImageManager(Driver::class);
+                                }
 
                                 // Load and manipulate image - read from file path
-                                $image = $manager->read($file->getRealPath())
+                                $image = $manager->decode($file)
                                     ->scale(width: 200, height: 200)
-                                    ->greyscale()
-                                    ->toJpeg(quality: 85);
+                                    ->grayscale()
+                                    ->encodeUsingFormat(Format::JPEG, progressive: true, quality: 85);
 
                                 // Save to storage
                                 Storage::disk('receipt')->put($path, (string) $image);
