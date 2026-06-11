@@ -15,7 +15,7 @@ use Filament\Resources\Pages\Page;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Storage;
-use Intervention\Image\Drivers\Gd\Driver;
+use Intervention\Image\Drivers\Imagick\Driver;
 use Intervention\Image\ImageManager;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Throwable;
@@ -94,10 +94,10 @@ class ReceiptSettings extends Page implements HasForms
                                 $path = $directory . '/' . $filename;
 
                                 // Create ImageManager instance with GD driver
-                                $manager = new ImageManager(new Driver());
+                                $manager = new ImageManager(Driver::class);
 
-                                // Load and manipulate image - read from file contents
-                                $image = $manager->read($file->get())
+                                // Load and manipulate image - read from file path
+                                $image = $manager->read($file->getRealPath())
                                     ->scale(width: 200, height: 200)
                                     ->greyscale()
                                     ->toJpeg(quality: 85);

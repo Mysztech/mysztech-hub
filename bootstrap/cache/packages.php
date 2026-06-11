@@ -185,6 +185,10 @@
   ),
   'laravel/nightwatch' => 
   array (
+    'aliases' => 
+    array (
+      'Nightwatch' => 'Laravel\\Nightwatch\\Facades\\Nightwatch',
+    ),
     'providers' => 
     array (
       0 => 'Laravel\\Nightwatch\\NightwatchServiceProvider',
@@ -210,10 +214,6 @@
   ),
   'laravel/reverb' => 
   array (
-    'aliases' => 
-    array (
-      'Output' => 'Laravel\\Reverb\\Output',
-    ),
     'providers' => 
     array (
       0 => 'Laravel\\Reverb\\ApplicationManagerServiceProvider',
