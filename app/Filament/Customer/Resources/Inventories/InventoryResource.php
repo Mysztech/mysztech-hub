@@ -81,8 +81,72 @@ class InventoryResource extends Resource
                     ->numeric()
                     ->toggleable()
                     ->alignCenter()
-                    ->sortable()
-                    ->summarize(Sum::make()->hiddenLabel()),
+                    ->getStateUsing(function (Inventory $record, $livewire) {
+                        // Check if outlet filter is applied
+                        $outletFilter = $livewire->getTableFilterState('outlets')['value'] ?? null;
+
+                        if ($outletFilter) {
+                            // Get quantity from specific outlet's pivot
+                            $outlet = $record->outlets()->where('outlet_id', $outletFilter)->first();
+                            return $outlet?->pivot->current_quantity ?? 0;
+                        }
+
+                        // Return sum of all outlets
+                        return $record->current_quantity;
+                    })
+                    ->sortable(query: function (Builder $query, string $direction) {
+                        // Check if outlet filter is applied in the request
+                        $outletFilter = request()->input('tableFilters.outlets.value');
+
+                        if ($outletFilter) {
+                            // Sort by pivot quantity for specific outlet
+                            return $query
+                                ->leftJoin('inventory_outlet', function ($join) use ($outletFilter) {
+                                    $join->on('inventories.id', '=', 'inventory_outlet.inventory_id')
+                                        ->where('inventory_outlet.outlet_id', '=', $outletFilter);
+                                })
+                                ->orderBy('inventory_outlet.current_quantity', $direction)
+                                ->select('inventories.*');
+                        }
+
+                        // Sort by total quantity
+                        return $query->orderBy('current_quantity', $direction);
+                    })
+                    ->summarize(
+                        Summarizer::make()
+                            ->label(fn ($state, $livewire): string => '')
+                            ->using(function ($query, $livewire) {
+                                // For "This Page": use paginated records
+                                // For "All": $query will be the full filtered query
+
+                                // Try to detect if this is for current page by checking if query has pagination
+                                // If the query is a Collection, it means we're looking at current page records
+                                if ($query instanceof \Illuminate\Support\Collection) {
+                                    $records = $query;
+                                } else {
+                                    // This is the "All" summary - get inventory IDs and fetch proper Eloquent models
+                                    // to avoid stdClass objects from joins
+                                    $inventoryIds = $query->pluck('inventories.id');
+                                    $records = Inventory::with('outlets')->whereIn('id', $inventoryIds)->get();
+                                }
+
+                                // Check if outlet filter is applied
+                                $outletFilter = $livewire->getTableFilterState('outlets')['value'] ?? null;
+
+                                $sum = $records->sum(function ($record) use ($outletFilter) {
+                                    if ($outletFilter) {
+                                        // Get quantity from specific outlet's pivot
+                                        $outlet = $record->outlets->firstWhere('id', $outletFilter);
+                                        return $outlet?->pivot->current_quantity ?? 0;
+                                    }
+
+                                    // Return sum of all outlets
+                                    return $record->current_quantity;
+                                });
+
+                                return $sum;
+                            })
+                    ),
 
                 TextColumn::make('last_cost')
                     ->prefix('RM ')
@@ -122,8 +186,8 @@ class InventoryResource extends Resource
             ->filters([
                 SelectFilter::make('outlets')
                     ->relationship('outlets', 'name')
-                    ->multiple()
-                    ->label('Outlets')
+                    // ->multiple()
+                    ->label('Outlet')
                     ->preload()
                     ->native(false),
 
