@@ -60,21 +60,20 @@ class SalesByItem extends Page implements HasForms, HasTable
         ];
     }
 
-    public static function generateQuery($filterData)
+    private function parseFilters(?array $filterData = null): array
     {
+        $filterData = $filterData ?? $this->filters ?? [];
 
-        $query = Item::query();
+        $yearFilter = $filterData['filterYear'] ?? null;
+        $periodFilter = $filterData['filterPeriod'] ?? null;
+        $fromHrFilter = $filterData['filterFromHour'] ?? null;
+        $toHrFilter = $filterData['filterToHour'] ?? null;
+        $outletFilter = isset($filterData['filterOutlet']) && !empty($filterData['filterOutlet']) ? $filterData['filterOutlet'] : null;
+        $staffFilter = isset($filterData['filterStaff']) && !empty($filterData['filterStaff']) ? $filterData['filterStaff'] : null;
+        $orderOptionFilter = isset($filterData['filterOrderOption']) && !empty($filterData['filterOrderOption']) ? $filterData['filterOrderOption'] : null;
+        $posDeviceFilter = isset($filterData['filterPosDevice']) && !empty($filterData['filterPosDevice']) ? $filterData['filterPosDevice'] : null;
 
-        $yearFilter = isset($filterData['filterYear']) ? $filterData['filterYear'] : null;
-        $periodFilter = isset($filterData['filterPeriod']) ? $filterData['filterPeriod'] : null;
-        $fromHrFilter = isset($filterData['filterFromHour']) ? $filterData['filterFromHour'] : null;
-        $toHrFilter = isset($filterData['filterToHour']) ? $filterData['filterToHour'] : null;
-        $outletFilter = isset($filterData['filterOutlet']) && ! empty($filterData['filterOutlet']) ? $filterData['filterOutlet'] : null;
-        $staffFilter = isset($filterData['filterStaff']) && ! empty($filterData['filterStaff']) ? $filterData['filterStaff'] : null;
-        $orderOptionFilter = isset($filterData['filterOrderOption']) && ! empty($filterData['filterOrderOption']) ? $filterData['filterOrderOption'] : null;
-        $posDeviceFilter = isset($filterData['filterPosDevice']) && ! empty($filterData['filterPosDevice']) ? $filterData['filterPosDevice'] : null;
-
-        if (! isset($filterData['filterYear']) && ! isset($filterData['filterPeriod'])) {
+        if (!isset($filterData['filterYear']) && !isset($filterData['filterPeriod'])) {
             $yearFilter = Carbon::now()->year;
         }
 
@@ -86,26 +85,43 @@ class SalesByItem extends Page implements HasForms, HasTable
             $periodEnd = str_replace('/', '-', $period[1]);
         }
 
+        return compact(
+            'yearFilter',
+            'periodFilter',
+            'fromHrFilter',
+            'toHrFilter',
+            'outletFilter',
+            'staffFilter',
+            'orderOptionFilter',
+            'posDeviceFilter',
+            'periodStart',
+            'periodEnd'
+        );
+    }
+
+    private function applyReceiptItemFilters($query, array $filters): void
+    {
+        $query->when($filters['yearFilter'], fn($q) => $q->whereYear('created_at', $filters['yearFilter']))
+            ->when($filters['periodFilter'], fn($q) => $q->whereBetween('created_at', [Carbon::parse($filters['periodStart'])->startOfDay(), Carbon::parse($filters['periodEnd'])->endOfDay()]))
+            ->when($filters['fromHrFilter'], fn($q) => $q->whereTime('created_at', '>=', $filters['fromHrFilter']))
+            ->when($filters['toHrFilter'], fn($q) => $q->whereTime('created_at', '<=', $filters['toHrFilter']))
+            ->when($filters['outletFilter'], fn($q) => $q->whereHas('receipt', fn($q) => $q->whereIn('outlet_id', $filters['outletFilter'])))
+            ->when($filters['staffFilter'], fn($q) => $q->whereHas('receipt', fn($q) => $q->whereIn('staff_id', $filters['staffFilter'])))
+            ->when($filters['orderOptionFilter'], fn($q) => $q->whereHas('receipt', fn($q) => $q->whereIn('order_option_id', $filters['orderOptionFilter'])))
+            ->when($filters['posDeviceFilter'], fn($q) => $q->whereHas('receipt', fn($q) => $q->whereIn('pos_device_id', $filters['posDeviceFilter'])));
+    }
+
+    public function generateQuery($filterData)
+    {
+        $query = Item::query();
+        $filters = $this->parseFilters($filterData);
+
         $query = $query
-            ->whereHas('receiptItems', function ($q) use ($yearFilter, $periodFilter, $fromHrFilter, $toHrFilter, $outletFilter, $staffFilter, $periodStart, $periodEnd, $orderOptionFilter, $posDeviceFilter) {
-                $q->when($yearFilter, fn ($q) => $q->whereYear('created_at', $yearFilter))
-                    ->when($periodFilter, fn ($q) => $q->whereBetween('created_at', [Carbon::parse($periodStart)->startOfDay(), Carbon::parse($periodEnd)->endOfDay()]))
-                    ->when($fromHrFilter, fn ($q) => $q->whereTime('created_at', '>=', $fromHrFilter))
-                    ->when($toHrFilter, fn ($q) => $q->whereTime('created_at', '<=', $toHrFilter))
-                    ->when($outletFilter, fn ($q) => $q->whereHas('receipt', fn ($q) => $q->whereIn('outlet_id', $outletFilter)))
-                    ->when($staffFilter, fn ($q) => $q->whereHas('receipt', fn ($q) => $q->whereIn('staff_id', $staffFilter)))
-                    ->when($orderOptionFilter, fn ($q) => $q->whereHas('receipt', fn ($q) => $q->whereIn('order_option_id', $orderOptionFilter)))
-                    ->when($posDeviceFilter, fn ($q) => $q->whereHas('receipt', fn ($q) => $q->whereIn('pos_device_id', $posDeviceFilter)));
+            ->whereHas('receiptItems', function ($q) use ($filters) {
+                $this->applyReceiptItemFilters($q, $filters);
             })
-            ->with(['receiptItems' => function ($q) use ($yearFilter, $periodFilter, $fromHrFilter, $toHrFilter, $outletFilter, $staffFilter, $periodStart, $periodEnd, $orderOptionFilter, $posDeviceFilter) {
-                $q->when($yearFilter, fn ($q) => $q->whereYear('created_at', $yearFilter))
-                    ->when($periodFilter, fn ($q) => $q->whereBetween('created_at', [Carbon::parse($periodStart)->startOfDay(), Carbon::parse($periodEnd)->endOfDay()]))
-                    ->when($fromHrFilter, fn ($q) => $q->whereTime('created_at', '>=', $fromHrFilter))
-                    ->when($toHrFilter, fn ($q) => $q->whereTime('created_at', '<=', $toHrFilter))
-                    ->when($outletFilter, fn ($q) => $q->whereHas('receipt', fn ($q) => $q->whereIn('outlet_id', $outletFilter)))
-                    ->when($staffFilter, fn ($q) => $q->whereHas('receipt', fn ($q) => $q->whereIn('staff_id', $staffFilter)))
-                    ->when($orderOptionFilter, fn ($q) => $q->whereHas('receipt', fn ($q) => $q->whereIn('order_option_id', $orderOptionFilter)))
-                    ->when($posDeviceFilter, fn ($q) => $q->whereHas('receipt', fn ($q) => $q->whereIn('pos_device_id', $posDeviceFilter)));
+            ->with(['receiptItems' => function ($q) use ($filters) {
+                $this->applyReceiptItemFilters($q, $filters);
             }]);
 
         return $query;
@@ -116,7 +132,7 @@ class SalesByItem extends Page implements HasForms, HasTable
         // Use filters from page
         $filterData = $this->filters ?? [];
 
-        return self::generateQuery($filterData);
+        return $this->generateQuery($filterData);
     }
 
     public function table(Table $table): Table
@@ -125,13 +141,22 @@ class SalesByItem extends Page implements HasForms, HasTable
         return $table
             ->poll('5s')
             ->query($this->queryData())
-            ->defaultSort('name')
+            ->defaultSort('item_sold', 'desc')
             ->columns([
                 TextColumn::make('name')
                     ->label('Item')
                     ->searchable(),
 
                 TextColumn::make('item_sold')
+                    ->sortable(query: function ($query, $direction) {
+                        $filters = $this->parseFilters();
+
+                        return $query->withSum(['receiptItems as item_sold_sum' => function ($q) use ($filters) {
+                            $q->where('is_refunded', false);
+                            $this->applyReceiptItemFilters($q, $filters);
+                        }], 'quantity')
+                            ->orderBy('item_sold_sum', $direction);
+                    })
                     ->state(function (Item $record) {
                         $state = $record->receiptItems
                             ->where('is_refunded', false)
@@ -239,7 +264,7 @@ class SalesByItem extends Page implements HasForms, HasTable
                     ->state(function (Item $record) {
                         return $record->receiptItems
                             ->where('is_refunded', false)
-                            ->sum(fn ($receiptItem) => $receiptItem->quantity * $record->cost);
+                            ->sum(fn($receiptItem) => $receiptItem->quantity * $record->cost);
                     })
                     ->label('Cost')
                     ->numeric(
@@ -259,7 +284,7 @@ class SalesByItem extends Page implements HasForms, HasTable
 
                         $totalCost = $record->receiptItems
                             ->where('is_refunded', false)
-                            ->sum(fn ($receiptItem) => $receiptItem->quantity * $record->cost);
+                            ->sum(fn($receiptItem) => $receiptItem->quantity * $record->cost);
 
                         return $netSales - $totalCost;
                     })
