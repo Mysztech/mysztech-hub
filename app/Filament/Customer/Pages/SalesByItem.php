@@ -60,9 +60,9 @@ class SalesByItem extends Page implements HasForms, HasTable
         ];
     }
 
-    private function parseFilters(?array $filterData = null): array
+    private static function parseFilters(?array $filterData = null): array
     {
-        $filterData = $filterData ?? $this->filters ?? [];
+        $filterData = $filterData ?? [];
 
         $yearFilter = $filterData['filterYear'] ?? null;
         $periodFilter = $filterData['filterPeriod'] ?? null;
@@ -99,7 +99,7 @@ class SalesByItem extends Page implements HasForms, HasTable
         );
     }
 
-    private function applyReceiptItemFilters($query, array $filters): void
+    private static function applyReceiptItemFilters($query, array $filters): void
     {
         $query->when($filters['yearFilter'], fn($q) => $q->whereYear('created_at', $filters['yearFilter']))
             ->when($filters['periodFilter'], fn($q) => $q->whereBetween('created_at', [Carbon::parse($filters['periodStart'])->startOfDay(), Carbon::parse($filters['periodEnd'])->endOfDay()]))
@@ -111,17 +111,17 @@ class SalesByItem extends Page implements HasForms, HasTable
             ->when($filters['posDeviceFilter'], fn($q) => $q->whereHas('receipt', fn($q) => $q->whereIn('pos_device_id', $filters['posDeviceFilter'])));
     }
 
-    public function generateQuery($filterData)
+    public static function generateQuery($filterData)
     {
         $query = Item::query();
-        $filters = $this->parseFilters($filterData);
+        $filters = self::parseFilters($filterData);
 
         $query = $query
             ->whereHas('receiptItems', function ($q) use ($filters) {
-                $this->applyReceiptItemFilters($q, $filters);
+                self::applyReceiptItemFilters($q, $filters);
             })
             ->with(['receiptItems' => function ($q) use ($filters) {
-                $this->applyReceiptItemFilters($q, $filters);
+                self::applyReceiptItemFilters($q, $filters);
             }]);
 
         return $query;
@@ -132,7 +132,7 @@ class SalesByItem extends Page implements HasForms, HasTable
         // Use filters from page
         $filterData = $this->filters ?? [];
 
-        return $this->generateQuery($filterData);
+        return self::generateQuery($filterData);
     }
 
     public function table(Table $table): Table
@@ -149,11 +149,11 @@ class SalesByItem extends Page implements HasForms, HasTable
 
                 TextColumn::make('item_sold')
                     ->sortable(query: function ($query, $direction) {
-                        $filters = $this->parseFilters();
+                        $filters = self::parseFilters($this->filters);
 
                         return $query->withSum(['receiptItems as item_sold_sum' => function ($q) use ($filters) {
                             $q->where('is_refunded', false);
-                            $this->applyReceiptItemFilters($q, $filters);
+                            self::applyReceiptItemFilters($q, $filters);
                         }], 'quantity')
                             ->orderBy('item_sold_sum', $direction);
                     })
