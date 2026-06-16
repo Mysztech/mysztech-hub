@@ -6,6 +6,7 @@ use App\Enums\CashManagementTypeEnum;
 use Carbon\Carbon;
 
 use Illuminate\Database\Eloquent\Attributes\ScopedBy;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -18,6 +19,7 @@ class Shift extends Model
     use HasFactory;
     use HasUlids;
     use KeepsDeletedModels;
+
     protected $fillable = [
         'id',
         'opened_by',
@@ -41,6 +43,13 @@ class Shift extends Model
     protected $casts = [
         'sales_summary_json' => 'array'
     ];
+
+    protected function startingCash(): Attribute
+    {
+        return Attribute::make(
+            set: fn($value) => $value ?? 0,
+        );
+    }
 
     public function cashManagements(): HasMany
     {
