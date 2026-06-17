@@ -147,24 +147,33 @@
 
             foreach ($record->receiptItems as $item) {
                 if ($item->discounts && is_array($item->discounts)) {
-                    foreach ($item->discounts as $discount) {
-                        $discountName = $discount['name'] ?? 'Discount';
-                        $discountType = $discount['type'] ?? 1; // 1 = percentage, 2 = fixed
-                        $discountValue = $discount['value'] ?? 0;
+                    // Use pre-calculated total discount from item
+                    $totalDiscountAmount = $item->total_discount ?? 0.0;
 
-                        // Calculate the actual discount amount
-                        if ($discountType == 1) {
-                            // Percentage discount: (gross_amount * value / 100)
-                            $discountAmount = ($item->gross_amount * $discountValue) / 100;
-                        } else {
-                            // Fixed amount discount
-                            $discountAmount = $discountValue * $item->quantity;
+                    if ($totalDiscountAmount > 0 && count($item->discounts) > 0) {
+                        // Calculate total discount value for proportional distribution
+                        $totalDiscountValue = 0;
+                        foreach ($item->discounts as $discount) {
+                            $totalDiscountValue += $discount['value'] ?? 0;
                         }
 
-                        if (!isset($discountBreakdown[$discountName])) {
-                            $discountBreakdown[$discountName] = 0;
+                        // Distribute the actual discount amount proportionally
+                        foreach ($item->discounts as $discount) {
+                            $discountName = $discount['name'] ?? 'Discount';
+                            $discountValue = $discount['value'] ?? 0;
+
+                            // Proportionally distribute based on discount value
+                            if ($totalDiscountValue > 0) {
+                                $discountAmount = $totalDiscountAmount * ($discountValue / $totalDiscountValue);
+                            } else {
+                                $discountAmount = 0;
+                            }
+
+                            if (!isset($discountBreakdown[$discountName])) {
+                                $discountBreakdown[$discountName] = 0;
+                            }
+                            $discountBreakdown[$discountName] += $discountAmount;
                         }
-                        $discountBreakdown[$discountName] += $discountAmount;
                     }
                 }
             }
