@@ -76,7 +76,14 @@ class InventoryResource extends Resource
                     ->sortable(),
 
                 TextColumn::make('current_quantity')
-                    ->label('Quantity From All Outlets')
+                    ->label(function ($livewire) {
+                        $outletFilter = $livewire->getTableFilterState('outlets')['value'] ?? null;
+                        if ($outletFilter) {
+                            $outlet = \App\Models\Outlet::find($outletFilter);
+                            return 'Quantity for ' . ($outlet?->name ?? 'Outlet');
+                        }
+                        return 'Quantity From All Outlets';
+                    })
                     ->wrapHeader()
                     ->numeric()
                     ->toggleable()
@@ -114,7 +121,7 @@ class InventoryResource extends Resource
                     })
                     ->summarize(
                         Summarizer::make()
-                            ->label(fn ($state, $livewire): string => '')
+                            ->label(fn($state, $livewire): string => '')
                             ->using(function ($query, $livewire) {
                                 // For "This Page": use paginated records
                                 // For "All": $query will be the full filtered query
