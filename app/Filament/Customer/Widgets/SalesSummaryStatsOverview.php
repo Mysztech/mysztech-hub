@@ -101,46 +101,63 @@ class SalesSummaryStatsOverview extends BaseWidget
     }
 
     /**
-     * OPTIMIZATION: Use database SUM() instead of ->get()->sum()
-     * This executes aggregation at database level, not in PHP
+     * OPTIMIZATION: Batch all aggregations into 2-3 queries instead of 22-33 queries
+     * Gets all sums at once using multiple SUM() clauses
      */
-    private function getData($sumField, $receiptStatus = null)
+    private function getAllData()
     {
-        if ($receiptStatus == null) {
-            $receiptStatus = ReceiptStatusEnum::Normal()->value;
-        }
-
         $filters = $this->pageFilters ?? [];
 
-        // Current period data
+        // Build the query for current period with all SUMs at once
         $query = Receipt::query();
         $query = $this->applyCommonFilters($query, true, true);
 
-        if ($receiptStatus == ReceiptStatusEnum::Normal()->value) {
-            $currVal = $query->whereNotIn('receipt_status', [
+        // Get all normal (non-refunded/cancelled) sums in ONE query
+        $normalData = (clone $query)
+            ->whereNotIn('receipt_status', [
                 ReceiptStatusEnum::Cancelled()->value,
                 ReceiptStatusEnum::Refunded()->value,
-            ])->sum($sumField);
-        } else {
-            $currVal = $query->where('receipt_status', $receiptStatus)->sum($sumField);
-        }
+            ])
+            ->selectRaw('
+                SUM(gross_sale) as gross_sale,
+                SUM(total_cash_rounding) as total_cash_rounding,
+                SUM(total_discount) as total_discount,
+                SUM(adjusted_price) as adjusted_price,
+                SUM(net_sale) as net_sale,
+                SUM(payable_amount) as payable_amount,
+                SUM(cost) as cost,
+                SUM(gross_profit) as gross_profit
+            ')
+            ->first();
 
-        // Yesterday's data - only if today filter is active
+        // Get refunded data in ONE query
+        $refundedData = (clone $query)
+            ->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
+            ->selectRaw('
+                SUM(payable_amount) as payable_amount,
+                SUM(net_sale) as net_sale,
+                SUM(gross_profit) as gross_profit
+            ')
+            ->first();
+
+        // Check if we need yesterday's data
         $isToday = false;
         if (!empty($filters['filterPeriod'])) {
             $today = Carbon::now()->startOfDay()->format('d/m/Y - d/m/Y');
             $isToday = $today == $filters['filterPeriod'];
         }
 
-        $prevVal = null;
-        if ($isToday) {
-            $yesterdayQuery = Receipt::query();
-            $yesterdayQuery = $yesterdayQuery->whereBetween('created_at', [
-                Carbon::now()->yesterday()->startOfDay(),
-                Carbon::now()->yesterday()->endOfDay()
-            ]);
+        $yesterdayNormal = null;
+        $yesterdayRefunded = null;
 
-            // Apply time and location filters only (not date)
+        if ($isToday) {
+            $yesterdayQuery = Receipt::query()
+                ->whereBetween('created_at', [
+                    Carbon::now()->yesterday()->startOfDay(),
+                    Carbon::now()->yesterday()->endOfDay()
+                ]);
+
+            // Apply time and location filters
             if (!empty($filters['filterFromHour'])) {
                 $yesterdayQuery = $yesterdayQuery->whereTime('created_at', '>=', $filters['filterFromHour']);
             }
@@ -160,22 +177,53 @@ class SalesSummaryStatsOverview extends BaseWidget
                 $yesterdayQuery = $yesterdayQuery->whereIn('pos_device_id', $filters['filterPosDevice']);
             }
 
-            if ($receiptStatus == ReceiptStatusEnum::Normal()->value) {
-                $prevVal = $yesterdayQuery->whereNotIn('receipt_status', [
+            // Get yesterday's normal data in ONE query
+            $yesterdayNormal = (clone $yesterdayQuery)
+                ->whereNotIn('receipt_status', [
                     ReceiptStatusEnum::Cancelled()->value,
                     ReceiptStatusEnum::Refunded()->value,
-                ])->sum($sumField);
-            } else {
-                $prevVal = $yesterdayQuery->where('receipt_status', $receiptStatus)->sum($sumField);
-            }
+                ])
+                ->selectRaw('
+                    SUM(gross_sale) as gross_sale,
+                    SUM(total_cash_rounding) as total_cash_rounding,
+                    SUM(total_discount) as total_discount,
+                    SUM(adjusted_price) as adjusted_price,
+                    SUM(net_sale) as net_sale,
+                    SUM(payable_amount) as payable_amount,
+                    SUM(cost) as cost,
+                    SUM(gross_profit) as gross_profit
+                ')
+                ->first();
+
+            // Get yesterday's refunded data in ONE query
+            $yesterdayRefunded = (clone $yesterdayQuery)
+                ->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
+                ->selectRaw('
+                    SUM(payable_amount) as payable_amount,
+                    SUM(net_sale) as net_sale,
+                    SUM(gross_profit) as gross_profit
+                ')
+                ->first();
         }
 
-        $trend = $this->getTrendValue($prevVal, $currVal);
-        $trendChart = $this->getTrendChart($sumField, $receiptStatus);
-
         return [
-            'currVal' => $currVal,
-            'prevVal' => $prevVal,
+            'normal' => $normalData,
+            'refunded' => $refundedData,
+            'yesterdayNormal' => $yesterdayNormal,
+            'yesterdayRefunded' => $yesterdayRefunded,
+        ];
+    }
+
+    /**
+     * Helper to format stat data from batched results
+     */
+    private function formatStatData($field, $currentValue, $yesterdayValue, $trendChart)
+    {
+        $trend = $this->getTrendValue($yesterdayValue, $currentValue);
+        
+        return [
+            'currVal' => $currentValue ?? 0,
+            'prevVal' => $yesterdayValue,
             ...$trend,
             'trendChart' => $trendChart,
         ];
@@ -324,49 +372,100 @@ class SalesSummaryStatsOverview extends BaseWidget
 
     protected function getStats(): array
     {
+        // OPTIMIZATION: Get all data in 2-4 queries instead of 22-33 queries
+        $data = $this->getAllData();
+        
+        $normal = $data['normal'];
+        $refunded = $data['refunded'];
+        $yesterdayNormal = $data['yesterdayNormal'];
+        $yesterdayRefunded = $data['yesterdayRefunded'];
 
-        $grossSale = $this->getData('gross_sale');
-        $refunds = $this->getData('payable_amount', ReceiptStatusEnum::Refunded()->value);
-        $rounding = $this->getData('total_cash_rounding');
-        $totalDiscount = $this->getData('total_discount');
-        $adjustments = $this->getData('adjusted_price');
+        // Get trend charts (still separate queries but optimized with GROUP BY)
+        $grossSaleTrend = $this->getTrendChart('gross_sale', ReceiptStatusEnum::Normal()->value);
+        $refundsTrend = $this->getTrendChart('payable_amount', ReceiptStatusEnum::Refunded()->value);
+        $roundingTrend = $this->getTrendChart('total_cash_rounding', ReceiptStatusEnum::Normal()->value);
+        $discountTrend = $this->getTrendChart('total_discount', ReceiptStatusEnum::Normal()->value);
+        $adjustmentsTrend = $this->getTrendChart('adjusted_price', ReceiptStatusEnum::Normal()->value);
+        $netSaleNormalTrend = $this->getTrendChart('net_sale', ReceiptStatusEnum::Normal()->value);
+        $netSaleRefundedTrend = $this->getTrendChart('net_sale', ReceiptStatusEnum::Refunded()->value);
+        $payableAmountTrend = $this->getTrendChart('payable_amount', ReceiptStatusEnum::Normal()->value);
+        $costTrend = $this->getTrendChart('cost', ReceiptStatusEnum::Normal()->value);
+        $grossProfitNormalTrend = $this->getTrendChart('gross_profit', ReceiptStatusEnum::Normal()->value);
+        $grossProfitRefundedTrend = $this->getTrendChart('gross_profit', ReceiptStatusEnum::Refunded()->value);
 
-        // Net sale and gross profit: exclude cancelled and refunded receipts
-        // (Cancelled receipts should be ignored, not subtracted)
-        $netSaleNormal = $this->getData('net_sale');
-        $netSaleRefunded = $this->getData('net_sale', ReceiptStatusEnum::Refunded()->value);
-        $netSale = [
-            'currVal' => $netSaleNormal['currVal'] - $netSaleRefunded['currVal'],
-            'prevVal' => $netSaleNormal['prevVal'] !== null ? $netSaleNormal['prevVal'] - ($netSaleRefunded['prevVal'] ?? 0) : null,
-            'trend' => null,
-            'trendIcon' => null,
-            'trendChart' => array_map(function ($normal, $refunded) {
-                return $normal - $refunded;
-            }, $netSaleNormal['trendChart'], $netSaleRefunded['trendChart']),
-        ];
-        // Recalculate trend for net sale
-        $netSaleTrend = $this->getTrendValue($netSale['prevVal'], $netSale['currVal']);
-        $netSale['trend'] = $netSaleTrend['trend'];
-        $netSale['trendIcon'] = $netSaleTrend['trendIcon'];
+        // Format individual stats
+        $grossSale = $this->formatStatData(
+            'gross_sale',
+            $normal->gross_sale ?? 0,
+            $yesterdayNormal->gross_sale ?? null,
+            $grossSaleTrend
+        );
 
-        $totalCollected = $this->getData('payable_amount');
-        $totalCost = $this->getData('cost');
+        $refunds = $this->formatStatData(
+            'payable_amount',
+            $refunded->payable_amount ?? 0,
+            $yesterdayRefunded->payable_amount ?? null,
+            $refundsTrend
+        );
 
-        $grossProfitNormal = $this->getData('gross_profit');
-        $grossProfitRefunded = $this->getData('gross_profit', ReceiptStatusEnum::Refunded()->value);
-        $grossProfit = [
-            'currVal' => $grossProfitNormal['currVal'] - $grossProfitRefunded['currVal'],
-            'prevVal' => $grossProfitNormal['prevVal'] !== null ? $grossProfitNormal['prevVal'] - ($grossProfitRefunded['prevVal'] ?? 0) : null,
-            'trend' => null,
-            'trendIcon' => null,
-            'trendChart' => array_map(function ($normal, $refunded) {
-                return $normal - $refunded;
-            }, $grossProfitNormal['trendChart'], $grossProfitRefunded['trendChart']),
-        ];
-        // Recalculate trend for gross profit
-        $grossProfitTrend = $this->getTrendValue($grossProfit['prevVal'], $grossProfit['currVal']);
-        $grossProfit['trend'] = $grossProfitTrend['trend'];
-        $grossProfit['trendIcon'] = $grossProfitTrend['trendIcon'];
+        $rounding = $this->formatStatData(
+            'total_cash_rounding',
+            $normal->total_cash_rounding ?? 0,
+            $yesterdayNormal->total_cash_rounding ?? null,
+            $roundingTrend
+        );
+
+        $totalDiscount = $this->formatStatData(
+            'total_discount',
+            $normal->total_discount ?? 0,
+            $yesterdayNormal->total_discount ?? null,
+            $discountTrend
+        );
+
+        $adjustments = $this->formatStatData(
+            'adjusted_price',
+            $normal->adjusted_price ?? 0,
+            $yesterdayNormal->adjusted_price ?? null,
+            $adjustmentsTrend
+        );
+
+        // Calculate net sale (normal - refunded)
+        $netSaleCurr = ($normal->net_sale ?? 0) - ($refunded->net_sale ?? 0);
+        $netSalePrev = null;
+        if ($yesterdayNormal !== null) {
+            $netSalePrev = ($yesterdayNormal->net_sale ?? 0) - ($yesterdayRefunded->net_sale ?? 0);
+        }
+        $netSaleTrendChart = array_map(function ($normalVal, $refundedVal) {
+            return $normalVal - $refundedVal;
+        }, $netSaleNormalTrend, $netSaleRefundedTrend);
+
+        $netSale = $this->formatStatData('net_sale', $netSaleCurr, $netSalePrev, $netSaleTrendChart);
+
+        $totalCollected = $this->formatStatData(
+            'payable_amount',
+            $normal->payable_amount ?? 0,
+            $yesterdayNormal->payable_amount ?? null,
+            $payableAmountTrend
+        );
+
+        $totalCost = $this->formatStatData(
+            'cost',
+            $normal->cost ?? 0,
+            $yesterdayNormal->cost ?? null,
+            $costTrend
+        );
+
+        // Calculate gross profit (normal - refunded)
+        $grossProfitCurr = ($normal->gross_profit ?? 0) - ($refunded->gross_profit ?? 0);
+        $grossProfitPrev = null;
+        if ($yesterdayNormal !== null) {
+            $grossProfitPrev = ($yesterdayNormal->gross_profit ?? 0) - ($yesterdayRefunded->gross_profit ?? 0);
+        }
+        $grossProfitTrendChart = array_map(function ($normalVal, $refundedVal) {
+            return $normalVal - $refundedVal;
+        }, $grossProfitNormalTrend, $grossProfitRefundedTrend);
+
+        $grossProfit = $this->formatStatData('gross_profit', $grossProfitCurr, $grossProfitPrev, $grossProfitTrendChart);
 
         return [
             // 1. Gross Sales (Total sales before deduction)

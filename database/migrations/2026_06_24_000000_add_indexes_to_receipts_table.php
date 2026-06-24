@@ -13,14 +13,14 @@ return new class extends Migration {
         Schema::table('receipts', function (Blueprint $table) {
             // Composite index for date range queries with status
             $table->index(['created_at', 'receipt_status'], 'receipts_created_status_index');
-            
+
             // Individual indexes for filter columns
             $table->index('outlet_id', 'receipts_outlet_id_index');
             $table->index('staff_id', 'receipts_staff_id_index');
             $table->index('order_option_id', 'receipts_order_option_id_index');
             $table->index('pos_device_id', 'receipts_pos_device_id_index');
             $table->index('customer_id', 'receipts_customer_id_index');
-            
+
             // Index for date-based queries
             $table->index('created_at', 'receipts_created_at_index');
         });

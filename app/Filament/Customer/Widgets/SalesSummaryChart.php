@@ -185,7 +185,7 @@ class SalesSummaryChart extends ChartWidget
                 }
 
                 $results = $query->get();
-                
+
                 // Create lookup map for results
                 $resultMap = [];
                 foreach ($results as $result) {
