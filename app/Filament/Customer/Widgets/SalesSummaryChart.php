@@ -85,10 +85,7 @@ class SalesSummaryChart extends ChartWidget
 
             // Check if it's exactly 1 day for hourly view
             if ($cStart->isSameDay($cEnd)) {
-                // Hourly view for single day
-                $chartData = [];
-                $hourLabels = [];
-
+                // OPTIMIZED: Single query with GROUP BY HOUR instead of N queries
                 // Determine hour range based on filters
                 $startHour = 0;
                 $endHour = 23;
@@ -101,106 +98,139 @@ class SalesSummaryChart extends ChartWidget
                     $endHour = (int) Carbon::parse($this->pageFilters['filterToHour'])->format('H');
                 }
 
+                $query = Receipt::query()
+                    ->whereDate('created_at', $cStart)
+                    ->selectRaw('HOUR(created_at) as hour, SUM(' . $column . ') as total')
+                    ->groupBy('hour');
+
+                // Apply other filters but not hour filters
+                $query = $this->applyFiltersExceptHours($query);
+
+                if ($status == ReceiptStatusEnum::Normal()->value) {
+                    $query->whereNotIn('receipt_status', [
+                        ReceiptStatusEnum::Cancelled()->value,
+                        ReceiptStatusEnum::Refunded()->value
+                    ]);
+                } else {
+                    $query->where('receipt_status', $status);
+                }
+
+                $results = $query->get()->keyBy('hour');
+
+                // Fill in all hours in range with 0 for missing data
+                $chartData = [];
+                $hourLabels = [];
                 for ($hour = $startHour; $hour <= $endHour; $hour++) {
-                    $hourStart = $cStart->copy()->setHour($hour)->setMinute(0)->setSecond(0);
-                    $hourEnd = $cStart->copy()->setHour($hour)->setMinute(59)->setSecond(59);
-
-                    $query = Receipt::query();
-                    // Apply other filters but not hour filters since we're already filtering by hour range
-                    $query = $this->applyFiltersExceptHours($query);
-
-                    if ($status == ReceiptStatusEnum::Normal()->value) {
-                        $chartData[] = $query->whereNotIn('receipt_status', [
-                            ReceiptStatusEnum::Cancelled()->value,
-                            ReceiptStatusEnum::Refunded()->value
-                        ])->whereBetween('created_at', [$hourStart, $hourEnd])
-                            ->sum($column);
-                    } else {
-                        $chartData[] = $query->where('receipt_status', $status)
-                            ->whereBetween('created_at', [$hourStart, $hourEnd])
-                            ->sum($column);
-                    }
-
+                    $chartData[] = $results->has($hour) ? (float)$results[$hour]->total : 0;
                     $hourLabels[] = sprintf('%02d:00', $hour);
                 }
 
                 return [
-                    'data' => array_values($chartData),
+                    'data' => $chartData,
                     'labels' => $hourLabels,
                 ];
             } elseif ($cStart->diffInDays($cEnd) <= 31) {
-                //if has <= 31 days, use day
-                $chartData = [];
-                foreach ($dates as $date) {
-                    $query = Receipt::query();
-                    $query = $this->applyFilters($query);
-                    $dbDate = $date->format('Y-m-d');
-                    if ($status == ReceiptStatusEnum::Normal()->value) {
-                        $chartData[] = $query->whereNotIn('receipt_status', [
-                            ReceiptStatusEnum::Cancelled()->value,
-                            ReceiptStatusEnum::Refunded()->value
-                        ])->whereDate('created_at', $dbDate)
-                            ->sum($column);
-                    } else {
-                        $chartData[] = $query->where('receipt_status', $status)
-                            ->whereDate('created_at', $dbDate)
-                            ->sum($column);
-                    }
+                // OPTIMIZED: Single query with GROUP BY DATE instead of N queries
+                $query = Receipt::query()
+                    ->whereBetween('created_at', [$cStart, $cEnd])
+                    ->selectRaw('DATE(created_at) as date, SUM(' . $column . ') as total')
+                    ->groupBy('date');
+
+                $query = $this->applyFilters($query);
+
+                if ($status == ReceiptStatusEnum::Normal()->value) {
+                    $query->whereNotIn('receipt_status', [
+                        ReceiptStatusEnum::Cancelled()->value,
+                        ReceiptStatusEnum::Refunded()->value
+                    ]);
+                } else {
+                    $query->where('receipt_status', $status);
                 }
+
+                $results = $query->get()->keyBy('date');
+
+                // Fill in all dates in range with 0 for missing data
+                $chartData = [];
+                $dateLabels = [];
+                foreach ($dates as $date) {
+                    $dateStr = $date->format('Y-m-d');
+                    $chartData[] = $results->has($dateStr) ? (float)$results[$dateStr]->total : 0;
+                    $dateLabels[] = $date->format('d/m/Y');
+                }
+
                 return [
-                    'data' => array_values($chartData),
-                    'labels' => array_map(fn($d) => $d->format('d/m/Y'), $dates),
+                    'data' => $chartData,
+                    'labels' => $dateLabels,
                 ];
             } else {
-                //if has > 31 days, use month
+                // OPTIMIZED: Single query with GROUP BY YEAR-MONTH instead of N queries
                 //get months
                 $months = array_unique(array_map(fn($d) => ['M' => $d->format('F'), 'Y' => $d->format('Y'), 'm' => $d->format('m')], $dates), SORT_REGULAR);
                 $months = array_values($months);
 
-                $chartData = [];
-                for ($month = 0; $month < count($months); $month++) {
-                    $query = Receipt::query();
-                    $query = $this->applyFilters($query);
-                    $startOfMonth = now()->setYear((int) $months[$month]['Y'])->setMonth((int) $months[$month]['m'])->startOfMonth();
-                    $endOfMonth = now()->setYear((int) $months[$month]['Y'])->setMonth((int) $months[$month]['m'])->endOfMonth();
+                $query = Receipt::query()
+                    ->whereBetween('created_at', [$cStart, $cEnd])
+                    ->selectRaw('YEAR(created_at) as year, MONTH(created_at) as month, SUM(' . $column . ') as total')
+                    ->groupBy('year', 'month');
 
-                    if ($status == ReceiptStatusEnum::Normal()->value) {
-                        $chartData[$month] = $query->whereNotIn('receipt_status', [
-                            ReceiptStatusEnum::Cancelled()->value,
-                            ReceiptStatusEnum::Refunded()->value
-                        ])->whereBetween('created_at', [$startOfMonth, $endOfMonth])
-                            ->sum($column);
-                    } else {
-                        $chartData[$month] = $query->where('receipt_status', $status)
-                            ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
-                            ->sum($column);
-                    }
+                $query = $this->applyFilters($query);
+
+                if ($status == ReceiptStatusEnum::Normal()->value) {
+                    $query->whereNotIn('receipt_status', [
+                        ReceiptStatusEnum::Cancelled()->value,
+                        ReceiptStatusEnum::Refunded()->value
+                    ]);
+                } else {
+                    $query->where('receipt_status', $status);
                 }
+
+                $results = $query->get();
+                
+                // Create lookup map for results
+                $resultMap = [];
+                foreach ($results as $result) {
+                    $key = $result->year . '-' . str_pad($result->month, 2, '0', STR_PAD_LEFT);
+                    $resultMap[$key] = (float)$result->total;
+                }
+
+                // Fill in all months with data
+                $chartData = [];
+                foreach ($months as $monthData) {
+                    $key = $monthData['Y'] . '-' . str_pad($monthData['m'], 2, '0', STR_PAD_LEFT);
+                    $chartData[] = $resultMap[$key] ?? 0;
+                }
+
                 return [
                     'labels' => array_map(fn($d) => $d['M'] . ' ' . $d['Y'], $months),
-                    'data' => array_values($chartData)
+                    'data' => $chartData
                 ];
             }
         } else {
+            // OPTIMIZED: Single query with GROUP BY MONTH instead of 12 queries
+            $query = Receipt::query()
+                ->whereYear('created_at', $year)
+                ->selectRaw('MONTH(created_at) as month, SUM(' . $column . ') as total')
+                ->groupBy('month');
+
+            $query = $this->applyFilters($query);
+
+            if ($status == ReceiptStatusEnum::Normal()->value) {
+                $query->whereNotIn('receipt_status', [
+                    ReceiptStatusEnum::Cancelled()->value,
+                    ReceiptStatusEnum::Refunded()->value
+                ]);
+            } else {
+                $query->where('receipt_status', $status);
+            }
+
+            $results = $query->get()->keyBy('month');
+
+            // Fill in all 12 months with 0 for missing data
             $chartData = [];
             for ($month = 1; $month <= 12; $month++) {
-                $query = Receipt::query();
-                $query = $this->applyFilters($query);
-                $startOfMonth = now()->setYear((int) $year)->setMonth($month)->startOfMonth();
-                $endOfMonth = now()->setYear((int) $year)->setMonth($month)->endOfMonth();
-
-                if ($status == ReceiptStatusEnum::Normal()->value) {
-                    $chartData[$month] = $query->whereNotIn('receipt_status', [
-                        ReceiptStatusEnum::Cancelled()->value,
-                        ReceiptStatusEnum::Refunded()->value
-                    ])->whereBetween('created_at', [$startOfMonth, $endOfMonth])
-                        ->sum($column);
-                } else {
-                    $chartData[$month] = $query->where('receipt_status', $status)
-                        ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
-                        ->sum($column);
-                }
+                $chartData[$month] = $results->has($month) ? (float)$results[$month]->total : 0;
             }
+
             return [
                 'labels' => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
                 'data' => array_values($chartData)
