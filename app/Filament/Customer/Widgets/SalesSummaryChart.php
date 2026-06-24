@@ -343,8 +343,8 @@ class SalesSummaryChart extends ChartWidget
             default => Color::Blue[100],
         };
 
-        $color = 'rgb(' . implode(', ', $color) . ')';
-        $fillColor = 'rgb(' . implode(', ', $fillColor) . ')';
+        $color = 'rgb(' . $color . ')';
+        $fillColor = 'rgb(' . $fillColor . ')';
 
         // OPTIMIZATION: Call queryData() once instead of twice
         $chartData = $this->queryData();
