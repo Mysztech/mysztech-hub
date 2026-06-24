@@ -117,10 +117,22 @@ class SalesSummaryChart extends ChartWidget
 
                 $results = $query->get()->keyBy('hour');
 
-                // Fill in all hours in range with 0 for missing data
+                // Only show hours that have actual data (no padding with zeros)
+                if ($results->isEmpty()) {
+                    return ['data' => [], 'labels' => []];
+                }
+
+                // Get the actual hour range from data
+                $actualMinHour = $results->keys()->min();
+                $actualMaxHour = $results->keys()->max();
+
+                // Use filter range if specified, otherwise use data range
+                $displayStartHour = max($startHour, $actualMinHour);
+                $displayEndHour = min($endHour, $actualMaxHour);
+
                 $chartData = [];
                 $hourLabels = [];
-                for ($hour = $startHour; $hour <= $endHour; $hour++) {
+                for ($hour = $displayStartHour; $hour <= $displayEndHour; $hour++) {
                     $chartData[] = $results->has($hour) ? (float)$results[$hour]->total : 0;
                     $hourLabels[] = sprintf('%02d:00', $hour);
                 }
@@ -331,8 +343,8 @@ class SalesSummaryChart extends ChartWidget
             default => Color::Blue[100],
         };
 
-        $color = 'rgb(' . $color . ')';
-        $fillColor = 'rgb(' . $fillColor . ')';
+        $color = 'rgb(' . implode(', ', $color) . ')';
+        $fillColor = 'rgb(' . implode(', ', $fillColor) . ')';
 
         // OPTIMIZATION: Call queryData() once instead of twice
         $chartData = $this->queryData();
