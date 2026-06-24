@@ -334,18 +334,21 @@ class SalesSummaryChart extends ChartWidget
         $color = 'rgb(' . $color . ')';
         $fillColor = 'rgb(' . $fillColor . ')';
 
+        // OPTIMIZATION: Call queryData() once instead of twice
+        $chartData = $this->queryData();
+
         return [
             'datasets' => [
                 [
                     'label' => $labels[$activeFilter],
-                    'data' => $this->queryData()['data'],
+                    'data' => $chartData['data'],
                     'fill' => 'origin',
                     'tension' => '0.2',
                     'backgroundColor' => $fillColor,
                     'borderColor' => $color,
                 ],
             ],
-            'labels' => $this->queryData()['labels'],
+            'labels' => $chartData['labels'],
         ];
     }
 

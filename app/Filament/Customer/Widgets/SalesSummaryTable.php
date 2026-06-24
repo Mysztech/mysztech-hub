@@ -81,7 +81,7 @@ class SalesSummaryTable extends BaseWidget
         return $table
             ->heading('')
 
-            ->query(fn () => $this->queryData())
+            ->query(fn() => $this->queryData())
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No sales')
             ->groupsOnly()
@@ -103,10 +103,6 @@ class SalesSummaryTable extends BaseWidget
                             decimalSeparator: '.',
                             thousandsSeparator: ',',
                         )->label('')
-                            ->query(fn($query) => $query->whereNotIn('receipt_status', [
-                                ReceiptStatusEnum::Refunded()->value,
-                                ReceiptStatusEnum::Cancelled()->value
-                            ]))
                     ]),
 
 
@@ -132,12 +128,7 @@ class SalesSummaryTable extends BaseWidget
                             decimalPlaces: 2,
                             decimalSeparator: '.',
                             thousandsSeparator: ',',
-                        )
-                            ->label('')
-                            ->query(fn($query) => $query->whereNotIn('receipt_status', [
-                                ReceiptStatusEnum::Refunded()->value,
-                                ReceiptStatusEnum::Cancelled()->value
-                            ]))
+                        )->label('')
                     ]),
 
 
@@ -150,12 +141,7 @@ class SalesSummaryTable extends BaseWidget
                             decimalPlaces: 2,
                             decimalSeparator: '.',
                             thousandsSeparator: ',',
-                        )
-                            ->label('')
-                            ->query(fn($query) => $query->whereNotIn('receipt_status', [
-                                ReceiptStatusEnum::Refunded()->value,
-                                ReceiptStatusEnum::Cancelled()->value
-                            ]))
+                        )->label('')
                     ]),
 
 
@@ -167,12 +153,7 @@ class SalesSummaryTable extends BaseWidget
                             decimalPlaces: 2,
                             decimalSeparator: '.',
                             thousandsSeparator: ',',
-                        )
-                            ->label('')
-                            ->query(fn($query) => $query->whereNotIn('receipt_status', [
-                                ReceiptStatusEnum::Refunded()->value,
-                                ReceiptStatusEnum::Cancelled()->value
-                            ]))
+                        )->label('')
                     ]),
 
                 TextColumn::make('total_taxes')
@@ -183,12 +164,7 @@ class SalesSummaryTable extends BaseWidget
                             decimalPlaces: 2,
                             decimalSeparator: '.',
                             thousandsSeparator: ',',
-                        )
-                            ->label('')
-                            ->query(fn($query) => $query->whereNotIn('receipt_status', [
-                                ReceiptStatusEnum::Refunded()->value,
-                                ReceiptStatusEnum::Cancelled()->value
-                            ]))
+                        )->label('')
                     ]),
 
                 TextColumn::make('payable_amount')
@@ -201,12 +177,7 @@ class SalesSummaryTable extends BaseWidget
                                 decimalPlaces: 2,
                                 decimalSeparator: '.',
                                 thousandsSeparator: ',',
-                            )
-                            ->label('')
-                            ->query(fn($query) => $query->whereNotIn('receipt_status', [
-                                ReceiptStatusEnum::Refunded()->value,
-                                ReceiptStatusEnum::Cancelled()->value
-                            ]))
+                            )->label('')
                     ]),
 
                 TextColumn::make('cost')
@@ -216,12 +187,7 @@ class SalesSummaryTable extends BaseWidget
                             decimalPlaces: 2,
                             decimalSeparator: '.',
                             thousandsSeparator: ',',
-                        )
-                            ->label('')
-                            ->query(fn($query) => $query->whereNotIn('receipt_status', [
-                                ReceiptStatusEnum::Refunded()->value,
-                                ReceiptStatusEnum::Cancelled()->value
-                            ]))
+                        )->label('')
                     ]),
 
                 TextColumn::make('gross_profit')
@@ -231,12 +197,7 @@ class SalesSummaryTable extends BaseWidget
                             decimalPlaces: 2,
                             decimalSeparator: '.',
                             thousandsSeparator: ',',
-                        )
-                            ->label('')
-                            ->query(fn($query) => $query->whereNotIn('receipt_status', [
-                                ReceiptStatusEnum::Refunded()->value,
-                                ReceiptStatusEnum::Cancelled()->value
-                            ]))
+                        )->label('')
                     ]),
             ])
             ->toolbarActions([
