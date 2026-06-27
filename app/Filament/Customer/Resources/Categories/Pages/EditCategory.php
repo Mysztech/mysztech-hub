@@ -33,18 +33,6 @@ class EditCategory extends EditRecord
                 ->label('Delete category')
                 ->modalDescription('Are you sure you\'d like to delete this category? This cannot be undone.')
                 ->modalSubmitActionLabel('Yes, delete it'),
-            $this->getCancelFormAction(),
-            $this->getSaveFormAction()->formId('form'),
         ];
-    }
-
-    protected function getFormActions(): array
-    {
-        return [];
-    }
-
-    protected function getSavedNotificationTitle(): ?string
-    {
-        return 'Category updated';
     }
 }
