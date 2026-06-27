@@ -29,6 +29,8 @@ return [
             'filament.customer.resources.items.create',
             'filament.customer.resources.items.edit',
             'filament.customer.resources.categories.index',
+            'filament.customer.resources.categories.create',
+            'filament.customer.resources.categories.edit',
             'filament.customer.resources.variants.index',
             'filament.customer.resources.variants.create',
             'filament.customer.resources.variants.edit',
@@ -75,7 +77,7 @@ return [
             'filament.customer.resources.open-orders.index',
             'filament.customer.resources.open-orders.list',
         ],
-        
+
         PermissionEnum::ManageDepartmentPrinter()->value => [
             'filament.customer.resources.department-printers.index',
             'filament.customer.resources.department-printers.create',
@@ -96,7 +98,7 @@ return [
             'filament.customer.resources.payment-types.create',
             'filament.customer.resources.payment-types.edit',
         ],
-        PermissionEnum::ManagePOSDevice()->value =>[
+        PermissionEnum::ManagePOSDevice()->value => [
             'filament.customer.resources.slideshows.index',
             'filament.customer.resources.slideshows.create',
             'filament.customer.resources.slideshows.edit',

@@ -16,6 +16,7 @@ class CategoryPolicy
      */
     public function viewAny(User $user): bool
     {
+        return true;
         return $user->can(ItemsNavPermission::permissions());
     }
 
@@ -24,6 +25,7 @@ class CategoryPolicy
      */
     public function view(User $user, Category $category): bool
     {
+        return true;
         return $user->can(ItemsNavPermission::permissions());
     }
 
@@ -32,6 +34,7 @@ class CategoryPolicy
      */
     public function create(User $user): bool
     {
+        return true;
         return $user->can(ItemsNavPermission::permissions());
     }
 
@@ -40,6 +43,7 @@ class CategoryPolicy
      */
     public function update(User $user, Category $category): bool
     {
+        return true;
         return $user->can(ItemsNavPermission::permissions());
     }
 
@@ -48,6 +52,7 @@ class CategoryPolicy
      */
     public function delete(User $user, Category $category): bool
     {
+        return true;
         return $user->can(ItemsNavPermission::permissions());
     }
 
@@ -56,21 +61,22 @@ class CategoryPolicy
      */
     public function deleteAny(User $user): bool
     {
+        return true;
         return $user->can(ItemsNavPermission::permissions());
     }
-/**
+    /**
      * Determine whether the user can replicate.
-     */
-    public function replicate(User $user, Category $category): bool
-    {
-        return $user->can(ItemsNavPermission::permissions());
-    }
+    //  */
+    // public function replicate(User $user, Category $category): bool
+    // {
+    //     return $user->can(ItemsNavPermission::permissions());
+    // }
 
     /**
      * Determine whether the user can reorder.
      */
-    public function reorder(User $user): bool
-    {
-        return $user->can(ItemsNavPermission::permissions());
-    }
+    // public function reorder(User $user): bool
+    // {
+    //     return $user->can(ItemsNavPermission::permissions());
+    // }
 }

@@ -1,0 +1,1 @@
+<?php echo e($getLivewireKey()); ?>.panel<?php /**PATH D:\GithubProject\mts-pos-system-v2\storage\framework\views/a433e278386929f453febca0c5c5517b.blade.php ENDPATH**/ ?>
