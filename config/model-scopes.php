@@ -87,6 +87,10 @@ return [
             \App\Models\Scopes\OutletScope::class,
         ],
 
+         \App\Models\InventoryOutlet::class => [
+            \App\Models\Scopes\OutletScope::class,
+        ],
+
         \App\Models\PaymentType::class => [
             \App\Models\Scopes\OutletScope::class,
         ],
