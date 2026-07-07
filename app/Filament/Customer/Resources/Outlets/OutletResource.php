@@ -107,6 +107,8 @@ class OutletResource extends Resource
             ->columns([
                 TextColumn::make('no')
                     ->rowIndex(),
+                TextColumn::make('next_order_number')
+                    ->label('Next Order #'),
                 TextColumn::make('name')->searchable()
                     ->wrap()
                     ->sortable(),
