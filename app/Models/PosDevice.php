@@ -21,6 +21,7 @@ class PosDevice extends Model
         'code',
         'next_rn_receipt',
         'is_active',
+        'is_main_device',
         'created_at',
         'updated_at'
     ];
@@ -30,6 +31,7 @@ class PosDevice extends Model
     {
         return [
             'is_active' => 'boolean',
+            'is_main_device' => 'boolean',
             'next_rn_receipt' => 'integer'
         ];
     }

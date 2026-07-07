@@ -85,6 +85,11 @@ class PosDeviceResource extends Resource
                     ->columnSpanFull()
                     ->required(),
 
+                // Toggle::make('is_main_device')
+                //     ->label('Main device')
+                //     ->columnSpanFull()
+                //     ->helperText('Mark this POS device as the primary/main device for the outlet'),
+
                 Select::make('outlet_id')
                     ->required()
                     ->columnSpanFull()
@@ -109,6 +114,10 @@ class PosDeviceResource extends Resource
                 TextColumn::make('name')->grow()
                     ->wrap()->searchable()->sortable(),
                 TextColumn::make('outlet.name')->searchable()->sortable(),
+                TextColumn::make('is_main_device')
+                    ->label('Main device')
+                    ->formatStateUsing(fn($state) => $state ? 'Yes' : 'No')
+                    ->sortable(),
                 TextColumn::make('is_active_label')
                     ->label("Active")
                     ->badge()
