@@ -169,6 +169,16 @@ class AuthController extends Controller
         // Revoke current user token
         $user = Auth::user()->currentAccessToken()->delete();
 
+        // deactivate pos device and close the shift if any
+        $posDeviceId = request()->header('pos-device-id');
+        if ($posDeviceId) {
+            $posDevice = PosDevice::find($posDeviceId);
+            if ($posDevice) {
+                $posDevice->is_active = false;
+                $posDevice->save();
+            }
+        }
+
         return $this->return_api(true, Response::HTTP_OK, null, null, null);
     }
 
