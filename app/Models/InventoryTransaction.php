@@ -51,6 +51,10 @@ class InventoryTransaction extends Model
         'type' => TransactionTypeEnum::class,
     ];
 
+    protected $appends = [
+        'additions',
+        'deductions',
+    ];
     public function inventory(): BelongsTo
     {
         return $this->belongsTo(Inventory::class);

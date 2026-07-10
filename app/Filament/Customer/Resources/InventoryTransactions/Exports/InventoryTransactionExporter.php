@@ -16,7 +16,7 @@ class InventoryTransactionExporter extends Exporter
         return [
             ExportColumn::make('performed_at')
                 ->label('Date')
-                ->formatStateUsing(fn ($state) => $state?->format('M d, Y H:i A')),
+                ->formatStateUsing(fn($state) => $state?->format('M d, Y H:i A')),
             ExportColumn::make('item.name')
                 ->label('Product'),
             ExportColumn::make('outlet.name')
@@ -48,27 +48,27 @@ class InventoryTransactionExporter extends Exporter
 
                     return $type;
                 }),
-            ExportColumn::make('quantity')
+            ExportColumn::make('additions')
                 ->label('Additions')
                 ->formatStateUsing(function ($state, InventoryTransaction $record) {
-                    if ($record->type === 'in' || ($record->type === 'adjustment' && $record->difference_quantity > 0)) {
-                        return number_format((float) $state, 3);
+                    if ($record->additions !== null) {
+                        return number_format((float) $record->additions, 3);
                     }
 
                     return '';
                 }),
-            ExportColumn::make('difference_quantity')
+            ExportColumn::make('deductions')
                 ->label('Deductions')
                 ->formatStateUsing(function ($state, InventoryTransaction $record) {
-                    if ($record->type === 'out' || ($record->type === 'adjustment' && $record->difference_quantity < 0)) {
-                        return number_format(abs((float) $state), 3);
+                    if ($record->deductions !== null) {
+                        return number_format((float) $record->deductions, 3);
                     }
 
                     return '';
                 }),
             ExportColumn::make('counted_quantity')
                 ->label('After Stock')
-                ->formatStateUsing(fn ($state) => number_format((float) $state, 3)),
+                ->formatStateUsing(fn($state) => number_format((float) $state, 3)),
         ];
     }
 
@@ -79,10 +79,10 @@ class InventoryTransactionExporter extends Exporter
 
     public static function getCompletedNotificationBody(Export $export): string
     {
-        $body = 'Your inventory transaction export has completed and '.number_format($export->successful_rows).' '.str('row')->plural($export->successful_rows).' exported.';
+        $body = 'Your inventory transaction export has completed and ' . number_format($export->successful_rows) . ' ' . str('row')->plural($export->successful_rows) . ' exported.';
 
         if ($failedRowsCount = $export->getFailedRowsCount()) {
-            $body .= ' '.number_format($failedRowsCount).' '.str('row')->plural($failedRowsCount).' failed to export.';
+            $body .= ' ' . number_format($failedRowsCount) . ' ' . str('row')->plural($failedRowsCount) . ' failed to export.';
         }
 
         return $body;
