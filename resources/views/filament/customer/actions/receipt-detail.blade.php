@@ -102,11 +102,12 @@
         $discountValue = $discount['value'] ?? 0;
 
         if ($discountType == 1) {
-        // Percentage discount: original = current / (1 - %/100)
-        $originalPrice = $originalPrice / (1 - $discountValue / 100);
+        // Percentage discount: discount_amount = (discounted * percentage) / (100 - percentage)
+        $discountAmount = ($originalPrice * $discountValue) / (100 - $discountValue);
+        $originalPrice = $originalPrice + $discountAmount;
         } else {
-        // Fixed amount discount: original = current + amount
-        $originalPrice += $discountValue;
+        // Fixed amount discount per unit: original = current + fixed_amount
+        $originalPrice = $originalPrice + $discountValue;
         }
         }
         }

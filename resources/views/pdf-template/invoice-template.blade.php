@@ -169,7 +169,7 @@
                 <div class="billing-details">
                     {{ $receipt->customer_name ?? 'Walk-in Customer' }}<br>
                     @if ($receipt->table_name)
-                        Table: {{ $receipt->table_name }}<br>
+                    Table: {{ $receipt->table_name }}<br>
                     @endif
                     Order Type: {{ $receipt->order_option ?? 'Dine In' }}
                 </div>
@@ -196,29 +196,81 @@
             </thead>
             <tbody>
                 @foreach ($receipt->receiptItems as $item)
-                    <tr>
-                        <td>
-                            <strong>{{ $item->item_name ?? $item->name }}</strong>
-                            @if ($item->variants && isset($item->variants['name']))
-                                <br><small>Variant: {{ $item->variants['name'] }}</small>
-                            @endif
-                            @if ($item->modifiers)
-                                @foreach ($item->modifiers as $modifier)
-                                    @if (isset($modifier['modifier_options']))
-                                        @foreach ($modifier['modifier_options'] as $option)
-                                            <br><small>+ {{ $option['name'] }}</small>
-                                        @endforeach
-                                    @endif
-                                @endforeach
-                            @endif
-                            @if ($item->comment)
-                                <br><small><em>Note: {{ $item->comment }}</em></small>
-                            @endif
-                        </td>
-                        <td>{{ $item->formatted_quantity ?? $item->quantity }}</td>
-                        <td>RM {{ number_format($item->unit_price ?? $item->price, 2) }}</td>
-                        <td style="text-align: right;">RM {{ number_format($item->gross_amount ?? ($item->price * $item->quantity), 2) }}</td>
-                    </tr>
+                @php
+                // Calculate original price before discount
+                $originalUnitPrice = $item->unit_price ?? $item->price;
+                if ($item->discounts && is_array($item->discounts)) {
+                $calcPrice = $originalUnitPrice;
+                foreach ($item->discounts as $discount) {
+                $discountType = $discount['type'] ?? 1;
+                $discountValue = $discount['value'] ?? 0;
+
+                if ($discountType == 1) {
+                // Percentage discount: discount_amount = (discounted * percentage) / (100 - percentage)
+                $discountAmount = ($calcPrice * $discountValue) / (100 - $discountValue);
+                $calcPrice = $calcPrice + $discountAmount;
+                } else {
+                // Fixed amount discount per unit
+                $calcPrice = $calcPrice + $discountValue;
+                }
+                }
+                $originalUnitPrice = $calcPrice;
+                }
+                @endphp
+
+                <tr>
+                    <td>
+                        <strong>{{ $item->item_name ?? $item->name }}</strong>
+                        @if ($item->variants && isset($item->variants['name']))
+                        <br><small>Variant: {{ $item->variants['name'] }}</small>
+                        @endif
+                        @if ($item->modifiers)
+                        @foreach ($item->modifiers as $modifier)
+                        @if (isset($modifier['modifier_options']))
+                        @foreach ($modifier['modifier_options'] as $option)
+                        <br><small>+ {{ $option['name'] }}</small>
+                        @endforeach
+                        @endif
+                        @endforeach
+                        @endif
+                        @if ($item->comment)
+                        <br><small><em>Note: {{ $item->comment }}</em></small>
+                        @endif
+                        @if ($item->discounts && is_array($item->discounts))
+                        @foreach ($item->discounts as $discount)
+                        @php
+                        $discountName = $discount['name'] ?? 'Discount';
+                        $discountValue = $discount['value'] ?? 0;
+                        $discountType = $discount['type'] ?? 1;
+
+                        if ($discountType == 1) {
+                        $discountDisplay = $discountName . ' -' . $discountValue . '%';
+                        } else {
+                        $discountDisplay = $discountName . ' -RM ' . number_format($discountValue, 2);
+                        }
+                        @endphp
+                        <br><small style="color: #16a34a;"><em>{{ $discountDisplay }}</em></small>
+                        @endforeach
+                        @endif
+                    </td>
+                    <td>{{ $item->formatted_quantity ?? $item->quantity }}</td>
+                    <td>
+                        @if ($item->discounts && is_array($item->discounts) && count($item->discounts) > 0)
+                        <span style="text-decoration: line-through; color: #9ca3af;">RM {{ number_format($originalUnitPrice, 2) }}</span><br>
+                        <span style="color: #16a34a; font-weight: bold;">RM {{ number_format($item->unit_price ?? $item->price, 2) }}</span>
+                        @else
+                        RM {{ number_format($item->unit_price ?? $item->price, 2) }}
+                        @endif
+                    </td>
+                    <td style="text-align: right;">
+                        @if ($item->discounts && is_array($item->discounts) && count($item->discounts) > 0)
+                        <span style="text-decoration: line-through; color: #9ca3af;">RM {{ number_format($originalUnitPrice * $item->quantity, 2) }}</span><br>
+                        <span style="color: #16a34a; font-weight: bold;">RM {{ number_format($item->gross_amount ?? ($item->price * $item->quantity), 2) }}</span>
+                        @else
+                        RM {{ number_format($item->gross_amount ?? ($item->price * $item->quantity), 2) }}
+                        @endif
+                    </td>
+                </tr>
                 @endforeach
             </tbody>
         </table>
@@ -231,89 +283,89 @@
                     <td style="text-align: right;">RM {{ number_format($receipt->gross_sale, 2) }}</td>
                 </tr>
                 @if (($receipt->adjusted_price ?? 0) != 0)
-                    <tr>
-                        <td>Adjustment</td>
-                        <td style="text-align: right;">-RM {{ number_format($receipt->adjusted_price, 2) }}</td>
-                    </tr>
+                <tr>
+                    <td>Adjustment</td>
+                    <td style="text-align: right;">-RM {{ number_format($receipt->adjusted_price, 2) }}</td>
+                </tr>
                 @endif
 
                 {{-- Individual Discount Breakdown --}}
                 @php
-                    $discountBreakdown = [];
-                    foreach ($receipt->receiptItems as $item) {
-                        if ($item->discounts && is_array($item->discounts)) {
-                            foreach ($item->discounts as $discount) {
-                                $discountName = $discount['name'] ?? 'Discount';
-                                $discountType = $discount['type'] ?? 1;
-                                $discountValue = $discount['value'] ?? 0;
+                $discountBreakdown = [];
+                foreach ($receipt->receiptItems as $item) {
+                if ($item->discounts && is_array($item->discounts)) {
+                foreach ($item->discounts as $discount) {
+                $discountName = $discount['name'] ?? 'Discount';
+                $discountType = $discount['type'] ?? 1;
+                $discountValue = $discount['value'] ?? 0;
 
-                                if ($discountType == 1) {
-                                    $discountAmount = ($item->gross_amount * $discountValue) / 100;
-                                } else {
-                                    $discountAmount = $discountValue * $item->quantity;
-                                }
+                if ($discountType == 1) {
+                $discountAmount = ($item->gross_amount * $discountValue) / 100;
+                } else {
+                $discountAmount = $discountValue * $item->quantity;
+                }
 
-                                if (!isset($discountBreakdown[$discountName])) {
-                                    $discountBreakdown[$discountName] = 0;
-                                }
-                                $discountBreakdown[$discountName] += $discountAmount;
-                            }
-                        }
-                    }
+                if (!isset($discountBreakdown[$discountName])) {
+                $discountBreakdown[$discountName] = 0;
+                }
+                $discountBreakdown[$discountName] += $discountAmount;
+                }
+                }
+                }
                 @endphp
 
                 @foreach ($discountBreakdown as $discountName => $amount)
-                    @if ($amount > 0)
-                        <tr>
-                            <td>{{ $discountName }}</td>
-                            <td style="text-align: right;">-RM {{ number_format($amount, 2) }}</td>
-                        </tr>
-                    @endif
+                @if ($amount > 0)
+                <tr>
+                    <td>{{ $discountName }}</td>
+                    <td style="text-align: right;">-RM {{ number_format($amount, 2) }}</td>
+                </tr>
+                @endif
                 @endforeach
 
                 {{-- Individual Tax Breakdown --}}
                 @php
-                    $taxBreakdown = [];
-                    foreach ($receipt->receiptItems as $item) {
-                        if ($item->taxes && is_array($item->taxes)) {
-                            foreach ($item->taxes as $tax) {
-                                $taxName = $tax['name'] ?? 'Tax';
+                $taxBreakdown = [];
+                foreach ($receipt->receiptItems as $item) {
+                if ($item->taxes && is_array($item->taxes)) {
+                foreach ($item->taxes as $tax) {
+                $taxName = $tax['name'] ?? 'Tax';
 
-                                if (isset($tax['totalTaxAmount'])) {
-                                    $taxAmount = $tax['totalTaxAmount'];
-                                } else {
-                                    $taxType = $tax['type'] ?? 1;
-                                    $taxRate = $tax['rate'] ?? ($tax['value'] ?? 0);
+                if (isset($tax['totalTaxAmount'])) {
+                $taxAmount = $tax['totalTaxAmount'];
+                } else {
+                $taxType = $tax['type'] ?? 1;
+                $taxRate = $tax['rate'] ?? ($tax['value'] ?? 0);
 
-                                    if ($taxType == 1) {
-                                        $taxAmount = ($item->gross_amount * $taxRate) / 100;
-                                    } else {
-                                        $taxAmount = $taxRate * $item->quantity;
-                                    }
-                                }
+                if ($taxType == 1) {
+                $taxAmount = ($item->gross_amount * $taxRate) / 100;
+                } else {
+                $taxAmount = $taxRate * $item->quantity;
+                }
+                }
 
-                                $taxOption = $tax['option'] ?? 1;
-                                $displayName = $taxName;
-                                if ($taxOption == 2) {
-                                    $displayName = "$taxName (Included)";
-                                }
+                $taxOption = $tax['option'] ?? 1;
+                $displayName = $taxName;
+                if ($taxOption == 2) {
+                $displayName = "$taxName (Included)";
+                }
 
-                                if (!isset($taxBreakdown[$displayName])) {
-                                    $taxBreakdown[$displayName] = 0;
-                                }
-                                $taxBreakdown[$displayName] += $taxAmount;
-                            }
-                        }
-                    }
+                if (!isset($taxBreakdown[$displayName])) {
+                $taxBreakdown[$displayName] = 0;
+                }
+                $taxBreakdown[$displayName] += $taxAmount;
+                }
+                }
+                }
                 @endphp
 
                 @foreach ($taxBreakdown as $taxName => $amount)
-                    @if ($amount > 0)
-                        <tr>
-                            <td>{{ $taxName }}</td>
-                            <td style="text-align: right;">RM {{ number_format($amount, 2) }}</td>
-                        </tr>
-                    @endif
+                @if ($amount > 0)
+                <tr>
+                    <td>{{ $taxName }}</td>
+                    <td style="text-align: right;">RM {{ number_format($amount, 2) }}</td>
+                </tr>
+                @endif
                 @endforeach
 
                 <tr>
@@ -321,10 +373,10 @@
                     <td style="text-align: right;"><strong>RM {{ number_format($receipt->net_sale, 2) }}</strong></td>
                 </tr>
                 @if ($receipt->total_cash_rounding != 0)
-                    <tr>
-                        <td>Cash Rounding</td>
-                        <td style="text-align: right;">RM {{ number_format($receipt->total_cash_rounding, 2) }}</td>
-                    </tr>
+                <tr>
+                    <td>Cash Rounding</td>
+                    <td style="text-align: right;">RM {{ number_format($receipt->total_cash_rounding, 2) }}</td>
+                </tr>
                 @endif
                 <tr class="grand-total-row">
                     <td>Grand Total</td>
@@ -333,52 +385,52 @@
 
                 {{-- Split Payment Breakdown --}}
                 @if (
-                    $receipt->split_amount &&
-                        is_array($receipt->split_amount) &&
-                        isset($receipt->split_amount['payments']) &&
-                        count($receipt->split_amount['payments']) > 0)
-                    <tr>
-                        <td colspan="2" style="padding-top: 15px; border-top: 2px solid #ddd;">
-                            <strong>Split Payment:</strong>
-                        </td>
-                    </tr>
-                    @foreach ($receipt->split_amount['payments'] as $index => $payment)
-                        <tr>
-                            <td>{{ $index + 1 }}. {{ $payment['payment_type'] ?? 'Payment' }}</td>
-                            <td style="text-align: right;">RM {{ number_format($payment['amount'] ?? 0, 2) }}</td>
-                        </tr>
-                    @endforeach
+                $receipt->split_amount &&
+                is_array($receipt->split_amount) &&
+                isset($receipt->split_amount['payments']) &&
+                count($receipt->split_amount['payments']) > 0)
+                <tr>
+                    <td colspan="2" style="padding-top: 15px; border-top: 2px solid #ddd;">
+                        <strong>Split Payment:</strong>
+                    </td>
+                </tr>
+                @foreach ($receipt->split_amount['payments'] as $index => $payment)
+                <tr>
+                    <td>{{ $index + 1 }}. {{ $payment['payment_type'] ?? 'Payment' }}</td>
+                    <td style="text-align: right;">RM {{ number_format($payment['amount'] ?? 0, 2) }}</td>
+                </tr>
+                @endforeach
                 @endif
             </table>
         </div>
 
         <!-- Payment Info -->
         @if ($receipt->payment_type && stripos($receipt->payment_type, 'cash') !== false && $receipt->cash > 0)
-            <div class="billing-section" style="margin-top: 20px;">
-                <div class="billing-info">
-                    <h3>Payment Information:</h3>
-                    <div class="billing-details">
-                        Payment Method: {{ $receipt->payment_type }}<br>
-                        Cash Received: RM {{ number_format($receipt->cash, 2) }}<br>
-                        Change: RM {{ number_format(($receipt->cash ?? 0) - ($receipt->payable_amount ?? 0), 2) }}
-                    </div>
-                </div>
-                <div class="order-summary">
-                    <h3>Order Details:</h3>
-                    <div class="order-details">
-                        Total Items: {{ $receipt->receiptItems->count() }}<br>
-                        Total Quantity: {{ $receipt->receiptItems->sum('quantity') }}<br>
-                        Order Status: Completed
-                    </div>
+        <div class="billing-section" style="margin-top: 20px;">
+            <div class="billing-info">
+                <h3>Payment Information:</h3>
+                <div class="billing-details">
+                    Payment Method: {{ $receipt->payment_type }}<br>
+                    Cash Received: RM {{ number_format($receipt->cash, 2) }}<br>
+                    Change: RM {{ number_format(($receipt->cash ?? 0) - ($receipt->payable_amount ?? 0), 2) }}
                 </div>
             </div>
+            <div class="order-summary">
+                <h3>Order Details:</h3>
+                <div class="order-details">
+                    Total Items: {{ $receipt->receiptItems->count() }}<br>
+                    Total Quantity: {{ $receipt->receiptItems->sum('quantity') }}<br>
+                    Order Status: Completed
+                </div>
+            </div>
+        </div>
         @endif
 
         <!-- Notes -->
         @if ($receipt->remarks)
-            <div class="notes">
-                <strong>Notes:</strong> {{ $receipt->remarks }}
-            </div>
+        <div class="notes">
+            <strong>Notes:</strong> {{ $receipt->remarks }}
+        </div>
         @endif
 
         <!-- Footer -->
