@@ -10,16 +10,16 @@
     
     <div class="text-xs text-gray-700 dark:text-gray-300 space-y-2 mb-3">
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($record->show_uuid): ?>
-        <div class="flex justify-between">
-            <span>Receipt ID</span>
-            <span class="font-semibold"><?php echo e($record->show_uuid); ?></span>
-        </div>
+            <div class="flex justify-between">
+                <span>Receipt ID</span>
+                <span class="font-semibold"><?php echo e($record->show_uuid); ?></span>
+            </div>
         <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($record->formatted_date): ?>
-        <div class="flex justify-between">
-            <span>Date</span>
-            <span class="font-semibold"><?php echo e($record->formatted_date); ?></span>
-        </div>
+            <div class="flex justify-between">
+                <span>Date</span>
+                <span class="font-semibold"><?php echo e($record->formatted_date); ?></span>
+            </div>
         <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
     </div>
 
@@ -28,52 +28,52 @@
     
     <div class="text-xs text-gray-700 dark:text-gray-300 space-y-2 mb-3">
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($record->running_number): ?>
-        <div class="flex justify-between">
-            <span>Order #</span>
-            <span class="font-semibold"><?php echo e($record->running_number); ?></span>
-        </div>
+            <div class="flex justify-between">
+                <span>Order #</span>
+                <span class="font-semibold"><?php echo e($record->running_number); ?></span>
+            </div>
         <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($record->remarks): ?>
-        <div class="flex justify-between">
-            <span>Remarks</span>
-            <span class="font-semibold"><?php echo e($record->remarks); ?></span>
-        </div>
+            <div class="flex justify-between">
+                <span>Remarks</span>
+                <span class="font-semibold"><?php echo e($record->remarks); ?></span>
+            </div>
         <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($record->staff && $record->staff->user && $record->staff->user->name): ?>
-        <div class="flex justify-between">
-            <span>Cashier</span>
-            <span class="font-semibold"><?php echo e($record->staff->user->name); ?></span>
-        </div>
+            <div class="flex justify-between">
+                <span>Cashier</span>
+                <span class="font-semibold"><?php echo e($record->staff->user->name); ?></span>
+            </div>
         <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($record->orderedBy && $record->orderedBy->user && $record->orderedBy->user->name): ?>
-        <div class="flex justify-between">
-            <span>Ordered By</span>
-            <span class="font-semibold"><?php echo e($record->orderedBy->user->name); ?></span>
-        </div>
+            <div class="flex justify-between">
+                <span>Ordered By</span>
+                <span class="font-semibold"><?php echo e($record->orderedBy->user->name); ?></span>
+            </div>
         <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($record->customer_name): ?>
-        <div class="flex justify-between">
-            <span>Customer</span>
-            <span class="font-semibold"><?php echo e($record->customer_name); ?></span>
-        </div>
+            <div class="flex justify-between">
+                <span>Customer</span>
+                <span class="font-semibold"><?php echo e($record->customer_name); ?></span>
+            </div>
         <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($record->order_option): ?>
-        <div class="flex justify-between">
-            <span>Order Option</span>
-            <span class="font-semibold"><?php echo e($record->order_option); ?></span>
-        </div>
+            <div class="flex justify-between">
+                <span>Order Option</span>
+                <span class="font-semibold"><?php echo e($record->order_option); ?></span>
+            </div>
         <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($record->table_name): ?>
-        <div class="flex justify-between">
-            <span>Element</span>
-            <span class="font-semibold"><?php echo e($record->table_name); ?></span>
-        </div>
+            <div class="flex justify-between">
+                <span>Element</span>
+                <span class="font-semibold"><?php echo e($record->table_name); ?></span>
+            </div>
         <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($record->payment_type): ?>
-        <div class="flex justify-between">
-            <span>Payment Type</span>
-            <span class="font-semibold"><?php echo e($record->payment_type); ?></span>
-        </div>
+            <div class="flex justify-between">
+                <span>Payment Type</span>
+                <span class="font-semibold"><?php echo e($record->payment_type); ?></span>
+            </div>
         <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
     </div>
 
@@ -91,104 +91,107 @@
 
     
     <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::openLoop(); ?><?php endif; ?><?php $__currentLoopData = $record->receiptItems; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $item): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::startLoop($loop->index); ?><?php endif; ?>
-    <div class="mb-2">
-        <?php
-        // Calculate original price before discount
-        $originalPrice = $item->price;
-        // @dd($item->discounts, $item);
-        if ($item->discounts && $item->total_discount != "0.00") {
-        // Reconstruct original price by reversing discounts
-        foreach ($item->discounts as $discount) {
-        $discountType = $discount['type'] ?? 1;
-        $discountValue = $discount['value'] ?? 0;
+        <div class="mb-2">
+            <?php
+                // Calculate original price before discount
+                $originalPrice = $item->price;
+                $discountedPrice = $originalPrice;
+                // @dd($item->discounts, $item);
+                if ($item->discounts && $item->total_discount != '0.00') {
+                    // Reconstruct original price by reversing discounts
+                    foreach ($item->discounts as $discount) {
+                        $discountType = $discount['type'] ?? 1;
+                        $discountValue = $discount['value'] ?? 0;
 
-        if ($discountType == 1) {
-        // Percentage discount: discount_amount = (discounted * percentage) / (100 - percentage)
-        $discountAmount = $originalPrice * ($discountValue/100);
-        $discountedPrice = $originalPrice - $discountAmount;
-        } else {
-        // Fixed amount discount per unit: original = current + fixed_amount
-        $discountedPrice = $originalPrice - $discountValue;
-        }
-        }
-        }
+                        if ($discountType == 1) {
+                            // Percentage discount
+                            $discountAmount = $originalPrice * ($discountValue / 100);
+                        } else {
+                            // Fixed amount discount per unit
+                            $discountAmount = $discountValue;
+                        }
+                        $discountedPrice -= $discountAmount;
+                    }
+                }
+            ?>
 
-        // @dd($discountedPrice);
-        ?>
+            <div class="grid grid-cols-12 gap-1 text-xs text-gray-700 dark:text-gray-300">
+                <div class="col-span-6"><?php echo e($item->name); ?></div>
+                <div class="col-span-2 text-center"><?php echo e($item->formatted_quantity); ?></div>
+                <div class="col-span-2 text-right">
+                    <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($item->discounts && $item->total_discount != '0.00' && count($item->discounts) > 0): ?>
+                        <span
+                            class="line-through text-gray-500 dark:text-gray-500"><?php echo e(number_format($originalPrice, 2)); ?></span><br>
+                        <span
+                            class="text-green-600 dark:text-green-400 font-semibold"><?php echo e(number_format($discountedPrice, 2)); ?></span>
+                    <?php else: ?>
+                        <?php echo e(number_format($item->price, 2)); ?>
 
-        <div class="grid grid-cols-12 gap-1 text-xs text-gray-700 dark:text-gray-300">
-            <div class="col-span-6"><?php echo e($item->name); ?></div>
-            <div class="col-span-2 text-center"><?php echo e($item->formatted_quantity); ?></div>
-            <div class="col-span-2 text-right">
-                <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($item->discounts && $item->total_discount != "0.00" && count($item->discounts) > 0): ?>
-                <span class="line-through text-gray-500 dark:text-gray-500"><?php echo e(number_format($originalPrice, 2)); ?></span><br>
-                <span class="text-green-600 dark:text-green-400 font-semibold"><?php echo e(number_format($discountedPrice, 2)); ?></span>
-                <?php else: ?>
-                <?php echo e(number_format($item->price, 2)); ?>
+                    <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
+                </div>
+                <div class="col-span-2 text-right">
+                    <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($item->discounts && $item->total_discount != '0.00' && count($item->discounts) > 0): ?>
+                        <span
+                            class="line-through text-gray-500 dark:text-gray-500"><?php echo e(number_format($originalPrice * $item->quantity, 2)); ?></span><br>
+                        <span
+                            class="text-green-600 dark:text-green-400 font-semibold"><?php echo e(number_format($discountedPrice * $item->quantity, 2)); ?></span>
+                    <?php else: ?>
+                        <?php echo e(number_format($item->price * $item->quantity, 2)); ?>
 
-                <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
+                    <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
+                </div>
             </div>
-            <div class="col-span-2 text-right">
-                <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($item->discounts && $item->total_discount != "0.00" && count($item->discounts) > 0): ?>
-                <span class="line-through text-gray-500 dark:text-gray-500"><?php echo e(number_format($originalPrice * $item->quantity, 2)); ?></span><br>
-                <span class="text-green-600 dark:text-green-400 font-semibold"><?php echo e(number_format($discountedPrice * $item->quantity, 2)); ?></span>
-                <?php else: ?>
-                <?php echo e(number_format($item->price * $item->quantity, 2)); ?>
 
-                <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
-            </div>
+            
+            <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($item->variants != null): ?>
+                <p class="text-xs text-gray-500 dark:text-gray-400 italic pl-1">
+                    <?php echo e($item->variants['name']); ?>
+
+                </p>
+            <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
+
+            
+            <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($item->modifiers != null): ?>
+                <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::openLoop(); ?><?php endif; ?><?php $__currentLoopData = $item->modifiers; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $modifier): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::startLoop($loop->index); ?><?php endif; ?>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 italic pl-1">
+                        Add On <?php echo e($modifier['name']); ?>:
+                        <?php echo e(implode(', ', array_map(fn($opt) => $opt['name'], $modifier['modifier_options']))); ?>
+
+                    </p>
+                <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::endLoop(); ?><?php endif; ?><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::closeLoop(); ?><?php endif; ?>
+            <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
+
+            
+            <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($item->comment): ?>
+                <p class="text-xs text-gray-500 dark:text-gray-400 italic pl-1">
+                    Note: <?php echo e($item->comment); ?>
+
+                </p>
+            <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
+
+            
+            <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($item->discounts && $item->total_discount != '0.00'): ?>
+                <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::openLoop(); ?><?php endif; ?><?php $__currentLoopData = $item->discounts; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $discount): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::startLoop($loop->index); ?><?php endif; ?>
+                    <?php
+                        $discountName = $discount['name'] ?? 'Discount';
+                        $discountValue = $discount['value'] ?? 0;
+                        $discountType = $discount['type'] ?? 1;
+
+                        if ($discountType == 1) {
+                            $discountAmount = $originalPrice * ($discountValue / 100);
+                            $discountDisplay =
+                                $discountName . ', -RM ' . number_format($discountAmount * ($item->quantity ?? 1), 2);
+                        } else {
+                            $discountDisplay =
+                                $discountName . ', -RM ' . number_format($discountValue * ($item->quantity ?? 1), 2);
+                        }
+                    ?>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 italic pl-1">
+                        (<?php echo e($discountDisplay); ?>)
+                    </p>
+                <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::endLoop(); ?><?php endif; ?><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::closeLoop(); ?><?php endif; ?>
+            <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
         </div>
-
-        
-        <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($item->variants != null): ?>
-        <p class="text-xs text-gray-500 dark:text-gray-400 italic pl-1">
-            <?php echo e($item->variants['name']); ?>
-
-        </p>
-        <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
-
-        
-        <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($item->modifiers != null): ?>
-        <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::openLoop(); ?><?php endif; ?><?php $__currentLoopData = $item->modifiers; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $modifier): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::startLoop($loop->index); ?><?php endif; ?>
-        <p class="text-xs text-gray-500 dark:text-gray-400 italic pl-1">
-            Add On <?php echo e($modifier['name']); ?>:
-            <?php echo e(implode(', ', array_map(fn($opt) => $opt['name'], $modifier['modifier_options']))); ?>
-
-        </p>
-        <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::endLoop(); ?><?php endif; ?><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::closeLoop(); ?><?php endif; ?>
-        <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
-
-        
-        <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($item->comment): ?>
-        <p class="text-xs text-gray-500 dark:text-gray-400 italic pl-1">
-            Note: <?php echo e($item->comment); ?>
-
-        </p>
-        <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
-
-        
-        <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($item->discounts && $item->total_discount != "0.00"): ?>
-        <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::openLoop(); ?><?php endif; ?><?php $__currentLoopData = $item->discounts; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $discount): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::startLoop($loop->index); ?><?php endif; ?>
-        <?php
-        $discountName = $discount['name'] ?? 'Discount';
-        $discountValue = $discount['value'] ?? 0;
-        $discountType = $discount['type'] ?? 1;
-
-        if ($discountType == 1) {
-        $itemBaseAmount = $item->gross_amount ?? (($item->price ?? $item->unit_price) * ($item->quantity ?? 1));
-        $discountAmount = $itemBaseAmount * ($discountValue / 100);
-        $discountDisplay = $discountName . ' -RM ' . number_format($discountAmount, 2);
-        } else {
-        $discountDisplay = $discountName . ' -RM ' . number_format($discountValue, 2);
-        }
-        ?>
-        <p class="text-xs text-gray-500 dark:text-gray-400 italic pl-1">
-            <?php echo e($discountDisplay); ?>
-
-        </p>
-        <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::endLoop(); ?><?php endif; ?><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::closeLoop(); ?><?php endif; ?>
-        <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
-    </div>
     <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::endLoop(); ?><?php endif; ?><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::closeLoop(); ?><?php endif; ?>
 
     <div class="border-dotted border-t border-gray-400 dark:border-gray-600 my-3"></div>
@@ -201,108 +204,100 @@
         </div>
 
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($record->adjusted_price > 0): ?>
-        <div class="flex justify-between">
-            <span>Adjustment</span>
-            <span>-<?php echo e(number_format($record->adjusted_price, 2)); ?></span>
-        </div>
+            <div class="flex justify-between">
+                <span>Adjustment</span>
+                <span>-<?php echo e(number_format($record->adjusted_price, 2)); ?></span>
+            </div>
         <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
 
         
         <?php
-        $discountBreakdown = [];
+            $discountBreakdown = [];
 
-        foreach ($record->receiptItems as $item) {
-        if ($item->discounts && $item->total_discount != "0.00") {
-        // Use pre-calculated total discount from item
-        $totalDiscountAmount = $item->total_discount ?? 0.0;
+            foreach ($record->receiptItems as $item) {
+                if ($item->discounts && $item->total_discount != '0.00') {
+                    $originalPrice = $item->price;
+                    $discountedPrice = $originalPrice;
 
-        if ($totalDiscountAmount > 0 && count($item->discounts) > 0) {
-        // Calculate total discount value for proportional distribution
-        $totalDiscountValue = 0;
-        foreach ($item->discounts as $discount) {
-        $totalDiscountValue += $discount['value'] ?? 0;
-        }
+                    foreach ($item->discounts as $discount) {
+                        $discountName = $discount['name'] ?? 'Discount';
+                        $discountValue = $discount['value'] ?? 0;
+                        $discountType = $discount['type'] ?? 1;
 
-        // Distribute the actual discount amount proportionally
-        foreach ($item->discounts as $discount) {
-        $discountName = $discount['name'] ?? 'Discount';
-        $discountValue = $discount['value'] ?? 0;
+                        if ($discountType == 1) {
+                            $discountAmount = $originalPrice * ($discountValue / 100);
+                            $discountAmount = $discountAmount * ($item->quantity ?? 1);
+                        } else {
+                            $discountAmount = $discountValue * ($item->quantity ?? 1);
+                        }
 
-        // Proportionally distribute based on discount value
-        if ($totalDiscountValue > 0) {
-        $discountAmount = $totalDiscountAmount * ($discountValue / $totalDiscountValue);
-        } else {
-        $discountAmount = 0;
-        }
-
-        if (!isset($discountBreakdown[$discountName])) {
-        $discountBreakdown[$discountName] = 0;
-        }
-        $discountBreakdown[$discountName] += $discountAmount;
-        }
-        }
-        }
-        }
+                        if (!isset($discountBreakdown[$discountName])) {
+                            $discountBreakdown[$discountName] = 0;
+                        }
+                        $discountBreakdown[$discountName] += $discountAmount;
+                    }
+                }
+            }
         ?>
 
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::openLoop(); ?><?php endif; ?><?php $__currentLoopData = $discountBreakdown; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $discountName => $amount): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::startLoop($loop->index); ?><?php endif; ?>
-        <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($amount > 0): ?>
-        <div class="flex justify-between">
-            <span><?php echo e($discountName); ?></span>
-            <span>-<?php echo e(number_format($amount, 2)); ?></span>
-        </div>
-        <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
+            <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($amount > 0): ?>
+                <div class="flex justify-between">
+                    <span><?php echo e($discountName); ?></span>
+                    <span>-<?php echo e(number_format($amount, 2)); ?></span>
+                </div>
+            <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::endLoop(); ?><?php endif; ?><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::closeLoop(); ?><?php endif; ?>
 
         
         <?php
-        $taxBreakdown = [];
-        foreach ($record->receiptItems as $item) {
-        if ($item->taxes && is_array($item->taxes)) {
-        foreach ($item->taxes as $tax) {
-        $taxName = $tax['name'] ?? 'Tax';
+            $taxBreakdown = [];
+            foreach ($record->receiptItems as $item) {
+                if ($item->taxes && is_array($item->taxes)) {
+                    foreach ($item->taxes as $tax) {
+                        $taxName = $tax['name'] ?? 'Tax';
 
-        // Use totalTaxAmount if available, otherwise calculate
-        if (isset($tax['totalTaxAmount'])) {
-        $taxAmount = $tax['totalTaxAmount'];
-        } else {
-        $taxType = $tax['type'] ?? 1; // 1 = percentage, 2 = fixed
-        $taxRate = $tax['rate'] ?? ($tax['value'] ?? 0); // Try 'rate' first, fallback to 'value'
+                        // Use totalTaxAmount if available, otherwise calculate
+                        if (isset($tax['totalTaxAmount'])) {
+                            $taxAmount = $tax['totalTaxAmount'];
+                        } else {
+                            $taxType = $tax['type'] ?? 1; // 1 = percentage, 2 = fixed
+                            $taxRate = $tax['rate'] ?? ($tax['value'] ?? 0); // Try 'rate' first, fallback to 'value'
 
-        // Calculate the actual tax amount
-        if ($taxType == 1) {
-        // Percentage tax
-        $taxAmount = ($item->gross_amount * $taxRate) / 100;
-        } else {
-        // Fixed amount tax
-        $taxAmount = $taxRate * $item->quantity;
-        }
-        }
+                            // Calculate the actual tax amount
+                            if ($taxType == 1) {
+                                // Percentage tax
+                                $taxAmount = ($item->gross_amount * $taxRate) / 100;
+                            } else {
+                                // Fixed amount tax
+                                $taxAmount = $taxRate * $item->quantity;
+                            }
+                        }
 
-        $taxOption = $tax['option'] ?? 1; // 1 = Excluded, 2 = Included
+                        $taxOption = $tax['option'] ?? 1; // 1 = Excluded, 2 = Included
 
-        // Format tax name based on option (matching Flutter logic)
-        $displayName = $taxName;
-        if ($taxOption == 2) {
-        $displayName = "$taxName (Included)";
-        }
+                        // Format tax name based on option (matching Flutter logic)
+                        $displayName = $taxName;
+                        if ($taxOption == 2) {
+                            $displayName = "$taxName (Included)";
+                        }
 
-        if (!isset($taxBreakdown[$displayName])) {
-        $taxBreakdown[$displayName] = 0;
-        }
-        $taxBreakdown[$displayName] += $taxAmount;
-        }
-        }
-        }
+                        if (!isset($taxBreakdown[$displayName])) {
+                            $taxBreakdown[$displayName] = 0;
+                        }
+                        $taxBreakdown[$displayName] += $taxAmount;
+                    }
+                }
+            }
         ?>
 
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::openLoop(); ?><?php endif; ?><?php $__currentLoopData = $taxBreakdown; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $taxName => $amount): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::startLoop($loop->index); ?><?php endif; ?>
-        <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($amount > 0): ?>
-        <div class="flex justify-between">
-            <span><?php echo e($taxName); ?></span>
-            <span><?php echo e(number_format($amount, 2)); ?></span>
-        </div>
-        <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
+            <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($amount > 0): ?>
+                <div class="flex justify-between">
+                    <span><?php echo e($taxName); ?></span>
+                    <span><?php echo e(number_format($amount, 2)); ?></span>
+                </div>
+            <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::endLoop(); ?><?php endif; ?><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::closeLoop(); ?><?php endif; ?>
     </div>
 
@@ -321,15 +316,15 @@
 
         
         <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if($record->payment_type && stripos($record->payment_type, 'cash') !== false): ?>
-        <div class="flex justify-between">
-            <span>Cash</span>
-            <span><?php echo e(number_format($record->cash ?? 0, 2)); ?></span>
-        </div>
+            <div class="flex justify-between">
+                <span>Cash</span>
+                <span><?php echo e(number_format($record->cash ?? 0, 2)); ?></span>
+            </div>
 
-        <div class="flex justify-between">
-            <span>Change</span>
-            <span><?php echo e(number_format(($record->cash ?? 0) - ($record->payable_amount ?? 0), 2)); ?></span>
-        </div>
+            <div class="flex justify-between">
+                <span>Change</span>
+                <span><?php echo e(number_format(($record->cash ?? 0) - ($record->payable_amount ?? 0), 2)); ?></span>
+            </div>
         <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
     </div>
 
@@ -343,26 +338,26 @@
 
     
     <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php endif; ?><?php if(
-    $record->split_amount &&
-    is_array($record->split_amount) &&
-    isset($record->split_amount['payments']) &&
-    count($record->split_amount['payments']) > 0): ?>
-    <div class="border-dotted border-t border-gray-400 dark:border-gray-600 my-3"></div>
+        $record->split_amount &&
+            is_array($record->split_amount) &&
+            isset($record->split_amount['payments']) &&
+            count($record->split_amount['payments']) > 0): ?>
+        <div class="border-dotted border-t border-gray-400 dark:border-gray-600 my-3"></div>
 
-    <div class="text-xs text-gray-700 dark:text-gray-300 mb-3">
-        <p class="font-semibold mb-2">Split Payment:</p>
-        <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::openLoop(); ?><?php endif; ?><?php $__currentLoopData = $record->split_amount['payments']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $payment): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::startLoop($loop->index); ?><?php endif; ?>
-        <div class="flex items-center mb-2">
-            <div
-                class="w-5 h-5 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center mr-2">
-                <span
-                    class="text-xs font-semibold text-blue-700 dark:text-blue-300"><?php echo e($loop->iteration); ?></span>
-            </div>
-            <span class="flex-1"><?php echo e($payment['payment_type'] ?? 'Payment'); ?></span>
-            <span class="font-semibold"><?php echo e(number_format($payment['amount'] ?? 0, 2)); ?></span>
+        <div class="text-xs text-gray-700 dark:text-gray-300 mb-3">
+            <p class="font-semibold mb-2">Split Payment:</p>
+            <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if BLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::openLoop(); ?><?php endif; ?><?php $__currentLoopData = $record->split_amount['payments']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $payment): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::startLoop($loop->index); ?><?php endif; ?>
+                <div class="flex items-center mb-2">
+                    <div
+                        class="w-5 h-5 bg-blue-100 dark:bg-blue-900 rounded-full flex items-center justify-center mr-2">
+                        <span
+                            class="text-xs font-semibold text-blue-700 dark:text-blue-300"><?php echo e($loop->iteration); ?></span>
+                    </div>
+                    <span class="flex-1"><?php echo e($payment['payment_type'] ?? 'Payment'); ?></span>
+                    <span class="font-semibold"><?php echo e(number_format($payment['amount'] ?? 0, 2)); ?></span>
+                </div>
+            <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::endLoop(); ?><?php endif; ?><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::closeLoop(); ?><?php endif; ?>
         </div>
-        <?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::endLoop(); ?><?php endif; ?><?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php \Livewire\Features\SupportCompiledWireKeys\SupportCompiledWireKeys::closeLoop(); ?><?php endif; ?>
-    </div>
     <?php endif; ?><?php if(\Livewire\Mechanisms\ExtendBlade\ExtendBlade::isRenderingLivewireComponent()): ?><!--[if ENDBLOCK]><![endif]--><?php endif; ?>
 
 
@@ -526,4 +521,5 @@
     .dark .receipt-edge {
         box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.18);
     }
-</style><?php /**PATH D:\projects\mts-web\resources\views/filament/customer/actions/receipt-detail.blade.php ENDPATH**/ ?>
+</style>
+<?php /**PATH D:\projects\mts-web\resources\views/filament/customer/actions/receipt-detail.blade.php ENDPATH**/ ?>
