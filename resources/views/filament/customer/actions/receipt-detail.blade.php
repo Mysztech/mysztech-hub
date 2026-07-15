@@ -95,7 +95,8 @@
         @php
         // Calculate original price before discount
         $originalPrice = $item->price;
-        if ($item->discounts && is_array($item->discounts)) {
+        // @dd($item->discounts, $item);
+        if ($item->discounts && $item->total_discount != "0.00") {
         // Reconstruct original price by reversing discounts
         foreach ($item->discounts as $discount) {
         $discountType = $discount['type'] ?? 1;
@@ -103,31 +104,33 @@
 
         if ($discountType == 1) {
         // Percentage discount: discount_amount = (discounted * percentage) / (100 - percentage)
-        $discountAmount = ($originalPrice * $discountValue) / (100 - $discountValue);
-        $originalPrice = $originalPrice + $discountAmount;
+        $discountAmount = $originalPrice * ($discountValue/100);
+        $discountedPrice = $originalPrice - $discountAmount;
         } else {
         // Fixed amount discount per unit: original = current + fixed_amount
-        $originalPrice = $originalPrice + $discountValue;
+        $discountedPrice = $originalPrice - $discountValue;
         }
         }
         }
+
+        // @dd($discountedPrice);
         @endphp
 
         <div class="grid grid-cols-12 gap-1 text-xs text-gray-700 dark:text-gray-300">
             <div class="col-span-6">{{ $item->name }}</div>
             <div class="col-span-2 text-center">{{ $item->formatted_quantity }}</div>
             <div class="col-span-2 text-right">
-                @if ($item->discounts && is_array($item->discounts) && count($item->discounts) > 0)
+                @if ($item->discounts && $item->total_discount != "0.00" && count($item->discounts) > 0)
                 <span class="line-through text-gray-500 dark:text-gray-500">{{ number_format($originalPrice, 2) }}</span><br>
-                <span class="text-green-600 dark:text-green-400 font-semibold">{{ number_format($item->price, 2) }}</span>
+                <span class="text-green-600 dark:text-green-400 font-semibold">{{ number_format($discountedPrice, 2) }}</span>
                 @else
                 {{ number_format($item->price, 2) }}
                 @endif
             </div>
             <div class="col-span-2 text-right">
-                @if ($item->discounts && is_array($item->discounts) && count($item->discounts) > 0)
+                @if ($item->discounts && $item->total_discount != "0.00" && count($item->discounts) > 0)
                 <span class="line-through text-gray-500 dark:text-gray-500">{{ number_format($originalPrice * $item->quantity, 2) }}</span><br>
-                <span class="text-green-600 dark:text-green-400 font-semibold">{{ number_format($item->price * $item->quantity, 2) }}</span>
+                <span class="text-green-600 dark:text-green-400 font-semibold">{{ number_format($discountedPrice * $item->quantity, 2) }}</span>
                 @else
                 {{ number_format($item->price * $item->quantity, 2) }}
                 @endif
@@ -159,16 +162,17 @@
         @endif
 
         {{-- Discounts --}}
-        @if ($item->discounts && is_array($item->discounts))
+        @if ($item->discounts && $item->total_discount != "0.00")
         @foreach ($item->discounts as $discount)
         @php
         $discountName = $discount['name'] ?? 'Discount';
         $discountValue = $discount['value'] ?? 0;
-        $discountType = $discount['type'] ?? 1; // 1 = percentage, 2 = fixed
+        $discountType = $discount['type'] ?? 1;
 
-        // Display the discount with its type
         if ($discountType == 1) {
-        $discountDisplay = $discountName . ' -' . $discountValue . '%';
+        $itemBaseAmount = $item->gross_amount ?? (($item->price ?? $item->unit_price) * ($item->quantity ?? 1));
+        $discountAmount = $itemBaseAmount * ($discountValue / 100);
+        $discountDisplay = $discountName . ' -RM ' . number_format($discountAmount, 2);
         } else {
         $discountDisplay = $discountName . ' -RM ' . number_format($discountValue, 2);
         }
@@ -202,7 +206,7 @@
         $discountBreakdown = [];
 
         foreach ($record->receiptItems as $item) {
-        if ($item->discounts && is_array($item->discounts)) {
+        if ($item->discounts && $item->total_discount != "0.00") {
         // Use pre-calculated total discount from item
         $totalDiscountAmount = $item->total_discount ?? 0.0;
 

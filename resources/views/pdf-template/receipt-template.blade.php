@@ -306,24 +306,23 @@
         {{-- Items List --}}
         @foreach ($receipt->receiptItems as $item)
         @php
-        // Calculate original price before discount
-        $originalUnitPrice = $item->price ?? $item->unit_price;
-        if ($item->discounts && is_array($item->discounts)) {
-        $calcPrice = $originalUnitPrice;
+        // Calculate original price before discount - matching receipt-detail logic
+        $originalPrice = $item->price ?? $item->unit_price;
+        $discountedPrice = $originalPrice;
+        if ($item->discounts && $item->total_discount != "0.00") {
         foreach ($item->discounts as $discount) {
         $discountType = $discount['type'] ?? 1;
         $discountValue = $discount['value'] ?? 0;
 
         if ($discountType == 1) {
-        // Percentage discount: discount_amount = (discounted * percentage) / (100 - percentage)
-        $discountAmount = ($calcPrice * $discountValue) / (100 - $discountValue);
-        $calcPrice = $calcPrice + $discountAmount;
+        // Percentage discount
+        $discountAmount = $originalPrice * ($discountValue/100);
+        $discountedPrice = $originalPrice - $discountAmount;
         } else {
         // Fixed amount discount per unit
-        $calcPrice = $calcPrice + $discountValue;
+        $discountedPrice = $originalPrice - $discountValue;
         }
         }
-        $originalUnitPrice = $calcPrice;
         }
         @endphp
 
@@ -332,17 +331,17 @@
                 <td class="col-item">{{ $item->name ?? $item->item_name }}</td>
                 <td class="col-qty text-center">{{ $item->formatted_quantity ?? $item->quantity }}</td>
                 <td class="col-price text-right">
-                    @if ($item->discounts && is_array($item->discounts) && count($item->discounts) > 0)
-                    <span style="text-decoration: line-through; color: #9ca3af;">{{ number_format($originalUnitPrice, 2) }}</span><br>
-                    <span style="color: #16a34a; font-weight: bold;">{{ number_format($item->price ?? $item->unit_price, 2) }}</span>
+                    @if ($item->discounts && $item->total_discount != "0.00" && count($item->discounts) > 0)
+                    <span style="text-decoration: line-through; color: #9ca3af;">{{ number_format($originalPrice, 2) }}</span><br>
+                    <span style="color: #16a34a; font-weight: bold;">{{ number_format($discountedPrice, 2) }}</span>
                     @else
                     {{ number_format($item->price ?? $item->unit_price, 2) }}
                     @endif
                 </td>
                 <td class="col-total text-right">
-                    @if ($item->discounts && is_array($item->discounts) && count($item->discounts) > 0)
-                    <span style="text-decoration: line-through; color: #9ca3af;">{{ number_format($originalUnitPrice * $item->quantity, 2) }}</span><br>
-                    <span style="color: #16a34a; font-weight: bold;">{{ number_format($item->gross_amount ?? ($item->price ?? $item->unit_price) * $item->quantity, 2) }}</span>
+                    @if ($item->discounts && $item->total_discount != "0.00" && count($item->discounts) > 0)
+                    <span style="text-decoration: line-through; color: #9ca3af;">{{ number_format($originalPrice * $item->quantity, 2) }}</span><br>
+                    <span style="color: #16a34a; font-weight: bold;">{{ number_format($discountedPrice * $item->quantity, 2) }}</span>
                     @else
                     {{ number_format($item->gross_amount ?? ($item->price ?? $item->unit_price) * $item->quantity, 2) }}
                     @endif
@@ -367,7 +366,7 @@
         <div class="item-note">Note: {{ $item->comment }}</div>
         @endif
         {{-- Discounts --}}
-        @if ($item->discounts && is_array($item->discounts))
+        @if ($item->discounts && $item->total_discount != "0.00")
         @foreach ($item->discounts as $discount)
         @php
         $discountName = $discount['name'] ?? 'Discount';
@@ -375,7 +374,9 @@
         $discountType = $discount['type'] ?? 1;
 
         if ($discountType == 1) {
-        $discountDisplay = $discountName . ' -' . $discountValue . '%';
+        $itemBaseAmount = $item->gross_amount ?? (($item->price ?? $item->unit_price) * ($item->quantity ?? 1));
+        $discountAmount = $itemBaseAmount * ($discountValue / 100);
+        $discountDisplay = $discountName . ' -RM ' . number_format($discountAmount, 2);
         } else {
         $discountDisplay = $discountName . ' -RM ' . number_format($discountValue, 2);
         }
