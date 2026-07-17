@@ -52,7 +52,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::define('viewApiDocs', function (User $user) {
-            return in_array($user->email, ['finance@mysztech.com']);
+            return true;
         });
 
         Table::configureUsing(fn (Table $table) => $table->defaultDateDisplayFormat('d/m/Y'));
