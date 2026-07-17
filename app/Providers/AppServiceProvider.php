@@ -14,6 +14,7 @@ use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -50,8 +51,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::define('viewApiDocs', function (User $user) {
+            return in_array($user->email, ['finance@mysztech.com']);
+        });
 
-        Table::configureUsing(fn(Table $table) => $table->defaultDateDisplayFormat('d/m/Y'));
+        Table::configureUsing(fn (Table $table) => $table->defaultDateDisplayFormat('d/m/Y'));
 
         Table::configureUsing(function (Table $table): void {
             $table
@@ -106,7 +110,7 @@ class AppServiceProvider extends ServiceProvider
         ModalComponent::closedByClickingAway(false);
 
         FilamentAsset::register([
-            Js::make('scroll', __DIR__ . '/../../resources/js/scroll.js'),
+            Js::make('scroll', __DIR__.'/../../resources/js/scroll.js'),
         ]);
     }
 }

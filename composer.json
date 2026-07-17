@@ -15,6 +15,7 @@
         "caresome/filament-auth-designer": "*",
         "codeat3/blade-iconpark": "*",
         "codeat3/blade-ikonate": "*",
+        "dedoc/scramble": "*",
         "filament/filament": "^5.5",
         "intervention/image": "^4.0",
         "jaocero/radio-deck": "^3.1",
