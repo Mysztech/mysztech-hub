@@ -69,7 +69,7 @@ class SyncCheckController extends Controller
                 foreach ($queryTargets as $shortName => $target) {
                     $table       = $target['table'];
                     $lastSyncAt  = $target['lastSyncAt'];
-                    $subQueries[] = "SELECT ? AS model FROM `{$table}` WHERE updated_at > ? LIMIT 1";
+                    $subQueries[] = "(SELECT ? AS model FROM `{$table}` WHERE updated_at > ? LIMIT 1)";
                     $bindings[]  = $shortName;
                     $bindings[]  = $lastSyncAt->toDateTimeString();
                 }
