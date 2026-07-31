@@ -2,11 +2,9 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
 class InventoryOutlet extends Pivot
@@ -38,6 +36,20 @@ class InventoryOutlet extends Pivot
         'low_stock_notified_at' => 'datetime',
         'is_enabled' => 'boolean',
     ];
+
+    /**
+     * Override setKeysForSaveQuery to use the composite primary key (outlet_id, inventory_id)
+     * instead of relying on Pivot's foreignKey/relatedKey which are unset in standalone usage.
+     *
+     * @param  Builder  $query
+     * @return Builder
+     */
+    protected function setKeysForSaveQuery($query)
+    {
+        return $query
+            ->where('outlet_id', $this->getOriginal('outlet_id', $this->getAttribute('outlet_id')))
+            ->where('inventory_id', $this->getOriginal('inventory_id', $this->getAttribute('inventory_id')));
+    }
 
     /**
      * Get the outlet associated with this inventory record.
