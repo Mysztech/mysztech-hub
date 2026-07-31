@@ -19,6 +19,7 @@ class PrinterSetting extends Model
         'model',
         'interface',
         'identifier_address',
+        'mac_address',
         'paper_width',
         'print_receipt_bills',
         'print_orders',
