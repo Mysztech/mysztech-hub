@@ -12,7 +12,7 @@ class PrinterSetting extends Model
     use HasFactory;
     use HasUlids;
     use KeepsDeletedModels;
-    
+
     protected $fillable = [
         'id',
         'name',
@@ -30,7 +30,7 @@ class PrinterSetting extends Model
         'custom_cd_command',
         'pos_device_id',
         'created_at',
-        'updated_at'
+        'updated_at',
     ];
 
     protected $casts = [
