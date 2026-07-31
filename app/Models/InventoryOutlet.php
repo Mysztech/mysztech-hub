@@ -37,6 +37,11 @@ class InventoryOutlet extends Pivot
         'is_enabled' => 'boolean',
     ];
 
+    public function setLowStockThresholdAttribute(mixed $value): void
+    {
+        $this->attributes['low_stock_threshold'] = $value ?? 0;
+    }
+
     /**
      * Override setKeysForSaveQuery to use the composite primary key (outlet_id, inventory_id)
      * instead of relying on Pivot's foreignKey/relatedKey which are unset in standalone usage.
