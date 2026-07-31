@@ -1,4 +1,11 @@
 <?php return array (
+  'anourvalar/eloquent-serialize' => 
+  array (
+    'aliases' => 
+    array (
+      'EloquentSerialize' => 'AnourValar\\EloquentSerialize\\Facades\\EloquentSerializeFacade',
+    ),
+  ),
   'awcodes/filament-sticky-header' => 
   array (
     'providers' => 
@@ -51,6 +58,13 @@
     'providers' => 
     array (
       0 => 'Codeat3\\BladeIkonate\\BladeIkonateServiceProvider',
+    ),
+  ),
+  'dedoc/scramble' => 
+  array (
+    'providers' => 
+    array (
+      0 => 'Dedoc\\Scramble\\ScrambleServiceProvider',
     ),
   ),
   'filament/actions' => 
@@ -130,20 +144,6 @@
       0 => 'JaOcero\\RadioDeck\\RadioDeckServiceProvider',
     ),
   ),
-  'jeffersongoncalves/filament-mail' => 
-  array (
-    'providers' => 
-    array (
-      0 => 'JeffersonGoncalves\\FilamentMail\\FilamentMailServiceProvider',
-    ),
-  ),
-  'jeffersongoncalves/laravel-mail' => 
-  array (
-    'providers' => 
-    array (
-      0 => 'JeffersonGoncalves\\LaravelMail\\LaravelMailServiceProvider',
-    ),
-  ),
   'khsing/world' => 
   array (
     'providers' => 
@@ -156,13 +156,6 @@
     'providers' => 
     array (
       0 => 'Kirschbaum\\PowerJoins\\PowerJoinsServiceProvider',
-    ),
-  ),
-  'lara-zeus/spatie-translatable' => 
-  array (
-    'providers' => 
-    array (
-      0 => 'LaraZeus\\SpatieTranslatable\\SpatieTranslatableServiceProvider',
     ),
   ),
   'laravel/boost' => 
@@ -389,13 +382,6 @@
     'providers' => 
     array (
       0 => 'Spatie\\Permission\\PermissionServiceProvider',
-    ),
-  ),
-  'spatie/laravel-translatable' => 
-  array (
-    'providers' => 
-    array (
-      0 => 'Spatie\\Translatable\\TranslatableServiceProvider',
     ),
   ),
   'waguilar33/filament-guardian' => 
