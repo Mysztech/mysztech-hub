@@ -1,0 +1,58 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Models\PrintReceiptCache;
+use Illuminate\Console\Command;
+
+class CleanupClosedShiftPrintReceiptCache extends Command
+{
+    /**
+     * The name and signature of the console command.
+     *
+     * @var string
+     */
+    protected $signature = 'print-receipt-cache:cleanup-closed-shifts
+                            {--dry-run : Show how many records would be deleted without actually deleting}';
+
+    /**
+     * The console command description.
+     *
+     * @var string
+     */
+    protected $description = 'Delete print receipt cache records for shifts that are already closed';
+
+    /**
+     * Execute the console command.
+     */
+    public function handle(): int
+    {
+        $dryRun = $this->option('dry-run');
+
+        $query = PrintReceiptCache::query()
+            ->whereNotNull('shift_id')
+            ->whereHas('shift', function ($shiftQuery) {
+                $shiftQuery->whereNotNull('closed_at');
+            });
+
+        $count = $query->count();
+
+        if ($count === 0) {
+            $this->info('No print receipt cache records found for closed shifts.');
+
+            return self::SUCCESS;
+        }
+
+        if ($dryRun) {
+            $this->info("Dry run: Would delete {$count} print receipt cache record(s) for closed shifts.");
+
+            return self::SUCCESS;
+        }
+
+        $deleted = $query->delete();
+
+        $this->info("Successfully deleted {$deleted} print receipt cache record(s) for closed shifts.");
+
+        return self::SUCCESS;
+    }
+}
