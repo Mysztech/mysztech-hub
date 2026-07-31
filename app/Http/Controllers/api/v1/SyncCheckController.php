@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
@@ -26,17 +27,17 @@ class SyncCheckController extends Controller
             $modelsWithChanges = [];
             $errors = [];
 
-            // Check each tracked model with its provided last sync timestamp
+            // Phase 1: validate inputs and resolve table names — no DB queries yet
+            $queryTargets = []; // [shortName => [table, lastSyncAt]]
+
             foreach ($trackedModels as $modelClass) {
                 $shortName = class_basename($modelClass);
 
-                // Check if lastSyncAt timestamp is provided for this model
                 if (!$request->has($shortName)) {
                     $errors[] = "Last sync timestamp not provided for model {$shortName}";
                     continue;
                 }
 
-                // Validate the timestamp format
                 $timestamp = $request->input($shortName);
                 try {
                     $lastSyncAt = CarbonImmutable::createFromFormat('Y-m-d\TH:i:s\Z', $timestamp, config('app.timezone'));
@@ -50,29 +51,34 @@ class SyncCheckController extends Controller
                     continue;
                 }
 
-                try {
-                    // // Check if model extends Pivot - if so, always include it
-                    // $isPivotModel = is_subclass_of($modelClass, Pivot::class);
+                // Year <= 2001 means never synced — mark without a DB query
+                if ($lastSyncAt->year <= 2001) {
+                    $modelsWithChanges[] = $shortName;
+                    continue;
+                }
 
-                    // if ($isPivotModel && !in_array($shortName, $modelsWithChanges)) {
-                    //     $modelsWithChanges[] = $shortName;
-                    //     continue; // Skip further checks for pivot models
-                    // }
+                $table = (new $modelClass)->getTable();
+                $queryTargets[$shortName] = ['table' => $table, 'lastSyncAt' => $lastSyncAt];
+            }
 
-                    // Count records updated since last sync for this model
-                    $changedCount = $modelClass::where('updated_at', '>', $lastSyncAt)->count();
+            // Phase 2: single UNION ALL query to check all remaining models at once
+            if (!empty($queryTargets)) {
+                $subQueries = [];
+                $bindings   = [];
 
-                    if ($changedCount > 0 && !in_array($shortName, $modelsWithChanges)) {
-                        $modelsWithChanges[] = $shortName;
-                    }
+                foreach ($queryTargets as $shortName => $target) {
+                    $table       = $target['table'];
+                    $lastSyncAt  = $target['lastSyncAt'];
+                    $subQueries[] = "SELECT ? AS model FROM `{$table}` WHERE updated_at > ? LIMIT 1";
+                    $bindings[]  = $shortName;
+                    $bindings[]  = $lastSyncAt->toDateTimeString();
+                }
 
-                    // If lastsyncat is less than year 2001, then add it to modelWithChanges array
-                    if ($lastSyncAt->year <= 2001 && !in_array($shortName, $modelsWithChanges)) {
-                        $modelsWithChanges[] = $shortName;
-                    }
-                } catch (Exception $e) {
-                    Log::warning("Error checking model {$modelClass}: " . $e->getMessage());
-                    $errors[] = "Error checking {$shortName}: " . $e->getMessage();
+                $sql     = implode(' UNION ALL ', $subQueries);
+                $results = DB::select($sql, $bindings);
+
+                foreach ($results as $row) {
+                    $modelsWithChanges[] = $row->model;
                 }
             }
 
