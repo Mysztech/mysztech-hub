@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\ItemSoldByEnum;
+use App\Traits\KeepsDeletedPivots;
+use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,12 +13,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
-use App\Traits\KeepsDeletedPivots;
 
 class Item extends Model
 {
@@ -60,7 +60,7 @@ class Item extends Model
     protected $appends = [
         'formatted_quantity',
         'total_cost',
-        'gross_profit'
+        'gross_profit',
     ];
 
     /**
@@ -86,14 +86,13 @@ class Item extends Model
         // Format based on sold_by type using the enum
         if ($this->sold_by == $itemEnum::Item()->value) {
             return (int) $state;
-        } else if ($this->sold_by == $itemEnum::Measurement()->value) {
+        } elseif ($this->sold_by == $itemEnum::Measurement()->value) {
             return number_format((float) $state, 3);
         }
 
         // Default to float if sold_by is not set or is something else
         return number_format((float) $state, 3);
     }
-
 
     public function category(): BelongsTo
     {
@@ -117,7 +116,7 @@ class Item extends Model
 
     public function taxes(): BelongsToMany
     {
-        return $this->belongsToMany(Tax::class)->using(ItemTax::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(Tax::class)->using(ItemTax::class)->withTimestamps(); // ->withPivot(['id'])
     }
 
     public function pageItem(): MorphOne
@@ -127,12 +126,12 @@ class Item extends Model
 
     public function outlets(): BelongsToMany
     {
-        return $this->belongsToMany(Outlet::class)->using(ItemOutlet::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(Outlet::class)->using(ItemOutlet::class)->withTimestamps(); // ->withPivot(['id'])
     }
 
     public function discounts(): BelongsToMany
     {
-        return $this->belongsToMany(Discount::class)->using(DiscountItem::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(Discount::class)->using(DiscountItem::class)->withTimestamps(); // ->withPivot(['id'])
     }
 
     public function receipts(): HasManyThrough
@@ -201,14 +200,15 @@ class Item extends Model
 
         return $query
             ->whereHas('receiptItems', function ($q) use ($outletIds, $status) {
-                $q->when($outletIds, fn($q) => $q->whereIn('outlet_id', $outletIds))
-                    ->when($status, fn($q) => $q->where('status', $status));
+                $q->when($outletIds, fn ($q) => $q->whereIn('outlet_id', $outletIds))
+                    ->when($status, fn ($q) => $q->where('status', $status));
             })
             ->with(['receiptItems' => function ($q) use ($outletIds, $status) {
-                $q->when($outletIds, fn($q) => $q->whereIn('outlet_id', $outletIds))
-                    ->when($status, fn($q) => $q->where('status', $status));
+                $q->when($outletIds, fn ($q) => $q->whereIn('outlet_id', $outletIds))
+                    ->when($status, fn ($q) => $q->where('status', $status));
             }]);
     }
+
     public function inventory(): BelongsTo
     {
         return $this->belongsTo(Inventory::class);
@@ -231,14 +231,14 @@ class Item extends Model
                     $variantsNeedingInventory[] = $variant;
                 }
             }
-            $inventoryIds = array_filter(array_column($this->variant_option_json, 'inventory_id'), fn($id) => !empty($id));
+            $inventoryIds = array_filter(array_column($this->variant_option_json, 'inventory_id'), fn ($id) => ! empty($id));
         } else {
             // For non-variant items, also check if inventory exists by name (in case reference was lost)
             $existingInventory = $this->inventory_id
                 ? Inventory::find($this->inventory_id)
                 : Inventory::where('name', $this->name)
-                ->where('company_id', $staff?->company_id)
-                ->first();
+                    ->where('company_id', $staff?->company_id)
+                    ->first();
 
             if ($existingInventory) {
                 // Restore the reference if it was lost
@@ -255,13 +255,13 @@ class Item extends Model
         // If all variants need inventory OR no inventory exists at all, do first-time setup
         if (empty($inventoryIds) && empty($variantsNeedingInventory)) {
             // No variants, simple item with no inventory - create new inventory
-            if (!$hasVariants) {
+            if (! $hasVariants) {
                 $inventory = Inventory::createFromItem($this, $outletIds, null, $staff);
                 $this->inventory_id = $inventory->id;
                 $this->save();
                 $this->refresh();
             }
-        } elseif (empty($inventoryIds) && !empty($variantsNeedingInventory)) {
+        } elseif (empty($inventoryIds) && ! empty($variantsNeedingInventory)) {
             // All variants need inventory - first time tracking enabled
             DB::transaction(function () use ($hasVariants, $staff, $outletIds) {
                 if ($hasVariants) {
@@ -281,7 +281,7 @@ class Item extends Model
                     $this->refresh();
                 }
             });
-        } else if (!empty($inventoryIds)) {
+        } elseif (! empty($inventoryIds)) {
             // Some or all variants have inventory - handle existing inventory scenarios
             $variantHasChanged = $this->getChanges()['variant_option_json'] ?? false;
             $itemNameHasChanged = $this->getChanges()['name'] ?? false;
@@ -295,7 +295,7 @@ class Item extends Model
             }
 
             // Create inventories for variants with null inventory_id
-            if (!empty($variantsNeedingInventory)) {
+            if (! empty($variantsNeedingInventory)) {
                 $this->createMissingVariantInventories($variantsNeedingInventory, $variantHasChanged, $originalVariantOptionJson, $staff, $outletIds);
             }
 
@@ -311,8 +311,8 @@ class Item extends Model
     {
         if ($hasVariants) {
             foreach ($this->variant_option_json as $variant) {
-                if (!empty($variant['inventory_id'])) {
-                    $name = $this->name . ' ' . $variant['name'];
+                if (! empty($variant['inventory_id'])) {
+                    $name = $this->name.' '.$variant['name'];
                     Inventory::where('id', $variant['inventory_id'])->update(['name' => $name]);
                     InventoryTransaction::where('inventory_id', $variant['inventory_id'])->update(['name' => $name]);
                 }
@@ -326,9 +326,11 @@ class Item extends Model
     /**
      * Handle variant changes (add/remove/update).
      */
-    protected function handleVariantChanges(string $variantHasChanged, array $originalVariantOptionJson, Staff $staff, array $outletIds): void
+    protected function handleVariantChanges(string|array $variantHasChanged, array $originalVariantOptionJson, Staff $staff, array $outletIds): void
     {
-        $new = json_decode($variantHasChanged, true);
+        $new = is_array($variantHasChanged)
+            ? $variantHasChanged
+            : (json_decode($variantHasChanged, true) ?? []);
         $old = $originalVariantOptionJson;
 
         $oldMap = collect($old)->keyBy('id');
@@ -339,7 +341,7 @@ class Item extends Model
         $added = $newMap->keys()->diff($oldMap->keys());
         $updated = $newMap->keys()
             ->intersect($oldMap->keys())
-            ->filter(fn($id) => $newMap[$id] != $oldMap[$id]);
+            ->filter(fn ($id) => $newMap[$id] != $oldMap[$id]);
 
         // Remove deleted variants
         if ($removed->isNotEmpty()) {
@@ -350,12 +352,13 @@ class Item extends Model
         // Add new variants
         foreach ($added as $id) {
             $variant = $newMap[$id];
-            $inventory = Inventory::createFromItem($this, $outletIds, $variant->toArray(), $staff);
+            $inventory = Inventory::createFromItem($this, $outletIds, $this->normalizeVariantPayload($variant), $staff);
 
             $new = array_map(function ($item) use ($id, $inventory) {
                 if ($item['id'] == $id) {
                     $item['inventory_id'] = $inventory->id;
                 }
+
                 return $item;
             }, $new);
         }
@@ -369,10 +372,30 @@ class Item extends Model
             $variant = $newMap[$id];
             $inventory = Inventory::find($variant['inventory_id']);
             if ($inventory) {
-                $inventory->updateFromItem($this, $variant->toArray());
+                $inventory->updateFromItem($this, $this->normalizeVariantPayload($variant));
                 $inventory->transactions()->update(['name' => $inventory->name]);
             }
         }
+    }
+
+    /**
+     * Normalize variant payloads to arrays for inventory operations.
+     */
+    protected function normalizeVariantPayload(mixed $variant): array
+    {
+        if (is_array($variant)) {
+            return $variant;
+        }
+
+        if ($variant instanceof Arrayable) {
+            return $variant->toArray();
+        }
+
+        if ($variant instanceof \stdClass) {
+            return (array) $variant;
+        }
+
+        return [];
     }
 
     /**
@@ -403,6 +426,7 @@ class Item extends Model
                     if ($item['id'] == $variant['id']) {
                         $item['inventory_id'] = $inventory->id;
                     }
+
                     return $item;
                 }, $updatedJson);
             }
@@ -422,7 +446,7 @@ class Item extends Model
 
         if ($hasVariants) {
             foreach ($this->variant_option_json as $variant) {
-                if (!empty($variant['inventory_id'])) {
+                if (! empty($variant['inventory_id'])) {
                     $inventory = Inventory::find($variant['inventory_id']);
                     if ($inventory) {
                         $inventory->updateFromItem($this, $variant);
