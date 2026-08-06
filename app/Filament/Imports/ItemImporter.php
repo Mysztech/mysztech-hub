@@ -2,15 +2,16 @@
 
 namespace App\Filament\Imports;
 
-use App\Models\Item;
 use App\Models\Category;
+use App\Models\Inventory;
+use App\Models\Item;
+use App\Models\ItemRepresentation;
+use App\Models\Modifier;
 use App\Models\Outlet;
 use App\Models\Tax;
-use App\Models\Modifier;
-use App\Models\ItemRepresentation;
 use App\Rules\UniqueBarcodeInCompany;
-use Filament\Actions\Imports\Models\Import;
 use Filament\Actions\Imports\Models\FailedImportRow;
+use Filament\Actions\Imports\Models\Import;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -19,9 +20,15 @@ use Symfony\Component\Uid\Ulid;
 class ItemImporter
 {
     protected array $errors = [];
+
     protected int $createdCount = 0;
+
     protected int $updatedCount = 0;
+
     protected int $ignoredCount = 0;
+
+    protected int $successfulRowCount = 0;
+
     protected ?Import $importRecord = null;
 
     /**
@@ -33,6 +40,7 @@ class ItemImporter
         $this->createdCount = 0;
         $this->updatedCount = 0;
         $this->ignoredCount = 0;
+        $this->successfulRowCount = 0;
 
         // Create import record
         $this->importRecord = Import::create([
@@ -54,6 +62,8 @@ class ItemImporter
                 $result = $this->processItem($itemName, $itemRows);
                 DB::commit();
 
+                $this->successfulRowCount += count($itemRows);
+
                 // Track result type
                 if ($result === 'created') {
                     $this->createdCount++;
@@ -71,13 +81,16 @@ class ItemImporter
                     'row' => $rowNumber,
                     'item' => $itemName,
                     'error' => $errorMessage,
-                    'data' => $itemRows[0] ?? [],
+                    'data' => array_merge($itemRows[0] ?? [], ['type' => 'error']),
                 ];
 
                 // Store in failed_import_rows table
                 FailedImportRow::create([
                     'import_id' => $this->importRecord->id,
-                    'data' => $itemRows[0] ?? [],
+                    'data' => array_merge($itemRows[0] ?? [], [
+                        'type' => 'error',
+                        'item_name' => $itemName,
+                    ]),
                     'validation_error' => "Row {$rowNumber}: {$errorMessage}",
                 ]);
             }
@@ -87,8 +100,8 @@ class ItemImporter
 
         // Update import record with results
         $this->importRecord->update([
-            'processed_rows' => $successCount + $this->ignoredCount + count($this->errors),
-            'successful_rows' => $successCount,
+            'processed_rows' => count($rows),
+            'successful_rows' => $this->successfulRowCount,
             'completed_at' => now(),
         ]);
 
@@ -97,6 +110,7 @@ class ItemImporter
             'updated_count' => $this->updatedCount,
             'ignored_count' => $this->ignoredCount,
             'success_count' => $successCount,
+            'completed_count' => $successCount + $this->ignoredCount,
             'error_count' => count($this->errors),
             'errors' => $this->errors,
             'import_id' => $this->importRecord->id,
@@ -121,6 +135,7 @@ class ItemImporter
                 if (str_contains($key, 'barcode')) {
                     return "Barcode '{$value}' already exists";
                 }
+
                 return "Duplicate value '{$value}' for {$key}";
             }
         }
@@ -138,7 +153,7 @@ class ItemImporter
         }
 
         if (str_contains($message, 'foreign key constraint')) {
-            return "Invalid reference - related record not found";
+            return 'Invalid reference - related record not found';
         }
 
         // Return cleaned message
@@ -155,13 +170,14 @@ class ItemImporter
         $lastItemName = '';
 
         foreach ($rows as $index => $row) {
-            $row['row_number'] = $index + 2; // Excel 1-indexed + header
+            $row['row_number'] = $row['_row_number'] ?? $index + 2; // Excel 1-indexed + header
+            unset($row['_row_number']);
 
             $itemName = trim($row['item_name'] ?? $row['name'] ?? '');
             $variantName = trim($row['variant_name'] ?? '');
 
             // If no item name but has variant name, use the last item name
-            if (empty($itemName) && !empty($variantName) && !empty($lastItemName)) {
+            if (empty($itemName) && ! empty($variantName) && ! empty($lastItemName)) {
                 $itemName = $lastItemName;
             }
 
@@ -174,17 +190,18 @@ class ItemImporter
                     'row' => $row['row_number'],
                     'item' => '(empty)',
                     'error' => 'Item Name is required',
-                    'data' => $row,
+                    'data' => array_merge($row, ['type' => 'error']),
                 ];
 
                 // Store in failed_import_rows
                 if ($this->importRecord) {
                     FailedImportRow::create([
                         'import_id' => $this->importRecord->id,
-                        'data' => $row,
+                        'data' => array_merge($row, ['type' => 'error']),
                         'validation_error' => "Row {$row['row_number']}: Item Name is required",
                     ]);
                 }
+
                 continue;
             }
 
@@ -211,85 +228,93 @@ class ItemImporter
         $barcode = trim($firstRow['barcode'] ?? '');
 
         // First try to match by SKU (most specific)
-        if (!empty($sku)) {
+        if (! empty($sku)) {
             $existingItem = Item::where('sku', $sku)
-                ->whereHas('outlets', fn($q) => $q->where('company_id', $companyId))
+                ->whereHas('outlets', fn ($q) => $q->where('company_id', $companyId))
                 ->first();
         }
 
         // Then try to match by barcode
-        if (!$existingItem && !empty($barcode)) {
+        if (! $existingItem && ! empty($barcode)) {
             $existingItem = Item::where('barcode', $barcode)
-                ->whereHas('outlets', fn($q) => $q->where('company_id', $companyId))
+                ->whereHas('outlets', fn ($q) => $q->where('company_id', $companyId))
                 ->first();
         }
 
         // Finally, try to match by item name (same company)
-        if (!$existingItem) {
+        if (! $existingItem) {
             $existingItem = Item::where('name', $itemName)
-                ->whereHas('outlets', fn($q) => $q->where('company_id', $companyId))
+                ->whereHas('outlets', fn ($q) => $q->where('company_id', $companyId))
                 ->first();
         }
 
+        $originalVariantOptions = $existingItem?->variant_option_json ?? [];
+        $originalVariantsEnabled = (bool) ($existingItem?->variants_enabled ?? false);
+        $originalInventoryId = $existingItem?->inventory_id;
+
+        // Empty cells deliberately do not overwrite existing values.
+        $itemData = ['name' => $itemName];
+
         // Handle category
-        $categoryId = null;
         $categoryName = trim($firstRow['category'] ?? '');
-        if (!empty($categoryName)) {
+        if (! empty($categoryName)) {
             $category = Category::firstOrCreate(
                 ['company_id' => $companyId, 'name' => $categoryName],
                 ['color' => '#6B7280']
             );
-            $categoryId = $category->id;
+            $itemData['category_id'] = $category->id;
         }
 
-        // Parse sold_by
-        $soldBy = $firstRow['sold_by'] ?? 1;
-        $soldBy = is_numeric($soldBy) ? (int)$soldBy : 1;
+        foreach (['barcode' => $barcode, 'sku' => $sku] as $field => $value) {
+            if ($value !== '') {
+                $itemData[$field] = $value;
+            }
+        }
 
-        // Parse tracking_enabled
-        $trackingEnabled = $firstRow['tracking_enabled'] ?? $firstRow['enable_inventory'] ?? $firstRow['enable_inventory_tracking'] ?? false;
-        $trackingEnabled = in_array(strtolower(trim((string)$trackingEnabled)), ['1', 'true', 'yes'], true);
+        if ($this->hasValue($firstRow, 'description')) {
+            $itemData['description'] = trim($firstRow['description']);
+        }
 
-        // Build item data
-        $itemData = [
-            'name' => $itemName,
-            'category_id' => $categoryId,
-            'barcode' => $barcode ?: null,
-            'sku' => $sku ?: null,
-            'description' => trim($firstRow['description'] ?? ''),
-            'sold_by' => $soldBy,
-            'tracking_enabled' => $trackingEnabled,
-        ];
+        if ($this->hasValue($firstRow, 'sold_by')) {
+            $soldBy = (int) $firstRow['sold_by'];
+            if (! in_array($soldBy, [1, 2], true)) {
+                throw new \Exception('Sold By must be 1 (item) or 2 (measurement).');
+            }
+            $itemData['sold_by'] = $soldBy;
+        }
+
+        $trackingEnabled = $this->parseTrackingEnabled($firstRow);
+        if ($trackingEnabled !== null) {
+            $itemData['tracking_enabled'] = $trackingEnabled;
+        }
 
         // Handle variants
         $hasVariants = false;
         $variants = [];
 
         foreach ($itemRows as $row) {
-            $variantName = trim($row['variant_name'] ?? '');
-
-            if (!empty($variantName)) {
+            if (trim($row['variant_name'] ?? '') !== '') {
                 $hasVariants = true;
-                $variants[] = [
-                    'id' => Ulid::generate(),  // Generate unique ID for each variant
-                    'name' => $variantName,
-                    'price' => (float)($row['variant_price'] ?? 0),
-                    'cost' => (float)($row['variant_cost'] ?? 0),
-                    'sku' => trim($row['variant_sku'] ?? ''),
-                    'barcode' => trim($row['variant_barcode'] ?? ''),
-                    'inventory_id' => null,  // Will be set when tracking is enabled
-                ];
+                break;
             }
         }
 
-        // Set price/cost for non-variant items
-        if (!$hasVariants) {
-            $itemData['price'] = (float)($firstRow['selling_price'] ?? $firstRow['price'] ?? 0);
-            $itemData['cost'] = (float)($firstRow['cost_price'] ?? $firstRow['cost'] ?? 0);
+        if ($hasVariants) {
+            $variants = $this->buildVariants($itemRows, $originalVariantOptions);
+            $itemData['variant_option_json'] = $variants;
+            $itemData['variants_enabled'] = true;
+        } elseif (! $existingItem) {
+            $itemData['variants_enabled'] = false;
         }
 
-        if (!empty($variants)) {
-            $itemData['variant_option_json'] = $variants;
+        // Set price/cost for non-variant items.
+        if (! $hasVariants && ! $existingItem?->variants_enabled) {
+            if ($this->hasValue($firstRow, 'selling_price', 'price')) {
+                $itemData['price'] = (float) $this->firstValue($firstRow, 'selling_price', 'price');
+            }
+            if ($this->hasValue($firstRow, 'cost_price', 'cost')) {
+                $itemData['cost'] = (float) $this->firstValue($firstRow, 'cost_price', 'cost');
+            }
         }
 
         // Validate barcodes before creating/updating
@@ -303,7 +328,7 @@ class ItemImporter
             // Get the changes
             $fieldChanges = $this->getChanges($existingItem, $itemData);
 
-            if (!empty($fieldChanges)) {
+            if (! empty($fieldChanges)) {
                 $existingItem->update($itemData);
                 $actionType = 'updated';
             } else {
@@ -328,15 +353,15 @@ class ItemImporter
             $newOutletIds = $allOutlets->values()->toArray();
         } else {
             $requestedNames = array_map('trim', explode('|', $outletNames));
-            $foundOutlets = $allOutlets->filter(fn($id, $name) => in_array($name, $requestedNames));
+            $foundOutlets = $allOutlets->filter(fn ($id, $name) => in_array($name, $requestedNames));
             $notFoundNames = array_diff($requestedNames, $allOutlets->keys()->toArray());
 
             if ($foundOutlets->isEmpty()) {
-                throw new \Exception("Outlets not found: " . implode(', ', $requestedNames));
+                throw new \Exception('Outlets not found: '.implode(', ', $requestedNames));
             }
 
-            if (!empty($notFoundNames)) {
-                $this->addWarning($firstRow['row_number'] ?? 0, "Outlets not found: " . implode(', ', $notFoundNames));
+            if (! empty($notFoundNames)) {
+                $this->addWarning($firstRow['row_number'] ?? 0, 'Outlets not found: '.implode(', ', $notFoundNames));
             }
 
             $newOutletIds = $foundOutlets->values()->toArray();
@@ -344,7 +369,7 @@ class ItemImporter
 
         // Track outlet changes
         $addedOutlets = array_diff($newOutletIds, $currentOutletIds);
-        if (!empty($addedOutlets)) {
+        if (! empty($addedOutlets)) {
             $addedNames = Outlet::whereIn('id', $addedOutlets)->pluck('name')->toArray();
             $relationshipChanges['Outlets Added'] = implode(', ', $addedNames);
         }
@@ -352,7 +377,7 @@ class ItemImporter
 
         // Handle taxes with validation and change tracking
         $taxNames = trim($firstRow['taxes'] ?? '');
-        if (!empty($taxNames)) {
+        if (! empty($taxNames)) {
             $requestedNames = array_map('trim', explode('|', $taxNames));
             $companyOutletIds = Outlet::where('company_id', $companyId)->pluck('id');
             $currentTaxIds = $item->taxes()->pluck('taxes.id')->toArray();
@@ -366,16 +391,16 @@ class ItemImporter
             $notFoundNames = array_diff($requestedNames, $foundTaxes->keys()->toArray());
 
             if ($foundTaxes->isEmpty()) {
-                throw new \Exception("Taxes not found: " . implode(', ', $requestedNames) . ". Make sure the tax is assigned to at least one outlet.");
+                throw new \Exception('Taxes not found: '.implode(', ', $requestedNames).'. Make sure the tax is assigned to at least one outlet.');
             }
 
-            if (!empty($notFoundNames)) {
-                $this->addWarning($firstRow['row_number'] ?? 0, "Taxes not found: " . implode(', ', $notFoundNames));
+            if (! empty($notFoundNames)) {
+                $this->addWarning($firstRow['row_number'] ?? 0, 'Taxes not found: '.implode(', ', $notFoundNames));
             }
 
             $newTaxIds = $foundTaxes->values()->toArray();
             $addedTaxes = array_diff($newTaxIds, $currentTaxIds);
-            if (!empty($addedTaxes)) {
+            if (! empty($addedTaxes)) {
                 $addedNames = Tax::whereIn('id', $addedTaxes)->pluck('name')->toArray();
                 $relationshipChanges['Taxes Added'] = implode(', ', $addedNames);
             }
@@ -385,7 +410,7 @@ class ItemImporter
 
         // Handle modifiers with validation and change tracking
         $modifierNames = trim($firstRow['modifiers'] ?? '');
-        if (!empty($modifierNames)) {
+        if (! empty($modifierNames)) {
             $requestedNames = array_map('trim', explode('|', $modifierNames));
             $companyOutletIds = Outlet::where('company_id', $companyId)->pluck('id');
             $currentModifierIds = $item->modifiers()->pluck('modifiers.id')->toArray();
@@ -399,25 +424,35 @@ class ItemImporter
             $notFoundNames = array_diff($requestedNames, $foundModifiers->keys()->toArray());
 
             if ($foundModifiers->isEmpty()) {
-                throw new \Exception("Modifiers not found: " . implode(', ', $requestedNames));
+                throw new \Exception('Modifiers not found: '.implode(', ', $requestedNames));
             }
 
-            if (!empty($notFoundNames)) {
-                $this->addWarning($firstRow['row_number'] ?? 0, "Modifiers not found: " . implode(', ', $notFoundNames));
+            if (! empty($notFoundNames)) {
+                $this->addWarning($firstRow['row_number'] ?? 0, 'Modifiers not found: '.implode(', ', $notFoundNames));
             }
 
             $newModifierIds = $foundModifiers->values()->toArray();
             $addedModifiers = array_diff($newModifierIds, $currentModifierIds);
-            if (!empty($addedModifiers)) {
+            if (! empty($addedModifiers)) {
                 $addedNames = Modifier::whereIn('id', $addedModifiers)->pluck('name')->toArray();
                 $relationshipChanges['Modifiers Added'] = implode(', ', $addedNames);
             }
 
-            $item->modifiers()->syncWithoutDetaching($newModifierIds);
+            $requiredModifierNum = $this->requiredModifierNum($firstRow);
+            if ($requiredModifierNum === null) {
+                $item->modifiers()->syncWithoutDetaching($newModifierIds);
+            } else {
+                $modifierSyncData = [];
+                foreach ($newModifierIds as $modifierId) {
+                    $modifierSyncData[$modifierId] = ['required_num' => $requiredModifierNum];
+                }
+                $item->modifiers()->syncWithoutDetaching($modifierSyncData);
+                $relationshipChanges['Required Modifiers'] = (string) $requiredModifierNum;
+            }
         }
 
         // If relationship changes happened, it's an update even if field data didn't change
-        if (!empty($relationshipChanges) && $actionType === 'ignored') {
+        if (! empty($relationshipChanges) && $actionType === 'ignored') {
             $actionType = 'updated';
         }
 
@@ -429,7 +464,7 @@ class ItemImporter
         }
 
         // Create item representation if needed
-        if (!$item->item_representation_id) {
+        if (! $item->item_representation_id) {
             $representation = ItemRepresentation::create([
                 'color' => '#cccccc',
                 'shape' => 1,
@@ -438,22 +473,13 @@ class ItemImporter
             $item->update(['item_representation_id' => $representation->id]);
         }
 
-        // Enable tracking if requested
+        // Keep inventories aligned with imported variants and tracking state.
         if ($item->tracking_enabled) {
-            // Check if inventory already exists for this item
-            $hasInventory = $item->inventory_id;
-
-            // For variant items, check if any variant has inventory_id
-            if (!$hasInventory && !empty($item->variant_option_json)) {
-                $variantInventoryIds = array_filter(
-                    array_column($item->variant_option_json, 'inventory_id')
-                );
-                $hasInventory = !empty($variantInventoryIds);
-            }
-
-            if (!$hasInventory) {
-                $item->enableTracking();
-            }
+            $item->enableTracking($originalVariantOptions);
+            $this->disableReplacedSimpleInventory($item, $originalVariantsEnabled, $originalInventoryId);
+            $this->disableRemovedVariantInventories($originalVariantOptions, $item);
+        } elseif (array_key_exists('tracking_enabled', $itemData)) {
+            $this->disableItemInventories($item, $originalVariantOptions);
         }
 
         return $actionType;
@@ -479,17 +505,27 @@ class ItemImporter
         ];
 
         foreach ($newData as $key => $value) {
-            // Skip variant_option_json - we don't track variant changes as they're complex
-            if ($key === 'variant_option_json') continue;
+            if ($key === 'variant_option_json') {
+                if ($this->variantsChanged($existingItem->variant_option_json ?? [], $value)) {
+                    $changes['Variants'] = [
+                        'old' => count($existingItem->variant_option_json ?? []).' variants',
+                        'new' => count($value).' variants',
+                    ];
+                }
+
+                continue;
+            }
 
             // Skip null/empty values
-            if ($value === null || $value === '') continue;
+            if ($value === null || $value === '') {
+                continue;
+            }
 
             $currentValue = $existingItem->$key;
             $label = $fieldLabels[$key] ?? $key;
 
             // Compare values (cast to string for safe comparison)
-            if ((string)$currentValue !== (string)$value) {
+            if ((string) $currentValue !== (string) $value) {
                 $changes[$label] = [
                     'old' => $currentValue ?? '(empty)',
                     'new' => $value ?? '(empty)',
@@ -500,12 +536,183 @@ class ItemImporter
         return $changes;
     }
 
+    protected function hasValue(array $row, string ...$keys): bool
+    {
+        foreach ($keys as $key) {
+            if (array_key_exists($key, $row) && trim((string) $row[$key]) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    protected function firstValue(array $row, string ...$keys): mixed
+    {
+        foreach ($keys as $key) {
+            if ($this->hasValue($row, $key)) {
+                return $row[$key];
+            }
+        }
+
+        return null;
+    }
+
+    protected function parseTrackingEnabled(array $row): ?bool
+    {
+        $value = $this->firstValue($row, 'tracking_enabled', 'enable_inventory', 'enable_inventory_tracking');
+        if ($value === null) {
+            return null;
+        }
+
+        $normalized = strtolower(trim((string) $value));
+        if (in_array($normalized, ['1', 'true', 'yes'], true)) {
+            return true;
+        }
+        if (in_array($normalized, ['0', 'false', 'no'], true)) {
+            return false;
+        }
+
+        throw new \Exception('Enable Inventory must be 1/0, yes/no, or true/false.');
+    }
+
+    protected function buildVariants(array $itemRows, array $existingVariants): array
+    {
+        $variants = [];
+        $usedIds = [];
+
+        foreach ($itemRows as $row) {
+            $name = trim($row['variant_name'] ?? '');
+            if ($name === '') {
+                continue;
+            }
+
+            $sku = trim($row['variant_sku'] ?? '');
+            $barcode = trim($row['variant_barcode'] ?? '');
+            $matchedVariant = $this->findMatchingVariant($existingVariants, $usedIds, $sku, $barcode, $name);
+
+            $variants[] = [
+                'id' => $matchedVariant['id'] ?? Ulid::generate(),
+                'name' => $name,
+                'price' => $this->hasValue($row, 'variant_price') ? (float) $row['variant_price'] : (float) ($matchedVariant['price'] ?? 0),
+                'cost' => $this->hasValue($row, 'variant_cost') ? (float) $row['variant_cost'] : (float) ($matchedVariant['cost'] ?? 0),
+                'sku' => $sku !== '' ? $sku : ($matchedVariant['sku'] ?? ''),
+                'barcode' => $barcode !== '' ? $barcode : ($matchedVariant['barcode'] ?? ''),
+                'inventory_id' => $matchedVariant['inventory_id'] ?? null,
+            ];
+
+            if (! empty($matchedVariant['id'])) {
+                $usedIds[] = $matchedVariant['id'];
+            }
+        }
+
+        return $variants;
+    }
+
+    protected function findMatchingVariant(array $existingVariants, array $usedIds, string $sku, string $barcode, string $name): ?array
+    {
+        foreach ([$sku, $barcode, $name] as $index => $needle) {
+            if ($needle === '') {
+                continue;
+            }
+
+            $field = match ($index) {
+                0 => 'sku',
+                1 => 'barcode',
+                default => 'name',
+            };
+
+            foreach ($existingVariants as $variant) {
+                if (! in_array($variant['id'] ?? null, $usedIds, true) && trim((string) ($variant[$field] ?? '')) === $needle) {
+                    return $variant;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    protected function variantsChanged(array $existingVariants, array $newVariants): bool
+    {
+        $normalise = static function (array $variants): array {
+            return array_map(static function (array $variant): array {
+                unset($variant['inventory_id']);
+                foreach (['id', 'name', 'sku', 'barcode', 'price', 'cost'] as $field) {
+                    if (array_key_exists($field, $variant)) {
+                        $variant[$field] = (string) $variant[$field];
+                    }
+                }
+                ksort($variant);
+
+                return $variant;
+            }, $variants);
+        };
+
+        return $normalise($existingVariants) !== $normalise($newVariants);
+    }
+
+    protected function requiredModifierNum(array $row): ?int
+    {
+        $value = $this->firstValue($row, 'required_modifier_num', 'required_num');
+        if ($value === null) {
+            return null;
+        }
+        if (filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) === false) {
+            throw new \Exception('Required Modifier Num must be a non-negative whole number.');
+        }
+
+        return (int) $value;
+    }
+
+    protected function disableRemovedVariantInventories(array $originalVariants, Item $item): void
+    {
+        if (! $item->variants_enabled) {
+            return;
+        }
+
+        $currentVariantIds = array_filter(array_column($item->variant_option_json ?? [], 'id'));
+        $removedInventoryIds = collect($originalVariants)
+            ->reject(fn (array $variant) => in_array($variant['id'] ?? null, $currentVariantIds, true))
+            ->pluck('inventory_id')
+            ->filter()
+            ->all();
+
+        if ($removedInventoryIds !== []) {
+            Inventory::whereIn('id', $removedInventoryIds)->update(['is_enabled' => false]);
+        }
+    }
+
+    protected function disableReplacedSimpleInventory(Item $item, bool $originalVariantsEnabled, ?string $originalInventoryId): void
+    {
+        if (! $item->variants_enabled || $originalVariantsEnabled || ! $originalInventoryId) {
+            return;
+        }
+
+        Inventory::whereKey($originalInventoryId)->update(['is_enabled' => false]);
+        if ($item->inventory_id === $originalInventoryId) {
+            $item->update(['inventory_id' => null]);
+        }
+    }
+
+    protected function disableItemInventories(Item $item, array $originalVariants): void
+    {
+        $inventoryIds = array_filter([
+            $item->inventory_id,
+            ...array_column($item->variant_option_json ?? [], 'inventory_id'),
+            ...array_column($originalVariants, 'inventory_id'),
+        ]);
+
+        if ($inventoryIds !== []) {
+            Inventory::whereIn('id', array_unique($inventoryIds))->update(['is_enabled' => false]);
+        }
+    }
+
     /**
      * Check if the new data differs from the existing item
      */
     protected function hasChanges(Item $existingItem, array $newData): bool
     {
-        return !empty($this->getChanges($existingItem, $newData));
+        return ! empty($this->getChanges($existingItem, $newData));
     }
 
     /**
@@ -513,8 +720,12 @@ class ItemImporter
      */
     protected function logAllChanges(int $rowNumber, string $itemName, array $fieldChanges, array $relationshipChanges): void
     {
-        if (!$this->importRecord) return;
-        if (empty($fieldChanges) && empty($relationshipChanges)) return;
+        if (! $this->importRecord) {
+            return;
+        }
+        if (empty($fieldChanges) && empty($relationshipChanges)) {
+            return;
+        }
 
         $changeLines = [];
 
@@ -536,7 +747,7 @@ class ItemImporter
                 'changes' => $fieldChanges,
                 'relationship_changes' => $relationshipChanges,
             ],
-            'validation_error' => "Row {$rowNumber} UPDATED: {$itemName}\n" . implode("\n", $changeLines),
+            'validation_error' => "Row {$rowNumber} UPDATED: {$itemName}\n".implode("\n", $changeLines),
         ]);
     }
 
@@ -545,7 +756,9 @@ class ItemImporter
      */
     protected function logCreation(int $rowNumber, string $itemName): void
     {
-        if (!$this->importRecord) return;
+        if (! $this->importRecord) {
+            return;
+        }
 
         FailedImportRow::create([
             'import_id' => $this->importRecord->id,
@@ -562,7 +775,9 @@ class ItemImporter
      */
     protected function addWarning(int $rowNumber, string $message): void
     {
-        if (!$this->importRecord) return;
+        if (! $this->importRecord) {
+            return;
+        }
 
         FailedImportRow::create([
             'import_id' => $this->importRecord->id,
@@ -579,19 +794,19 @@ class ItemImporter
         $errors = [];
 
         // Validate main item barcode
-        if (!empty($mainBarcode)) {
+        if (! empty($mainBarcode)) {
             $validator = Validator::make(
                 ['barcode' => $mainBarcode],
                 ['barcode' => [new UniqueBarcodeInCompany($companyId, $existingItem?->id, 'items')]]
             );
 
             if ($validator->fails()) {
-                $errors[] = "Item barcode '{$mainBarcode}': " . $validator->errors()->first('barcode');
+                $errors[] = "Item barcode '{$mainBarcode}': ".$validator->errors()->first('barcode');
             }
 
             // Check if main barcode conflicts with any variant barcode in the import
             foreach ($variants as $variant) {
-                if (!empty($variant['barcode']) && $variant['barcode'] === $mainBarcode) {
+                if (! empty($variant['barcode']) && $variant['barcode'] === $mainBarcode) {
                     $errors[] = "Item barcode '{$mainBarcode}' cannot be the same as variant barcode (variant: {$variant['name']})";
                     break;
                 }
@@ -610,6 +825,7 @@ class ItemImporter
             // Check for duplicate variant barcodes within the import
             if (isset($variantBarcodes[$variantBarcode])) {
                 $errors[] = "Variant barcode '{$variantBarcode}' is used multiple times in this import (variant: {$variant['name']})";
+
                 continue;
             }
             $variantBarcodes[$variantBarcode] = true;
@@ -621,13 +837,13 @@ class ItemImporter
             );
 
             if ($validator->fails()) {
-                $errors[] = "Variant barcode '{$variantBarcode}' (variant: {$variant['name']}): " . $validator->errors()->first('barcode');
+                $errors[] = "Variant barcode '{$variantBarcode}' (variant: {$variant['name']}): ".$validator->errors()->first('barcode');
             }
         }
 
         // Throw exception if any validation errors found
-        if (!empty($errors)) {
-            throw new \Exception("Barcode validation failed:\n" . implode("\n", $errors));
+        if (! empty($errors)) {
+            throw new \Exception("Barcode validation failed:\n".implode("\n", $errors));
         }
     }
 }

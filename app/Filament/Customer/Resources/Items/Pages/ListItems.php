@@ -7,9 +7,11 @@ use App\Filament\Imports\ItemImporter;
 use Filament\Actions;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
-use Filament\Schemas\Components\Text;
-use Filament\Resources\Pages\ListRecords;
 use Filament\Notifications\Notification;
+use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Text;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
@@ -54,29 +56,29 @@ class ListItems extends ListRecords
                 ->action(function (array $data) {
                     $this->processImport($data['file']);
                 }),
-                Actions\CreateAction::make()->icon('heroicon-o-plus')
+            Actions\CreateAction::make()->icon('heroicon-o-plus'),
         ];
     }
 
     protected function processImport(string $filePath): void
     {
-        $fullPath = \Illuminate\Support\Facades\Storage::disk('public')->path($filePath);
+        $fullPath = Storage::disk('public')->path($filePath);
         $fileName = basename($filePath);
 
         try {
             // Read Excel file
             $spreadsheet = IOFactory::load($fullPath);
-            
+
             // Find the Import Data sheet
             $sheetNames = $spreadsheet->getSheetNames();
             $importSheetIndex = array_search('Import Data', $sheetNames);
-            
+
             if ($importSheetIndex !== false) {
                 $worksheet = $spreadsheet->getSheet($importSheetIndex);
             } else {
                 $worksheet = $spreadsheet->getActiveSheet();
             }
-            
+
             $rows = $worksheet->toArray();
 
             if (count($rows) < 2) {
@@ -85,6 +87,7 @@ class ListItems extends ListRecords
                     ->body('No data found in the Excel file.')
                     ->danger()
                     ->send();
+
                 return;
             }
 
@@ -92,15 +95,16 @@ class ListItems extends ListRecords
             $expectedHeaders = [
                 'item_name', 'category', 'barcode', 'sku', 'selling_price', 'cost_price',
                 'sold_by', 'description', 'variant_name', 'variant_price', 'variant_cost',
-                'variant_sku', 'variant_barcode', 'outlets', 'taxes', 'modifiers', 'enable_inventory'
+                'variant_sku', 'variant_barcode', 'outlets', 'taxes', 'modifiers', 'required_modifier_num',
+                'enable_inventory',
             ];
 
             // Check if first row looks like headers
-            $firstRowLower = array_map(fn($h) => strtolower(trim($h ?? '')), $rows[0]);
+            $firstRowLower = array_map(fn ($h) => strtolower(trim($h ?? '')), $rows[0]);
             $isHeaderRow = in_array('item name', $firstRowLower) || in_array('item_name', $firstRowLower);
 
             if ($isHeaderRow) {
-                $headers = array_map(fn($h) => strtolower(str_replace(' ', '_', trim($h ?? ''))), $rows[0]);
+                $headers = array_map(fn ($h) => strtolower(str_replace(' ', '_', trim($h ?? ''))), $rows[0]);
                 $dataRows = array_slice($rows, 1);
             } else {
                 $headers = $expectedHeaders;
@@ -108,8 +112,8 @@ class ListItems extends ListRecords
             }
 
             // Filter empty rows
-            $dataRows = array_filter($dataRows, function($row) {
-                return !empty(array_filter($row, fn($cell) => trim($cell ?? '') !== ''));
+            $dataRows = array_filter($dataRows, function ($row) {
+                return ! empty(array_filter($row, fn ($cell) => trim($cell ?? '') !== ''));
             });
 
             if (empty($dataRows)) {
@@ -118,27 +122,29 @@ class ListItems extends ListRecords
                     ->body('No data rows found.')
                     ->danger()
                     ->send();
+
                 return;
             }
 
             // Map rows to associative arrays
             $mappedRows = [];
-            foreach ($dataRows as $row) {
+            foreach ($dataRows as $sourceRowIndex => $row) {
                 $mapped = [];
                 foreach ($headers as $i => $header) {
-                    if (!empty($header)) {
+                    if (! empty($header)) {
                         $mapped[$header] = $row[$i] ?? '';
                     }
                 }
+                $mapped['_row_number'] = $isHeaderRow ? $sourceRowIndex + 2 : $sourceRowIndex + 1;
                 $mappedRows[] = $mapped;
             }
 
             // Process with ItemImporter
-            $importer = new ItemImporter();
+            $importer = new ItemImporter;
             $result = $importer->import($mappedRows, $fileName, $filePath);
 
             // Get current user for database notification
-            $user = \Illuminate\Support\Facades\Auth::user();
+            $user = Auth::user();
 
             // Build summary stats
             $createdCount = $result['created_count'] ?? 0;
@@ -150,9 +156,13 @@ class ListItems extends ListRecords
             if ($errorCount === 0 && $ignoredCount === 0) {
                 // All success (created or updated)
                 $body = "Import Summary:\n";
-                if ($createdCount > 0) $body .= "- Created: {$createdCount} items\n";
-                if ($updatedCount > 0) $body .= "- Updated: {$updatedCount} items\n";
-                
+                if ($createdCount > 0) {
+                    $body .= "- Created: {$createdCount} items\n";
+                }
+                if ($updatedCount > 0) {
+                    $body .= "- Updated: {$updatedCount} items\n";
+                }
+
                 Notification::make()
                     ->title('Import Completed')
                     ->body($body)
@@ -162,23 +172,37 @@ class ListItems extends ListRecords
             } elseif ($errorCount === 0) {
                 // Some ignored (no changes)
                 $body = "Import Summary:\n";
-                if ($createdCount > 0) $body .= "- Created: {$createdCount} items\n";
-                if ($updatedCount > 0) $body .= "- Updated: {$updatedCount} items\n";
-                if ($ignoredCount > 0) $body .= "- Unchanged: {$ignoredCount} items (skipped)\n";
-                
+                if ($createdCount > 0) {
+                    $body .= "- Created: {$createdCount} items\n";
+                }
+                if ($updatedCount > 0) {
+                    $body .= "- Updated: {$updatedCount} items\n";
+                }
+                if ($ignoredCount > 0) {
+                    $body .= "- Unchanged: {$ignoredCount} items (skipped)\n";
+                }
+
                 Notification::make()
                     ->title('Import Completed')
                     ->body($body)
                     ->success()
                     ->sendToDatabase($user)
                     ->send();
-            } elseif ($result['success_count'] > 0) {
+            } elseif (($result['completed_count'] ?? 0) > 0) {
                 // Partial success - some items imported, some failed
                 $body = "Import Summary:\n";
-                if ($createdCount > 0) $body .= "- Created: {$createdCount} items\n";
-                if ($updatedCount > 0) $body .= "- Updated: {$updatedCount} items\n";
-                if ($ignoredCount > 0) $body .= "- Unchanged: {$ignoredCount} items\n";
-                if ($errorCount > 0) $body .= "- Failed: {$errorCount} items\n";
+                if ($createdCount > 0) {
+                    $body .= "- Created: {$createdCount} items\n";
+                }
+                if ($updatedCount > 0) {
+                    $body .= "- Updated: {$updatedCount} items\n";
+                }
+                if ($ignoredCount > 0) {
+                    $body .= "- Unchanged: {$ignoredCount} items\n";
+                }
+                if ($errorCount > 0) {
+                    $body .= "- Failed: {$errorCount} items\n";
+                }
                 $body .= "\nView Import History for error details.";
 
                 Notification::make()
@@ -191,7 +215,7 @@ class ListItems extends ListRecords
             } else {
                 // All items failed
                 $errorSummary = $this->formatErrorSummary($result['errors']);
-                
+
                 Notification::make()
                     ->title('Import Failed')
                     ->body("Failed to import {$errorCount} items.\n\n{$errorSummary}")
@@ -202,12 +226,12 @@ class ListItems extends ListRecords
             }
 
             // Delete the uploaded file after processing to save storage
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($filePath);
+            Storage::disk('public')->delete($filePath);
 
         } catch (\Exception $e) {
             // Delete the file even if import fails
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($filePath);
-            
+            Storage::disk('public')->delete($filePath);
+
             Notification::make()
                 ->title('Import Error')
                 ->body($e->getMessage())
@@ -225,12 +249,12 @@ class ListItems extends ListRecords
         foreach (array_slice($errors, 0, 5) as $error) {
             $lines[] = "Row {$error['row']}: {$error['error']}";
         }
-        
+
         if (count($errors) > 5) {
-            $lines[] = "... and " . (count($errors) - 5) . " more errors";
-            $lines[] = "View Import History for full details.";
+            $lines[] = '... and '.(count($errors) - 5).' more errors';
+            $lines[] = 'View Import History for full details.';
         }
-        
+
         return implode("\n", $lines);
     }
 
@@ -239,10 +263,9 @@ class ListItems extends ListRecords
      */
     protected function countWarnings(array $errors): int
     {
-        return count(array_filter($errors, function($error) {
-            return str_contains($error['error'] ?? '', 'WARNING') || 
+        return count(array_filter($errors, function ($error) {
+            return str_contains($error['error'] ?? '', 'WARNING') ||
                    ($error['data']['warning'] ?? false);
         }));
     }
 }
-

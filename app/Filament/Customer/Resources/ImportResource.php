@@ -4,47 +4,46 @@ namespace App\Filament\Customer\Resources;
 
 use App\Enums\PermissionEnum;
 use App\Filament\Customer\Resources\ImportResource\Pages;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\Imports\Models\Import;
-use Filament\Schemas\Schema;
+use Filament\Actions\ViewAction;
 use Filament\Resources\Resource;
-use Filament\Tables\Table;
+use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
-use Filament\Actions\ViewAction;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
+use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 
 class ImportResource extends Resource
 {
     protected static ?string $model = Import::class;
 
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-arrow-up-tray';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-arrow-up-tray';
 
     protected static ?int $navigationSort = 99;
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Logs';
+    protected static string|\UnitEnum|null $navigationGroup = 'Logs';
 
-     public static function canAccess(): bool
+    public static function canAccess(): bool
     {
         return auth()->user()->can(PermissionEnum::EditGeneralSettings()->value);
     }
 
     public static function getModelLabel(): string
     {
-        return "Import";
+        return 'Import';
     }
 
     public static function getPluralModelLabel(): string
     {
-        return "Import History";
+        return 'Import History';
     }
 
     public static function getNavigationLabel(): string
     {
-        return "Import History";
+        return 'Import History';
     }
 
     public static function form(Schema $schema): Schema
@@ -69,6 +68,7 @@ class ImportResource extends Resource
                     ->label('Import Type')
                     ->formatStateUsing(function ($state) {
                         $className = class_basename($state);
+
                         return Str::of($className)->replace('Importer', '')->toString();
                     })
                     ->badge()
@@ -80,9 +80,9 @@ class ImportResource extends Resource
                     ->badge()
                     ->getStateUsing(function ($record) {
                         if ($record->completed_at) {
-                            // Only count actual errors (validation_error contains "ERROR:")
+                            // Activity entries share the log table with errors; only type=error fails an import.
                             $failedCount = $record->failedRows()
-                                ->where('validation_error', 'LIKE', '%ERROR:%')
+                                ->where('data->type', 'error')
                                 ->count();
                             if ($failedCount > 0 && $record->successful_rows === 0) {
                                 return 'Failed';
@@ -90,11 +90,13 @@ class ImportResource extends Resource
                             if ($failedCount > 0) {
                                 return 'Partial';
                             }
+
                             return 'Completed';
                         }
+
                         return 'Processing';
                     })
-                    ->color(fn(string $state): string => match ($state) {
+                    ->color(fn (string $state): string => match ($state) {
                         'Processing' => 'warning',
                         'Completed' => 'success',
                         'Partial' => 'warning',
@@ -118,7 +120,8 @@ class ImportResource extends Resource
                             return '100%';
                         }
                         $progress = ($record->processed_rows / $record->total_rows) * 100;
-                        return number_format($progress, 1) . '%';
+
+                        return number_format($progress, 1).'%';
                     })
                     ->badge()
                     ->color(function ($record) {
@@ -129,8 +132,13 @@ class ImportResource extends Resource
                             return 'gray';
                         }
                         $progress = ($record->processed_rows / $record->total_rows) * 100;
-                        if ($progress >= 75) return 'success';
-                        if ($progress >= 50) return 'warning';
+                        if ($progress >= 75) {
+                            return 'success';
+                        }
+                        if ($progress >= 50) {
+                            return 'warning';
+                        }
+
                         return 'gray';
                     }),
 
@@ -145,9 +153,9 @@ class ImportResource extends Resource
                     ->label('Failed')
                     ->alignCenter()
                     ->badge()
-                    ->color(fn($state) => $state > 0 ? 'danger' : 'gray')
+                    ->color(fn ($state) => $state > 0 ? 'danger' : 'gray')
                     ->sortable()
-                    ->getStateUsing(fn($record) => $record->failedRows()->where('validation_error', 'LIKE', '%ERROR:%')->count()),
+                    ->getStateUsing(fn ($record) => $record->failedRows()->where('data->type', 'error')->count()),
 
                 TextColumn::make('completed_at')
                     ->label('Completed')
@@ -163,23 +171,27 @@ class ImportResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->modifyQueryUsing(function (Builder $query) {
                 $user = Auth::user();
+
                 return $query->where('user_id', $user->id);
             })
             ->filters([
                 Filter::make('completed')
                     ->label('Completed')
-                    ->query(fn(Builder $query): Builder => $query->whereNotNull('completed_at'))
+                    ->query(fn (Builder $query): Builder => $query->whereNotNull('completed_at'))
                     ->toggle(),
 
                 Filter::make('has_failures')
                     ->label('Has Failures')
-                    ->query(fn(Builder $query): Builder => $query->whereHas('failedRows'))
+                    ->query(fn (Builder $query): Builder => $query->whereHas(
+                        'failedRows',
+                        fn (Builder $failedRows) => $failedRows->where('data->type', 'error')
+                    ))
                     ->toggle(),
             ])
             ->recordActions([
                 ViewAction::make(),
                 DeleteAction::make()
-                    ->visible(fn($record) => $record->completed_at !== null),
+                    ->visible(fn ($record) => $record->completed_at !== null),
             ])
             ->toolbarActions([]);
     }
