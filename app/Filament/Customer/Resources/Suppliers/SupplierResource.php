@@ -39,20 +39,24 @@ class SupplierResource extends Resource
 
                 TextInput::make('business_registration_no')
                     ->label('Business Registration No')
+                    ->required()
                     ->placeholder('Ex: BRN123456')
                     ->maxLength(100),
 
                 TextInput::make('email')
                     ->email()
+                    ->required()
                     ->placeholder('Ex: email@example.com')
                     ->maxLength(120),
                 TextInput::make('phone_no')
                     ->tel()
+                    ->required()
                     ->placeholder('Ex: 0123456789')
                     ->maxLength(60),
 
                 Select::make('type')
                     ->options(SupplierPaymentType::toArray())
+                    ->required()
                     ->native(false),
 
                 Textarea::make('full_address')->label('Address')

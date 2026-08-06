@@ -17,11 +17,12 @@ class InventoryTransactionExporter extends Exporter
             ExportColumn::make('performed_at')
                 ->label('Date')
                 ->formatStateUsing(fn($state) => $state?->format('M d, Y H:i A')),
-            ExportColumn::make('item.name')
-                ->label('Product'),
+            ExportColumn::make('inventory.name')
+                ->label('Product')
+                ->formatStateUsing(fn ($state, InventoryTransaction $record) => $record->name ?? $state),
             ExportColumn::make('outlet.name')
                 ->label('Shop'),
-            ExportColumn::make('performedBy.email')
+            ExportColumn::make('performedBy.user.name')
                 ->label('Employee'),
             ExportColumn::make('type')
                 ->label('Transaction Type')
@@ -66,7 +67,7 @@ class InventoryTransactionExporter extends Exporter
 
                     return '';
                 }),
-            ExportColumn::make('counted_quantity')
+            ExportColumn::make('stock_after')
                 ->label('After Stock')
                 ->formatStateUsing(fn($state) => number_format((float) $state, 3)),
         ];
