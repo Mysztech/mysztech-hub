@@ -198,7 +198,11 @@ class SalesByCategory extends Page implements HasForms, HasTable
                 TextColumn::make('gross_sale_amount')
                     ->toggleable()
                     ->label('Gross Sales')
-                    ->default(0),
+                    ->numeric(
+                        decimalPlaces: 2,
+                        decimalSeparator: '.',
+                        thousandsSeparator: ',',
+                    )->default(0),
 
                 TextColumn::make('refund_amount')
                     ->toggleable()
