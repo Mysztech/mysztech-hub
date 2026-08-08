@@ -2,6 +2,7 @@
 
 namespace App\Filament\Customer\Resources\InventoryTransactions\Exports;
 
+use App\Enums\TransactionTypeEnum;
 use App\Models\InventoryTransaction;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
@@ -18,37 +19,26 @@ class InventoryTransactionExporter extends Exporter
                 ->label('Date')
                 ->formatStateUsing(fn($state) => $state?->format('M d, Y H:i A')),
             ExportColumn::make('inventory.name')
-                ->label('Product')
+                ->label('Item')
                 ->formatStateUsing(fn ($state, InventoryTransaction $record) => $record->name ?? $state),
+            ExportColumn::make('inventory.barcode')
+                ->label('Barcode')
+                ->formatStateUsing(fn ($state) => $state ?? '—'),
+            ExportColumn::make('supplier.name')
+                ->label('Supplier')
+                ->formatStateUsing(fn ($state) => $state ?? '—'),
             ExportColumn::make('outlet.name')
-                ->label('Shop'),
+                ->label('Outlet'),
             ExportColumn::make('performedBy.user.name')
                 ->label('Employee'),
             ExportColumn::make('type')
                 ->label('Transaction Type')
-                ->formatStateUsing(function ($state, InventoryTransaction $record) {
-                    $type = match ($state) {
-                        'in' => 'Stock In',
-                        'out' => 'Stock Out',
-                        'adjustment' => 'Stock Adjustment',
-                        default => ucfirst($state),
-                    };
-
-                    if ($record->reason) {
-                        $reasonLabel = match ($record->reason) {
-                            'damage' => 'Damage',
-                            'count' => 'Stock Count',
-                            'receiving' => 'Receiving',
-                            'transfer' => 'Transfer',
-                            'other' => 'Other',
-                            default => $record->reason,
-                        };
-
-                        return "{$type}({$reasonLabel})";
-                    }
-
-                    return $type;
-                }),
+                ->formatStateUsing(fn ($state) => $state instanceof TransactionTypeEnum
+                    ? $state->label
+                    : TransactionTypeEnum::from($state)->label),
+            ExportColumn::make('quantity')
+                ->label('Qty Before')
+                ->formatStateUsing(fn ($state) => number_format((float) $state, 3)),
             ExportColumn::make('additions')
                 ->label('Additions')
                 ->formatStateUsing(function ($state, InventoryTransaction $record) {
@@ -67,9 +57,27 @@ class InventoryTransactionExporter extends Exporter
 
                     return '';
                 }),
+            ExportColumn::make('unit_cost')
+                ->label('Unit Cost')
+                ->formatStateUsing(fn ($state) => $state === null ? '' : 'RM ' . number_format((float) $state, 2)),
+            ExportColumn::make('total_cost')
+                ->label('Total Cost')
+                ->formatStateUsing(fn ($state) => $state === null ? '' : 'RM ' . number_format((float) $state, 2)),
             ExportColumn::make('stock_after')
                 ->label('After Stock')
                 ->formatStateUsing(fn($state) => number_format((float) $state, 3)),
+            ExportColumn::make('reason')
+                ->label('Reason')
+                ->formatStateUsing(fn ($state) => match ($state) {
+                    'damage' => 'Damage',
+                    'count' => 'Stock Count',
+                    'receiving' => 'Receiving',
+                    'transfer' => 'Transfer',
+                    'other' => 'Other',
+                    default => $state,
+                }),
+            ExportColumn::make('notes')
+                ->label('Notes'),
         ];
     }
 
