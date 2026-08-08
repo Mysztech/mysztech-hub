@@ -139,7 +139,7 @@ class SalesByCategory extends Page implements HasForms, HasTable
             'receiptItems as gross_sale_amount' => function (Builder $query) use ($baseReceiptItemQuery) {
                 $baseReceiptItemQuery($query)->where('is_refunded', false);
             }
-        ], 'price');
+        ], 'gross_amount');
 
         // refund amount
         $query->withSum([
