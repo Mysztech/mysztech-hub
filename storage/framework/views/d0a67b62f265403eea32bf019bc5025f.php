@@ -1,0 +1,1 @@
+<?php echo e($notification->getKey()); ?>.database-notifications.ctn<?php /**PATH D:\Projects\MHub\mts-pos-system-v2\storage\framework\views/6a50db19063beceb9e89aa869fce4325.blade.php ENDPATH**/ ?>

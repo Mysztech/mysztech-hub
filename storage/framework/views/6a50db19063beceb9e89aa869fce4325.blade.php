@@ -1,0 +1,1 @@
+{{ $notification->getKey() }}.database-notifications.ctn

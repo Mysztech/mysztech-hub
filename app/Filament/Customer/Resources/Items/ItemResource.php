@@ -630,6 +630,8 @@ class ItemResource extends Resource
                     ->native(false),
                 SelectFilter::make('Category')
                     ->relationship('category', 'name')
+                    ->searchable()
+                    ->preload()
                     ->native(false),
             ])
             ->recordActions([
