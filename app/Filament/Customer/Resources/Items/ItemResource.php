@@ -627,6 +627,7 @@ class ItemResource extends Resource
             ->filters([
                 SelectFilter::make('Outlet')
                     ->relationship('outlets', 'name')
+                    ->searchable()
                     ->native(false),
                 SelectFilter::make('Category')
                     ->relationship('category', 'name')
