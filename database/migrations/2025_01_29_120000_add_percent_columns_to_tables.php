@@ -11,6 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (! Schema::hasTable('tables')) {
+            return;
+        }
+
         Schema::table('tables', function (Blueprint $table) {
             $table->float('left_percent')->nullable()->default(0);
             $table->float('top_percent')->nullable()->default(0);
@@ -22,6 +26,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        if (! Schema::hasTable('tables')) {
+            return;
+        }
+
         Schema::table('tables', function (Blueprint $table) {
             $table->dropColumn(['left_percent', 'top_percent']);
         });

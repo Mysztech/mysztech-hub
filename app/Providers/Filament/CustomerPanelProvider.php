@@ -126,7 +126,7 @@ class CustomerPanelProvider extends PanelProvider
                     ->icon('fas-home'),
                 NavigationGroup::make()
                     ->label('Items')
-                    ->icon('fas-shopping-bag')
+                    ->icon('app-shopping-bag-padded')
                     ->collapsed(),
                 NavigationGroup::make()
                     ->label('Inventory')

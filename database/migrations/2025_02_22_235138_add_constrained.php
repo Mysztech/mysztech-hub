@@ -12,6 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('sale_items', function (Blueprint $table) {
+            $table->foreignUlid('tax_id')->nullable()->after('sale_id')->comment('Tax id');
+            $table->foreignUlid('discount_id')->nullable()->after('tax_id')->comment('Discount id');
             $table->foreign('item_id')->references('id')->on('items')->onDelete('cascade')->onUpdate('cascade')->comment('Item id')->change();
             $table->foreign('category_id')->references('id')->on('categories')->onDelete('cascade')->onUpdate('cascade')->comment('Item Category')->change();
             $table->foreign('sale_id')->references('id')->on('sales')->onDelete('cascade')->onUpdate('cascade')->comment('Sale id')->change();

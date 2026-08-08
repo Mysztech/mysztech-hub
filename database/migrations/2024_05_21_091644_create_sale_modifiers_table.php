@@ -12,6 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('sale_modifiers', function (Blueprint $table) {
+            $table->ulid('id')->primary();
             $table->foreignUlid('sale_item_id')->comment('Sale item id');
             $table->foreignUlid('modifier_id')->comment('Modifier id');
             $table->timestamps();

@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('sale_variant_options', function (Blueprint $table) {
-           
+            $table->ulid('id')->primary();
             $table->foreignUlid('variant_option_id')->comment('Variant option id');
             $table->timestamps();
         });

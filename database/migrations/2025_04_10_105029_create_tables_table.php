@@ -16,6 +16,8 @@ return new class extends Migration
             $table->foreignUlid('table_section_id')->nullable()->constrained()->onDelete('cascade')->onUpdate('cascade');
             $table->double('left')->nullable();
             $table->double('top')->nullable();
+            $table->float('left_percent')->nullable()->default(0);
+            $table->float('top_percent')->nullable()->default(0);
             $table->string('name')->nullable();
             $table->string('type')->nullable();
             $table->integer('status')->nullable();
