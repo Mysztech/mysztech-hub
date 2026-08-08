@@ -20,15 +20,15 @@ use Livewire\Attributes\Url;
 
 class SalesByCategory extends Page implements HasForms, HasTable
 {
-
     use HasDashboardFilter;
+
     // use HasFiltersAction;
     use InteractsWithForms;
     use InteractsWithTable;
 
     protected string $view = 'filament.customer.pages.sales-by-category';
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Dashboard';
+    protected static string|\UnitEnum|null $navigationGroup = 'Dashboard';
 
     public ?array $data = [];
 
@@ -71,16 +71,16 @@ class SalesByCategory extends Page implements HasForms, HasTable
         $endDate = now()->endOfDay();
 
         // If filterYear is set, ensure the date range covers the entire year
-        if (isset($filterData['filterYear']) && !empty($filterData['filterYear'])) {
-            $year = (int)$filterData['filterYear'];
+        if (isset($filterData['filterYear']) && ! empty($filterData['filterYear'])) {
+            $year = (int) $filterData['filterYear'];
             $startDate = Carbon::createFromDate($year, 1, 1)->startOfDay();
             $endDate = Carbon::createFromDate($year, 12, 31)->endOfDay();
         }
 
         // Apply date range filter if set
-        if (isset($filterData['filterPeriod']) && !empty($filterData['filterPeriod'])) {
+        if (isset($filterData['filterPeriod']) && ! empty($filterData['filterPeriod'])) {
             // Handle string format: "01/01/2025 - 31/12/2025"
-            list($start, $end) = explode(' - ', $filterData['filterPeriod']);
+            [$start, $end] = explode(' - ', $filterData['filterPeriod']);
             $startDate = Carbon::createFromFormat('d/m/Y', trim($start))->startOfDay();
             $endDate = Carbon::createFromFormat('d/m/Y', trim($end))->endOfDay();
         }
@@ -90,46 +90,45 @@ class SalesByCategory extends Page implements HasForms, HasTable
             $query->whereBetween('created_at', [$startDate, $endDate]);
 
             // Apply time filters if set
-            if (!empty($filterData['filterFromHour'])) {
+            if (! empty($filterData['filterFromHour'])) {
                 $fromTime = Carbon::parse($filterData['filterFromHour'])->format('H:i:s');
-                $query->whereRaw("TIME(created_at) >= ?", [$fromTime]);
+                $query->whereRaw('TIME(created_at) >= ?', [$fromTime]);
             }
 
-            if (!empty($filterData['filterToHour'])) {
+            if (! empty($filterData['filterToHour'])) {
                 $toTime = Carbon::parse($filterData['filterToHour'])->format('H:i:s');
-                $query->whereRaw("TIME(created_at) <= ?", [$toTime]);
+                $query->whereRaw('TIME(created_at) <= ?', [$toTime]);
             }
 
             // Apply staff filter if set
-            if (isset($filterData['filterStaff']) && !empty($filterData['filterStaff'])) {
+            if (isset($filterData['filterStaff']) && ! empty($filterData['filterStaff'])) {
                 $staffIds = array_values($filterData['filterStaff']);
-                $query->whereHas('receipt', fn($q) => $q->whereIn('staff_id', $staffIds));
+                $query->whereHas('receipt', fn ($q) => $q->whereIn('staff_id', $staffIds));
             }
 
             // Apply outlet filter if set
-            if (isset($filterData['filterOutlet']) && !empty($filterData['filterOutlet'])) {
+            if (isset($filterData['filterOutlet']) && ! empty($filterData['filterOutlet'])) {
                 $outletIds = is_array($filterData['filterOutlet']) ? array_values($filterData['filterOutlet']) : [$filterData['filterOutlet']];
-                $query->whereHas('receipt', fn($q) => $q->whereIn('outlet_id', $outletIds));
+                $query->whereHas('receipt', fn ($q) => $q->whereIn('outlet_id', $outletIds));
             }
 
             // Apply order option filter if set
-            if (isset($filterData['filterOrderOption']) && !empty($filterData['filterOrderOption'])) {
+            if (isset($filterData['filterOrderOption']) && ! empty($filterData['filterOrderOption'])) {
                 $ids = is_array($filterData['filterOrderOption']) ? array_values($filterData['filterOrderOption']) : [$filterData['filterOrderOption']];
-                $query->whereHas('receipt', fn($q) => $q->whereIn('order_option_id', $ids));
+                $query->whereHas('receipt', fn ($q) => $q->whereIn('order_option_id', $ids));
             }
 
             // Apply outlet filter if set
-            if (isset($filterData['filterPosDevice']) && !empty($filterData['filterPosDevice'])) {
+            if (isset($filterData['filterPosDevice']) && ! empty($filterData['filterPosDevice'])) {
                 $ids = is_array($filterData['filterPosDevice']) ? array_values($filterData['filterPosDevice']) : [$filterData['filterPosDevice']];
-                $query->whereHas('receipt', fn($q) => $q->whereIn('pos_device_id', $ids));
+                $query->whereHas('receipt', fn ($q) => $q->whereIn('pos_device_id', $ids));
             }
 
             // Apply customer filter if set
-            if (isset($filterData['filterCustomer']) && !empty($filterData['filterCustomer'])) {
+            if (isset($filterData['filterCustomer']) && ! empty($filterData['filterCustomer'])) {
                 $ids = is_array($filterData['filterCustomer']) ? array_values($filterData['filterCustomer']) : [$filterData['filterCustomer']];
-                $query->whereHas('receipt', fn($q) => $q->whereIn('customer_id', $ids));
+                $query->whereHas('receipt', fn ($q) => $q->whereIn('customer_id', $ids));
             }
-
 
             return $query;
         };
@@ -138,41 +137,41 @@ class SalesByCategory extends Page implements HasForms, HasTable
         $query->withSum([
             'receiptItems as gross_sale_amount' => function (Builder $query) use ($baseReceiptItemQuery) {
                 $baseReceiptItemQuery($query)->where('is_refunded', false);
-            }
+            },
         ], 'gross_amount');
 
         // refund amount
         $query->withSum([
             'receiptItems as refund_amount' => function (Builder $query) use ($baseReceiptItemQuery) {
                 $baseReceiptItemQuery($query)->where('is_refunded', true);
-            }
+            },
         ], 'price');
 
         // discount amount
         $query->withSum([
             'receiptItems as discount_amount' => function (Builder $query) use ($baseReceiptItemQuery) {
                 $baseReceiptItemQuery($query)->where('is_refunded', false);
-            }
+            },
         ], 'total_discount');
 
         // tax amount
         $query->withSum([
             'receiptItems as tax_amount' => function (Builder $query) use ($baseReceiptItemQuery) {
                 $baseReceiptItemQuery($query)->where('is_refunded', false);
-            }
+            },
         ], 'total_tax');
 
         // net_sale_amount
         $query->withSum([
             'receiptItems as net_sale_amount' => function (Builder $query) use ($baseReceiptItemQuery) {
                 $baseReceiptItemQuery($query)->where('is_refunded', false);
-            }
+            },
         ], 'net_sale');
 
         // Apply outlet filter to category
-        if (isset($filterData['filterOutlet']) && !empty($filterData['filterOutlet'])) {
+        if (isset($filterData['filterOutlet']) && ! empty($filterData['filterOutlet'])) {
             $outletIds = is_array($filterData['filterOutlet']) ? array_values($filterData['filterOutlet']) : [$filterData['filterOutlet']];
-            $query->whereHas('receiptItems', fn($q) => $q->whereHas('receipt', fn($q) => $q->whereIn('outlet_id', $outletIds)));
+            $query->whereHas('receiptItems', fn ($q) => $q->whereHas('receipt', fn ($q) => $q->whereIn('outlet_id', $outletIds)));
         }
 
         return $query->orderByDesc('gross_sale_amount');
@@ -182,9 +181,9 @@ class SalesByCategory extends Page implements HasForms, HasTable
     {
         // Use filters from page
         $filterData = $this->filters ?? [];
+
         return self::generateQuery($filterData);
     }
-
 
     public function table(Table $table): Table
     {
@@ -232,7 +231,6 @@ class SalesByCategory extends Page implements HasForms, HasTable
                         decimalSeparator: '.',
                         thousandsSeparator: ',',
                     )->default(0),
-
 
             ])
             ->recordActions([
