@@ -41,6 +41,20 @@
         .total-row span:first-child { color: #4b5563; }
         .grand-total { margin-top: 8px; padding-top: 14px; border-top: 1px solid #d1d5db; font-size: 17px; font-weight: 700; }
         .grand-total span:first-child { color: #111827; }
+        .download {
+            display: block;
+            width: 100%;
+            margin-top: 24px;
+            padding: 12px 16px;
+            border-radius: 9px;
+            background: #047857;
+            color: #fff;
+            font-size: 14px;
+            font-weight: 700;
+            text-align: center;
+            text-decoration: none;
+        }
+        .download:active { background: #065f46; }
         .footer { margin-top: 26px; }
     </style>
 </head>
@@ -94,6 +108,8 @@
             @endif
             <div class="total-row grand-total"><span>Total paid</span><strong>RM {{ number_format($receipt->payable_amount ?? 0, 2) }}</strong></div>
         </section>
+
+        <a class="download" href="{{ $receipt->digitalReceiptDownloadUrl() }}">Download PDF</a>
 
         <p class="footer">This is your digital receipt. Thank you for your purchase.</p>
     </main>

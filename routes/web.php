@@ -40,6 +40,9 @@ Route::get('/test-invoice-pdf/{receiptId}', [EmailController::class, 'testInvoic
 Route::get('/digital-receipts/{receipt}', [DigitalReceiptController::class, 'show'])
     ->middleware('signed')
     ->name('digital-receipts.show');
+Route::get('/digital-receipts/{receipt}/download', [DigitalReceiptController::class, 'download'])
+    ->middleware('signed')
+    ->name('digital-receipts.download');
 
 // Environment variables display route
 Route::get('/env-check', [EnvController::class, 'showEnvVariables']);

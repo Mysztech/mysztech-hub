@@ -19,6 +19,13 @@ test('a receipt API response includes a valid signed digital receipt URL', funct
         ->toContain('/digital-receipts/01ARZ3NDEKTSV4RRFFQ69G5FAV')
         ->and(URL::hasValidSignature(Request::create($url)))
         ->toBeTrue();
+
+    $downloadUrl = $receipt->digitalReceiptDownloadUrl();
+
+    expect($downloadUrl)
+        ->toContain('/digital-receipts/01ARZ3NDEKTSV4RRFFQ69G5FAV/download')
+        ->and(URL::hasValidSignature(Request::create($downloadUrl)))
+        ->toBeTrue();
 });
 
 test('a signed digital receipt URL opens the customer-facing receipt', function () {
@@ -27,9 +34,12 @@ test('a signed digital receipt URL opens the customer-facing receipt', function 
         'show_uuid' => 'R-1001',
         'payable_amount' => 25.50,
         'payment_type' => 'Cash',
+        'created_at' => now(),
     ]);
     $receipt->exists = true;
-    $receipt->setRelation('outlet', new Outlet(['name' => 'MHub Cafe']))
+    $outlet = new Outlet(['name' => 'MHub Cafe']);
+    $outlet->setRelation('receiptSetting', null);
+    $receipt->setRelation('outlet', $outlet)
         ->setRelation('receiptItems', collect());
 
     Route::bind('receipt', fn () => $receipt);
@@ -40,5 +50,12 @@ test('a signed digital receipt URL opens the customer-facing receipt', function 
         ->assertOk()
         ->assertSeeText('MHub Cafe')
         ->assertSeeText('Payment successful')
-        ->assertSeeText('RM 25.50');
+        ->assertSeeText('RM 25.50')
+        ->assertSeeText('Download PDF');
+
+    $downloadResponse = $this->get($receipt->digitalReceiptDownloadUrl());
+
+    $downloadResponse->assertOk();
+    expect($downloadResponse->headers->get('content-type'))->toContain('application/pdf')
+        ->and($downloadResponse->headers->get('content-disposition'))->toContain('attachment');
 });
