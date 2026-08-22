@@ -20,6 +20,7 @@ return [
             'filament.customer.pages.sales-by-item',
             'filament.customer.pages.sales-by-payment-type',
             'filament.customer.pages.sales-by-staff',
+            'filament.customer.pages.sales-by-outlet',
             'filament.customer.pages.sales-by-tax',
             'filament.customer.pages.receipts',
             'filament.customer.pages.shifts',
