@@ -6,6 +6,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\ReceiptStatusEnum;
 use App\Filament\Exports\SalesByOutletExporter;
 use App\Models\Outlet;
+use App\Models\Receipt;
 use App\Traits\HasDashboardFilter;
 use Carbon\Carbon;
 use Filament\Actions\ExportAction;
@@ -17,6 +18,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Livewire\Attributes\Url;
 
 class SalesByOutlet extends Page implements HasForms, HasTable
@@ -67,7 +69,6 @@ class SalesByOutlet extends Page implements HasForms, HasTable
     public static function generateQuery(?array $filterData = null): Builder
     {
         $filterData = $filterData ?? [];
-        $query = Outlet::query();
 
         $startDate = now()->startOfDay();
         $endDate = now()->endOfDay();
@@ -84,77 +85,65 @@ class SalesByOutlet extends Page implements HasForms, HasTable
             $endDate = Carbon::createFromFormat('d/m/Y', trim($end))->endOfDay();
         }
 
-        $baseReceiptQuery = function (Builder $query) use ($filterData, $startDate, $endDate): Builder {
-            $query->whereBetween('created_at', [$startDate, $endDate]);
+        // Aggregate the filtered receipts once, rather than running an aggregate
+        // subquery for every outlet and every displayed total.
+        $receiptTotals = Receipt::query()
+            ->whereBetween('created_at', [$startDate, $endDate]);
 
-            if (! empty($filterData['filterFromHour'])) {
-                $query->whereRaw('TIME(created_at) >= ?', [Carbon::parse($filterData['filterFromHour'])->format('H:i:s')]);
-            }
+        if (! empty($filterData['filterFromHour'])) {
+            $receiptTotals->whereRaw('TIME(created_at) >= ?', [Carbon::parse($filterData['filterFromHour'])->format('H:i:s')]);
+        }
 
-            if (! empty($filterData['filterToHour'])) {
-                $query->whereRaw('TIME(created_at) <= ?', [Carbon::parse($filterData['filterToHour'])->format('H:i:s')]);
-            }
+        if (! empty($filterData['filterToHour'])) {
+            $receiptTotals->whereRaw('TIME(created_at) <= ?', [Carbon::parse($filterData['filterToHour'])->format('H:i:s')]);
+        }
 
-            if ($ids = self::normalizeIds($filterData['filterStaff'] ?? null)) {
-                $query->whereIn('staff_id', $ids);
-            }
+        if ($ids = self::normalizeIds($filterData['filterStaff'] ?? null)) {
+            $receiptTotals->whereIn('staff_id', $ids);
+        }
 
-            if ($ids = self::normalizeIds($filterData['filterOutlet'] ?? null)) {
-                $query->whereIn('outlet_id', $ids);
-            }
+        if ($ids = self::normalizeIds($filterData['filterOutlet'] ?? null)) {
+            $receiptTotals->whereIn('outlet_id', $ids);
+        }
 
-            if ($ids = self::normalizeIds($filterData['filterOrderOption'] ?? null)) {
-                $query->whereIn('order_option_id', $ids);
-            }
+        if ($ids = self::normalizeIds($filterData['filterOrderOption'] ?? null)) {
+            $receiptTotals->whereIn('order_option_id', $ids);
+        }
 
-            if ($ids = self::normalizeIds($filterData['filterPosDevice'] ?? null)) {
-                $query->whereIn('pos_device_id', $ids);
-            }
+        if ($ids = self::normalizeIds($filterData['filterPosDevice'] ?? null)) {
+            $receiptTotals->whereIn('pos_device_id', $ids);
+        }
 
-            if ($ids = self::normalizeIds($filterData['filterCustomer'] ?? null)) {
-                $query->whereIn('customer_id', $ids);
-            }
+        if ($ids = self::normalizeIds($filterData['filterCustomer'] ?? null)) {
+            $receiptTotals->whereIn('customer_id', $ids);
+        }
 
-            return $query;
-        };
+        $normalStatus = ReceiptStatusEnum::Normal()->value;
+        $refundedStatus = ReceiptStatusEnum::Refunded()->value;
 
-        $query->withSum([
-            'receipts as gross_sale_amount' => fn (Builder $query) => $baseReceiptQuery($query)
-                ->where('receipt_status', ReceiptStatusEnum::Normal()->value),
-        ], 'gross_sale');
+        $receiptTotals
+            ->select('outlet_id')
+            ->selectRaw('SUM(CASE WHEN receipt_status = ? THEN gross_sale ELSE 0 END) as gross_sale_amount', [$normalStatus])
+            ->selectRaw('SUM(CASE WHEN receipt_status = ? THEN payable_amount ELSE 0 END) as refund_amount', [$refundedStatus])
+            ->selectRaw('SUM(CASE WHEN receipt_status = ? THEN total_discount ELSE 0 END) as discount_amount', [$normalStatus])
+            ->selectRaw('SUM(CASE WHEN receipt_status = ? THEN total_taxes ELSE 0 END) as tax_amount', [$normalStatus])
+            ->selectRaw('SUM(CASE WHEN receipt_status = ? THEN net_sale ELSE 0 END) as net_sale_amount', [$normalStatus])
+            ->selectRaw('SUM(CASE WHEN receipt_status = ? THEN payable_amount ELSE 0 END) as payable_amount', [$normalStatus])
+            ->selectRaw('SUM(CASE WHEN receipt_status IN (?, ?) THEN 1 ELSE 0 END) as receipts_count', [$normalStatus, $refundedStatus])
+            ->groupBy('outlet_id');
 
-        $query->withSum([
-            'receipts as refund_amount' => fn (Builder $query) => $baseReceiptQuery($query)
-                ->where('receipt_status', ReceiptStatusEnum::Refunded()->value),
-        ], 'payable_amount');
-
-        $query->withSum([
-            'receipts as discount_amount' => fn (Builder $query) => $baseReceiptQuery($query)
-                ->where('receipt_status', ReceiptStatusEnum::Normal()->value),
-        ], 'total_discount');
-
-        $query->withSum([
-            'receipts as tax_amount' => fn (Builder $query) => $baseReceiptQuery($query)
-                ->where('receipt_status', ReceiptStatusEnum::Normal()->value),
-        ], 'total_taxes');
-
-        $query->withSum([
-            'receipts as net_sale_amount' => fn (Builder $query) => $baseReceiptQuery($query)
-                ->where('receipt_status', ReceiptStatusEnum::Normal()->value),
-        ], 'net_sale');
-
-        $query->withSum([
-            'receipts as payable_amount' => fn (Builder $query) => $baseReceiptQuery($query)
-                ->where('receipt_status', ReceiptStatusEnum::Normal()->value),
-        ], 'payable_amount');
-
-        $query->withCount([
-            'receipts as receipts_count' => fn (Builder $query) => $baseReceiptQuery($query)
-                ->whereIn('receipt_status', [
-                    ReceiptStatusEnum::Normal()->value,
-                    ReceiptStatusEnum::Refunded()->value,
-                ]),
-        ]);
+        $query = Outlet::query()
+            ->leftJoinSub($receiptTotals, 'receipt_totals', function (JoinClause $join): void {
+                $join->on('outlets.id', '=', 'receipt_totals.outlet_id');
+            })
+            ->select('outlets.*')
+            ->selectRaw('COALESCE(receipt_totals.gross_sale_amount, 0) as gross_sale_amount')
+            ->selectRaw('COALESCE(receipt_totals.refund_amount, 0) as refund_amount')
+            ->selectRaw('COALESCE(receipt_totals.discount_amount, 0) as discount_amount')
+            ->selectRaw('COALESCE(receipt_totals.tax_amount, 0) as tax_amount')
+            ->selectRaw('COALESCE(receipt_totals.net_sale_amount, 0) as net_sale_amount')
+            ->selectRaw('COALESCE(receipt_totals.payable_amount, 0) as payable_amount')
+            ->selectRaw('COALESCE(receipt_totals.receipts_count, 0) as receipts_count');
 
         if ($outletIds = self::normalizeIds($filterData['filterOutlet'] ?? null)) {
             $query->whereKey($outletIds);
@@ -166,7 +155,7 @@ class SalesByOutlet extends Page implements HasForms, HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->poll('5s')
+            ->poll('30s')
             ->query(self::generateQuery($this->filters))
             ->columns([
                 TextColumn::make('name')

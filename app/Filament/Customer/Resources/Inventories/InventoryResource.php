@@ -4,6 +4,7 @@ namespace App\Filament\Customer\Resources\Inventories;
 
 use App\Enums\ItemSoldByEnum;
 use App\Enums\TransactionTypeEnum;
+use App\Filament\Customer\Resources\Inventories\Concerns\HasInventoryAdjustmentSubmitGuard;
 use App\Filament\Customer\Resources\Inventories\Pages\ListInventories;
 use App\Models\Inventory;
 use App\Models\Item;
@@ -31,6 +32,8 @@ use Throwable;
 
 class InventoryResource extends Resource
 {
+    use HasInventoryAdjustmentSubmitGuard;
+
     protected static ?string $model = Inventory::class;
 
     protected static string|\UnitEnum|null $navigationGroup = 'Inventory';
@@ -543,6 +546,9 @@ class InventoryResource extends Resource
                                     ->send();
                             }
                         })
+                        ->modalSubmitAction(fn (Action $action) => $action->extraAttributes([
+                            'x-bind:disabled' => self::quantityAfterAdjustmentIsPendingExpression(),
+                        ]))
                         ->slideOver(),
 
                     Action::make('viewTransactions')

@@ -71,6 +71,29 @@ test('it aggregates the selected outlet and excludes cancelled or out-of-period 
         ->and($row->receipts_count)->toBe(2);
 });
 
+test('it uses one grouped receipt aggregate query and keeps outlets without sales', function () {
+    DB::table('outlets')->insert([
+        ['id' => 'outlet-a', 'name' => 'Outlet A', 'created_at' => now(), 'updated_at' => now()],
+        ['id' => 'outlet-b', 'name' => 'Outlet B', 'created_at' => now(), 'updated_at' => now()],
+    ]);
+
+    DB::table('receipts')->insert([
+        receipt('normal-a', 'outlet-a', ReceiptStatusEnum::Normal()->value, '2026-01-15 10:00:00', 120, 105, 15, 105, 6),
+    ]);
+
+    $query = SalesByOutlet::generateQuery([
+        'filterPeriod' => '15/01/2026 - 15/01/2026',
+    ]);
+    $rows = $query->get()->keyBy('id');
+
+    expect($query->toSql())
+        ->toContain('left join')
+        ->toContain('group by')
+        ->and(substr_count($query->toSql(), 'from "receipts"'))->toBe(1)
+        ->and((float) $rows['outlet-b']->gross_sale_amount)->toBe(0.0)
+        ->and((int) $rows['outlet-b']->receipts_count)->toBe(0);
+});
+
 test('the exporter reuses the report query and report permission route', function () {
     $filters = ['filterOutlet' => ['outlet-a']];
     session()->put(SalesByOutlet::getSharedFiltersSessionKey(), $filters);

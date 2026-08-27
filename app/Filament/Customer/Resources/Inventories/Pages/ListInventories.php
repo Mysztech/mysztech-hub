@@ -7,6 +7,7 @@ use Filament\Notifications\Notification;
 use Throwable;
 use App\Enums\ItemSoldByEnum;
 use App\Enums\TransactionTypeEnum;
+use App\Filament\Customer\Resources\Inventories\Concerns\HasInventoryAdjustmentSubmitGuard;
 use App\Filament\Customer\Resources\Inventories\InventoryResource;
 use App\Filament\Customer\Resources\Inventories\Exports\InventoryExporter;
 use App\Models\Inventory;
@@ -23,6 +24,8 @@ use Illuminate\Support\Facades\Auth;
 
 class ListInventories extends ListRecords
 {
+    use HasInventoryAdjustmentSubmitGuard;
+
     protected static string $resource = InventoryResource::class;
 
     protected function getHeaderActions(): array
@@ -288,6 +291,9 @@ class ListInventories extends ListRecords
                             ->send();
                     }
                 })
+                ->modalSubmitAction(fn (Action $action) => $action->extraAttributes([
+                    'x-bind:disabled' => self::quantityAfterAdjustmentIsPendingExpression(),
+                ]))
                 ->slideOver(),
         ];
     }
