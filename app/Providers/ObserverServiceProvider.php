@@ -16,6 +16,7 @@ use App\Models\OrderOption;
 use App\Models\Outlet;
 use App\Models\PaymentType;
 use App\Models\PosDevice;
+use App\Models\Receipt;
 use App\Models\RoleGroup;
 use App\Models\Staff;
 use App\Models\Supplier;
@@ -35,6 +36,7 @@ use App\Observers\OrderOptionObserver;
 use App\Observers\OutletObserver;
 use App\Observers\PaymentTypeObserver;
 use App\Observers\PosDeviceObserver;
+use App\Observers\ReceiptWebhookObserver;
 use App\Observers\RoleGroupObserver;
 use App\Observers\StaffObserver;
 use App\Observers\SupplierObserver;
@@ -76,5 +78,6 @@ class ObserverServiceProvider extends ServiceProvider
         Variant::observe(VariantObserver::class);
         PosDevice::observe(PosDeviceObserver::class);
         InventoryTransaction::observe(InventoryTransactionObserver::class);
+        Receipt::observe(ReceiptWebhookObserver::class);
     }
 }
