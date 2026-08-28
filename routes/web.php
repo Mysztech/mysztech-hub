@@ -25,7 +25,8 @@ Route::post('/contact', [ContactController::class, 'submit'])->name('contact.sub
 // to access file payment attachment
 Route::get('/img/receipt/serve/{path}', [FileAccessController::class, 'receiptServe'])->where('path', '.*');
 //Route::get('/img/receipt/serve/{fileName}', [FileAccessController::class, 'receiptServe']);
-Route::get('/img/item-rep/serve/{fileName}', [FileAccessController::class, 'itemRep']);
+Route::get('/img/item-rep/serve/{fileName}', [FileAccessController::class, 'itemRep'])
+    ->where('fileName', '.*');
 Route::get('/img/slideshow/serve/{fileName}', [FileAccessController::class, 'slideShowServe']);
 
 // Debug report file serving
