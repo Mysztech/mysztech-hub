@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\URL;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 
 class Receipt extends Model
@@ -125,5 +126,24 @@ class Receipt extends Model
     public function getFormattedDateAttribute(): string
     {
         return $this->created_at->format('d-m-Y h:i A');
+    }
+
+    /**
+     * Return the public, tamper-proof URL that the POS encodes in a digital-receipt QR code.
+     *
+     * The receipt ID alone is not enough to open the receipt: Laravel verifies the signature
+     * on the public route before it is displayed.
+     */
+    public function digitalReceiptUrl(): string
+    {
+        return URL::signedRoute('digital-receipts.show', ['receipt' => $this->getKey()]);
+    }
+
+    /**
+     * Return the signed PDF-download URL shown on the digital receipt page.
+     */
+    public function digitalReceiptDownloadUrl(): string
+    {
+        return URL::signedRoute('digital-receipts.download', ['receipt' => $this->getKey()]);
     }
 }

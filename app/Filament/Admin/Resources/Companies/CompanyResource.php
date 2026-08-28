@@ -28,6 +28,8 @@ use Illuminate\Support\Facades\Hash;
 use Picqer\Barcode\BarcodeGeneratorPNG;
 use Illuminate\Support\Facades\Response;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Filament\Forms\Components\DatePicker;
+use Filament\Notifications\Notification;
 
 class CompanyResource extends Resource
 {
@@ -73,7 +75,11 @@ class CompanyResource extends Resource
                             //     $set('license_key', strtoupper((string) $state));
                             // })
                             ->extraInputAttributes(['class' => 'uppercase'])
-                            ->dehydrateStateUsing(fn(?string $state) => $state === null ? $state : strtoupper($state))
+                            ->dehydrateStateUsing(fn(?string $state) => Helper::normalizeLicenseKey($state))
+                            ->rule('regex:/^[A-Za-z0-9]{5}(?:-[A-Za-z0-9]{5}){3}$/')
+                            ->validationMessages([
+                                'regex' => 'License key must use four groups of five letters or numbers (for example, ABCDE-FGHIJ-KLMNO-PQRST).',
+                            ])
 
                             // ->live(onBlur: false)
                             // ->afterStateUpdated(function (Set $set, $state) {
@@ -113,23 +119,26 @@ class CompanyResource extends Resource
                                     ->icon('heroicon-o-arrow-down-tray')
                                     ->label('Download Barcode')
                                     ->action(function ($state, $get) {
-                                        if (empty($state)) {
-                                            \Filament\Notifications\Notification::make()
-                                                ->title('No license key')
-                                                ->body('Please enter or generate a license key first.')
+                                        $licenseKey = Helper::normalizeLicenseKey($state);
+
+                                        if (! Helper::isValidLicenseKey($licenseKey)) {
+                                            Notification::make()
+                                                ->title('Invalid license key')
+                                                ->body('Enter a licence key in the format ABCDE-FGHIJ-KLMNO-PQRST before downloading its barcode.')
                                                 ->warning()
                                                 ->send();
+
                                             return;
                                         }
 
                                         $generator = new BarcodeGeneratorPNG();
-                                        $barcode = $generator->getBarcode($state, $generator::TYPE_CODE_128, 3, 80);
+                                        $barcode = $generator->getBarcode($licenseKey, $generator::TYPE_CODE_128, 3, 80);
                                         $barcodeBase64 = base64_encode($barcode);
 
                                         $companyName = $get('name') ?: 'Company';
 
                                         $pdf = Pdf::loadView('pdf.license-barcode', [
-                                            'licenseKey' => $state,
+                                            'licenseKey' => $licenseKey,
                                             'barcodeBase64' => $barcodeBase64,
                                             'date' => now()->format('F d, Y'),
                                             'companyName' => $companyName,
@@ -281,9 +290,9 @@ class CompanyResource extends Resource
                     }),
                 Filter::make('start_date')
                     ->form([
-                        \Filament\Forms\Components\DatePicker::make('start_from')
+                        DatePicker::make('start_from')
                             ->label('Start Date From'),
-                        \Filament\Forms\Components\DatePicker::make('start_until')
+                        DatePicker::make('start_until')
                             ->label('Start Date Until'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {
@@ -299,9 +308,9 @@ class CompanyResource extends Resource
                     }),
                 Filter::make('end_date')
                     ->form([
-                        \Filament\Forms\Components\DatePicker::make('end_from')
+                        DatePicker::make('end_from')
                             ->label('End Date From'),
-                        \Filament\Forms\Components\DatePicker::make('end_until')
+                        DatePicker::make('end_until')
                             ->label('End Date Until'),
                     ])
                     ->query(function (Builder $query, array $data): Builder {

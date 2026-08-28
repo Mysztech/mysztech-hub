@@ -8,10 +8,12 @@ use Throwable;
 use App\Enums\ItemSoldByEnum;
 use App\Enums\TransactionTypeEnum;
 use App\Filament\Customer\Resources\Inventories\InventoryResource;
+use App\Filament\Customer\Resources\Inventories\Exports\InventoryExporter;
 use App\Models\Inventory;
 use App\Models\Item;
 use App\Models\Supplier;
 use Filament\Actions\Action;
+use Filament\Actions\ExportAction;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -26,6 +28,9 @@ class ListInventories extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
+            ExportAction::make()
+                ->exporter(InventoryExporter::class),
+
             Action::make('stockAdjustment')
                 ->label('Adjust Stock')
                 ->icon('heroicon-o-arrow-path-rounded-square')

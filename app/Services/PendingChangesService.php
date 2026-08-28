@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\v1\PendingChangeSyncRequest;
+use App\Models\Receipt;
 use Exception;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Model;
@@ -270,12 +271,20 @@ class PendingChangesService extends Controller
                         }
 
                         if ($result !== false) {
-                            $processedChanges[] = [
+                            $processedChange = [
                                 'id' => $id,
                                 'model_name' => $modelName,
                                 'model_id' => $modelId,
                                 'operation' => $operation,
                             ];
+
+                            // A receipt is created at payment time. Return its signed public URL
+                            // immediately so the POS payment-success screen can render a QR code.
+                            if ($result instanceof Receipt) {
+                                $processedChange['digital_receipt_url'] = $result->digitalReceiptUrl();
+                            }
+
+                            $processedChanges[] = $processedChange;
                         }
                     } catch (Exception $e) {
                         // Add failed change to errors array with consistent structure

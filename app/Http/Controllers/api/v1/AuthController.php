@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\api\v1;
 
 use App\Enums\PermissionEnum;
+use App\Helper;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\v1\LicenseResource;
 use App\Http\Resources\v1\UserResource;
@@ -21,6 +22,10 @@ class AuthController extends Controller
 {
     public function validateLicenceKey(Request $request)
     {
+        $request->merge([
+            'license_key' => Helper::normalizeLicenseKey($request->input('license_key')),
+        ]);
+
         // Validate email and password
         $validator = Validator::make($request->all(), [
             'license_key' => 'required|string|exists:companies,license_key',
@@ -103,6 +108,10 @@ class AuthController extends Controller
     // Login
     public function login(Request $request)
     {
+        $request->merge([
+            'license_key' => Helper::normalizeLicenseKey($request->input('license_key')),
+        ]);
+
         // Validate email and password
         $validator = Validator::make($request->all(), [
             'email' => 'required|string',

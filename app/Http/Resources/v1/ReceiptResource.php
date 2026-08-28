@@ -3,7 +3,6 @@
 namespace App\Http\Resources\v1;
 
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\JsonResource;
 
 class ReceiptResource extends BaseResource
 {
@@ -52,9 +51,11 @@ class ReceiptResource extends BaseResource
             'order_start_time' => $this->order_start_time,
             'order_end_time' => $this->order_end_time,
             'duration' => $this->duration,
+            // Encode this URL in the POS payment-success QR code.
+            'digital_receipt_url' => $this->resource->digitalReceiptUrl(),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
-            'split_amount' =>  $this->split_amount != null ?  json_encode($this->split_amount) : null,
+            'split_amount' => $this->split_amount != null ? json_encode($this->split_amount) : null,
         ];
     }
 }
