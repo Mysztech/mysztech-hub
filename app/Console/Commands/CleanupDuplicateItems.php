@@ -66,6 +66,13 @@ class CleanupDuplicateItems extends Command
                     continue;
                 }
 
+                if ($this->hasPageItem($duplicate)) {
+                    $this->warn("  SKIPPED ID {$duplicate->id}: is placed on a menu page (page_items), remove it from the page before cleanup");
+                    $totalSkipped++;
+
+                    continue;
+                }
+
                 $this->line("  Merging & removing: ID {$duplicate->id} (receipts: {$duplicate->receipt_items_count}, sales: {$duplicate->sale_items_count}, created: {$duplicate->created_at})");
 
                 if ($dryRun) {
@@ -103,6 +110,16 @@ class CleanupDuplicateItems extends Command
     }
 
     /**
+     * Whether the item is currently placed on a menu page.
+     */
+    private function hasPageItem(Item $item): bool
+    {
+        return PageItem::where('page_itemable_id', $item->id)
+            ->where('page_itemable_type', Item::class)
+            ->exists();
+    }
+
+    /**
      * Move all relations from the duplicate item to the keeper, then delete the duplicate.
      */
     private function mergeDuplicateIntoKeeper(Item $keeper, Item $duplicate): void
@@ -127,22 +144,6 @@ class CleanupDuplicateItems extends Command
                 $modifier->id => ['required_num' => $modifier->pivot->required_num],
             ])->all()
         );
-
-        $duplicatePageItem = PageItem::where('page_itemable_id', $duplicate->id)
-            ->where('page_itemable_type', Item::class)
-            ->first();
-
-        if ($duplicatePageItem) {
-            $keeperHasPageItem = PageItem::where('page_itemable_id', $keeper->id)
-                ->where('page_itemable_type', Item::class)
-                ->exists();
-
-            if ($keeperHasPageItem) {
-                $duplicatePageItem->delete();
-            } else {
-                $duplicatePageItem->update(['page_itemable_id' => $keeper->id]);
-            }
-        }
 
         if ($duplicate->inventory_id) {
             $inventory = $duplicate->inventory;
