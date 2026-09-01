@@ -35,4 +35,13 @@ return [
         ],
     ],
 
+    'receipt_webhook' => [
+        'enabled' => env('MTS_RECEIPT_WEBHOOK_ENABLED', false),
+        'url' => env('MTS_RECEIPT_WEBHOOK_URL'),
+        'secret' => env('MTS_RECEIPT_WEBHOOK_SECRET'),
+        'queue' => env('MTS_RECEIPT_WEBHOOK_QUEUE', 'default'),
+        'timeout' => (int) env('MTS_RECEIPT_WEBHOOK_TIMEOUT', 10),
+        'connect_timeout' => (int) env('MTS_RECEIPT_WEBHOOK_CONNECT_TIMEOUT', 5),
+    ],
+
 ];
