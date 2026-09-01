@@ -55,6 +55,16 @@
             text-decoration: none;
         }
         .download:active { background: #065f46; }
+        .e-invoice {
+            margin-top: 24px;
+            padding-top: 20px;
+            border-top: 1px dashed #d1d5db;
+            text-align: center;
+        }
+        .e-invoice h2 { margin: 0; font-size: 15px; }
+        .e-invoice p { margin: 6px 0 14px; color: #6b7280; font-size: 12px; line-height: 1.5; }
+        .e-invoice img { display: block; width: 140px; height: 140px; margin: 0 auto 14px; }
+        .e-invoice-link { color: #047857; font-size: 13px; font-weight: 700; overflow-wrap: anywhere; }
         .footer { margin-top: 26px; }
     </style>
 </head>
@@ -108,6 +118,17 @@
             @endif
             <div class="total-row grand-total"><span>Total paid</span><strong>RM {{ number_format($receipt->payable_amount ?? 0, 2) }}</strong></div>
         </section>
+
+        @if (!empty($receipt->e_invoice_url))
+            <section class="e-invoice" aria-label="E-Invoice">
+                <h2>E-Invoice</h2>
+                <p>Scan the QR code or use the link below to request your LHDN e-Invoice. Requests must be made within the current month.</p>
+                <a href="{{ $receipt->e_invoice_url }}" target="_blank" rel="noopener noreferrer">
+                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&amp;data={{ urlencode($receipt->e_invoice_url) }}" width="140" height="140" alt="E-Invoice QR Code">
+                </a>
+                <a class="e-invoice-link" href="{{ $receipt->e_invoice_url }}" target="_blank" rel="noopener noreferrer">Open e-Invoice</a>
+            </section>
+        @endif
 
         <a class="download" href="{{ $receipt->digitalReceiptDownloadUrl() }}">Download PDF</a>
 
