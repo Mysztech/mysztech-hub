@@ -138,12 +138,4 @@ class Receipt extends Model
     {
         return URL::signedRoute('digital-receipts.show', ['receipt' => $this->getKey()]);
     }
-
-    /**
-     * Return the signed PDF-download URL shown on the digital receipt page.
-     */
-    public function digitalReceiptDownloadUrl(): string
-    {
-        return URL::signedRoute('digital-receipts.download', ['receipt' => $this->getKey()]);
-    }
 }

@@ -24,7 +24,7 @@ Route::post('/contact', [ContactController::class, 'submit'])->name('contact.sub
 
 // to access file payment attachment
 Route::get('/img/receipt/serve/{path}', [FileAccessController::class, 'receiptServe'])->where('path', '.*');
-//Route::get('/img/receipt/serve/{fileName}', [FileAccessController::class, 'receiptServe']);
+// Route::get('/img/receipt/serve/{fileName}', [FileAccessController::class, 'receiptServe']);
 Route::get('/img/item-rep/serve/{fileName}', [FileAccessController::class, 'itemRep']);
 Route::get('/img/slideshow/serve/{fileName}', [FileAccessController::class, 'slideShowServe']);
 
@@ -40,9 +40,6 @@ Route::get('/test-invoice-pdf/{receiptId}', [EmailController::class, 'testInvoic
 Route::get('/digital-receipts/{receipt}', [DigitalReceiptController::class, 'show'])
     ->middleware('signed')
     ->name('digital-receipts.show');
-Route::get('/digital-receipts/{receipt}/download', [DigitalReceiptController::class, 'download'])
-    ->middleware('signed')
-    ->name('digital-receipts.download');
 
 // Environment variables display route
 Route::get('/env-check', [EnvController::class, 'showEnvVariables']);
@@ -65,6 +62,7 @@ Route::post('/queue-test/clear-failed', [QueueTestController::class, 'clearFaile
 // Role change redirect - check session for pending redirect or go to dashboard
 Route::get('/get-redirect-url', function () {
     $redirectUrl = session()->pull('pending_redirect', '/');
+
     return redirect($redirectUrl);
 })->middleware('auth')->name('get-redirect-url');
 

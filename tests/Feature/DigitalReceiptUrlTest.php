@@ -20,12 +20,6 @@ test('a receipt API response includes a valid signed digital receipt URL', funct
         ->and(URL::hasValidSignature(Request::create($url)))
         ->toBeTrue();
 
-    $downloadUrl = $receipt->digitalReceiptDownloadUrl();
-
-    expect($downloadUrl)
-        ->toContain('/digital-receipts/01ARZ3NDEKTSV4RRFFQ69G5FAV/download')
-        ->and(URL::hasValidSignature(Request::create($downloadUrl)))
-        ->toBeTrue();
 });
 
 test('a signed digital receipt URL opens the customer-facing receipt', function () {
@@ -56,11 +50,5 @@ test('a signed digital receipt URL opens the customer-facing receipt', function 
         ->assertSee('E-Invoice QR Code')
         ->assertSee('href="https://myinvois.hasil.gov.my/einvoice/receipt-1001"', false)
         ->assertSeeText('Open e-Invoice')
-        ->assertSeeText('Download PDF');
-
-    $downloadResponse = $this->get($receipt->digitalReceiptDownloadUrl());
-
-    $downloadResponse->assertOk();
-    expect($downloadResponse->headers->get('content-type'))->toContain('application/pdf')
-        ->and($downloadResponse->headers->get('content-disposition'))->toContain('attachment');
+        ->assertDontSeeText('Download PDF');
 });

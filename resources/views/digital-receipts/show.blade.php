@@ -41,20 +41,6 @@
         .total-row span:first-child { color: #4b5563; }
         .grand-total { margin-top: 8px; padding-top: 14px; border-top: 1px solid #d1d5db; font-size: 17px; font-weight: 700; }
         .grand-total span:first-child { color: #111827; }
-        .download {
-            display: block;
-            width: 100%;
-            margin-top: 24px;
-            padding: 12px 16px;
-            border-radius: 9px;
-            background: #047857;
-            color: #fff;
-            font-size: 14px;
-            font-weight: 700;
-            text-align: center;
-            text-decoration: none;
-        }
-        .download:active { background: #065f46; }
         .e-invoice {
             margin-top: 24px;
             padding-top: 20px;
@@ -129,8 +115,6 @@
                 <a class="e-invoice-link" href="{{ $receipt->e_invoice_url }}" target="_blank" rel="noopener noreferrer">Open e-Invoice</a>
             </section>
         @endif
-
-        <a class="download" href="{{ $receipt->digitalReceiptDownloadUrl() }}">Download PDF</a>
 
         <p class="footer">This is your digital receipt. Thank you for your purchase.</p>
     </main>
