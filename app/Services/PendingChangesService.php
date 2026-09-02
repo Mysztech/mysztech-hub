@@ -591,7 +591,32 @@ class PendingChangesService extends Controller
                         return null;
                     }
                 } else {
-                    // Invalid model_id format, just ignore it
+                    // model_id wasn't a JSON-encoded composite key (e.g. it's a plain
+                    // delimited string like "{inventory_id}_{outlet_id}"). Fall back to
+                    // locating the row using the foreign keys present in the payload,
+                    // same as handleCreate() does.
+                    $query = $modelClass::withoutGlobalScopes();
+                    $foreignKeyPattern = '/_id$/';
+                    $matchedKeys = false;
+
+                    if (is_array($data)) {
+                        foreach (array_keys($data) as $key) {
+                            if (preg_match($foreignKeyPattern, $key) && isset($data[$key])) {
+                                $query->where($key, $data[$key]);
+                                $matchedKeys = true;
+                            }
+                        }
+                    }
+
+                    $model = $matchedKeys ? $query->first() : null;
+
+                    if ($model) {
+                        $model->update($data);
+
+                        return $model;
+                    }
+
+                    // Still couldn't resolve the record, just ignore it
                     Log::warning('Invalid model_id format for pivot model, ignoring update', [
                         'modelClass' => $modelClass,
                         'modelId' => $modelId,
