@@ -2,6 +2,7 @@
 
 namespace App\Filament\Customer\Widgets;
 
+use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Support\Enums\Width;
 use App\Enums\ReceiptStatusEnum;
@@ -9,7 +10,10 @@ use App\Filament\Exports\ReceiptExporter;
 use App\Filament\Exports\ShiftExporter;
 use App\Models\Receipt;
 use App\Models\Shift;
+use App\Services\CloseShiftService;
 use Carbon\Carbon;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Tables;
 use Filament\Tables\Actions\ExportAction;
 use Filament\Tables\Columns\Summarizers\Count;
@@ -98,6 +102,32 @@ class ShiftsListTable extends BaseWidget
                         'filament.customer.actions.shift-report',
                         ['record' => $record],
                     ))
+                    ->extraModalFooterActions([
+                        Action::make('close_shift')
+                            ->label('Close Shift')
+                            ->icon('heroicon-o-lock-closed')
+                            ->color('danger')
+                            ->visible(fn(Shift $record) => $record->closed_at === null && auth()->user()->can('update', $record))
+                            ->modalHeading('Close Shift')
+                            ->modalDescription('Closing the shift will reconcile the cash drawer against this shift\'s sales and cannot be undone.')
+                            ->modalSubmitActionLabel('Close Shift')
+                            ->form([
+                                TextInput::make('actual_cash')
+                                    ->label('Actual Cash Amount')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->prefix('RM')
+                                    ->required(),
+                            ])
+                            ->action(function (Shift $record, array $data, CloseShiftService $closeShiftService) {
+                                $closeShiftService->close($record, (float) $data['actual_cash']);
+
+                                Notification::make()
+                                    ->title('Shift closed successfully')
+                                    ->success()
+                                    ->send();
+                            }),
+                    ])
             ])
             ->query($this->queryData())
             //->defaultSort('created_at', 'desc')
