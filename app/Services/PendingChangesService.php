@@ -108,7 +108,7 @@ class PendingChangesService extends Controller
             }
         } catch (Exception $e) {
             // If we can't instantiate the model or access appends, just return original data
-            Log::warning("Could not filter appended attributes for model {$modelClass}: " . $e->getMessage());
+            Log::warning("Could not filter appended attributes for model {$modelClass}: ".$e->getMessage());
         }
 
         return $data;
@@ -126,7 +126,7 @@ class PendingChangesService extends Controller
             foreach ($reservedAttributes as $reserved) {
                 if (array_key_exists($reserved, $data)) {
                     unset($data[$reserved]);
-                    Log::debug("Filtered out reserved attribute '{$reserved}' from data");
+                    // Log::debug("Filtered out reserved attribute '{$reserved}' from data");
                 }
             }
 
@@ -175,14 +175,14 @@ class PendingChangesService extends Controller
                 if (in_array($key, $allowedColumns)) {
                     $sanitizedData[$key] = $value;
                 } else {
-                    Log::debug("Filtered out column '{$key}' from {$modelClass} as it doesn't exist or isn't fillable");
+                    // Log::debug("Filtered out column '{$key}' from {$modelClass} as it doesn't exist or isn't fillable");
                 }
             }
 
             return $sanitizedData;
         } catch (Exception $e) {
             // If we can't sanitize, log warning and return original data
-            Log::warning("Could not sanitize data for model {$modelClass}: " . $e->getMessage());
+            Log::warning("Could not sanitize data for model {$modelClass}: ".$e->getMessage());
 
             return $data;
         }
@@ -301,7 +301,7 @@ class PendingChangesService extends Controller
                 $this->runCallbacks($this->afterProcessCallbacks);
 
                 $message = empty($errors)
-                    ? ($this->successMessage ?? 'Successfully processed ' . count($processedChanges) . ' changes')
+                    ? ($this->successMessage ?? 'Successfully processed '.count($processedChanges).' changes')
                     : 'Processed with some errors';
 
                 return $this->return_api(
@@ -366,7 +366,7 @@ class PendingChangesService extends Controller
         }
 
         // Otherwise, assume it's in the App\Models namespace
-        return 'App\\Models\\' . $modelName;
+        return 'App\\Models\\'.$modelName;
     }
 
     /**
@@ -496,7 +496,7 @@ class PendingChangesService extends Controller
             }
         } catch (Exception $e) {
             // Log the error for debugging
-            Log::error('Error in handleCreate: ' . $e->getMessage(), [
+            Log::error('Error in handleCreate: '.$e->getMessage(), [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
                 'data' => $data,
@@ -538,11 +538,11 @@ class PendingChangesService extends Controller
             }
 
             // Log the input data for debugging
-            Log::debug('handleUpdate input:', [
-                'modelClass' => $modelClass,
-                'modelId' => $modelId,
-                'data' => $data,
-            ]);
+            // Log::debug('handleUpdate input:', [
+            //     'modelClass' => $modelClass,
+            //     'modelId' => $modelId,
+            //     'data' => $data,
+            // ]);
 
             // Filter out appended attributes before processing
             $data = $this->filterAppendedAttributes($modelClass, $data);
@@ -551,9 +551,9 @@ class PendingChangesService extends Controller
             $data = $this->sanitizeData($modelClass, $data);
 
             // Log sanitized data
-            Log::debug('handleUpdate after sanitization:', [
-                'data' => $data,
-            ]);
+            // Log::debug('handleUpdate after sanitization:', [
+            //     'data' => $data,
+            // ]);
 
             if ($this->isPivotModel($modelClass)) {
                 // For pivot models, we need to find the record using the composite keys
@@ -583,7 +583,7 @@ class PendingChangesService extends Controller
                         return $model;
                     } else {
                         // Model not found, just ignore it
-                        Log::info('Pivot model not found with the given keys, ignoring update', [
+                        Log::warning('Pivot model not found with the given keys, ignoring update', [
                             'modelClass' => $modelClass,
                             'keys' => $keys,
                         ]);
@@ -630,7 +630,7 @@ class PendingChangesService extends Controller
 
                 if (! $model) {
                     // Model not found, just ignore it
-                    Log::info("Model not found with ID: {$modelId}, ignoring update", [
+                    Log::warning("Model not found with ID: {$modelId}, ignoring update", [
                         'modelClass' => $modelClass,
                         'modelId' => $modelId,
                     ]);
@@ -644,7 +644,7 @@ class PendingChangesService extends Controller
             }
         } catch (Exception $e) {
             // Log the error for debugging
-            Log::error('Error in handleUpdate: ' . $e->getMessage(), [
+            Log::error('Error in handleUpdate: '.$e->getMessage(), [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
                 'data' => $data,
@@ -709,16 +709,17 @@ class PendingChangesService extends Controller
                 Str::contains($e->getMessage(), ['Duplicate entry', 'deleted_models']) &&
                 Str::contains($e->getMessage(), '1062')
             ) {
-                Log::info('Deletion already tracked in deleted_models, skipping: ' . $e->getMessage(), [
+                Log::warning('Deletion already tracked in deleted_models, skipping: '.$e->getMessage(), [
                     'modelClass' => $modelClass,
                     'modelId' => $modelId,
                 ]);
+
                 // Return true to indicate the delete was successful (already deleted)
                 return true;
             }
 
             // Log the error for debugging
-            Log::error('Error in handleDelete: ' . $e->getMessage(), [
+            Log::error('Error in handleDelete: '.$e->getMessage(), [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
             ]);

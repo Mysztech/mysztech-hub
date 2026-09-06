@@ -2,35 +2,31 @@
 
 namespace App\Traits;
 
+use App\Http\Requests\v1\PendingChangeSyncRequest;
 use Exception;
-use Throwable;
+use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Http\JsonResponse;
-use App\Http\Requests\v1\PendingChangeSyncRequest;
-use Carbon\Carbon;
-use Filament\Support\Exceptions\Halt;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Throwable;
 
 trait ProcessPendingChanges
 {
-
     protected ?string $successMessage = null;
+
     protected ?string $haltMessage = null;
+
     protected array $changes = [];
 
     /**
      * Call a hook method (e.g. "beforeProcess", "afterProcess") if it exists.
-     *
-     * @param string $hook
-     * @return void
      */
     protected function callHook(string $hook): void
     {
-        if (!method_exists($this, $hook)) {
+        if (! method_exists($this, $hook)) {
             return;
         }
 
@@ -45,13 +41,12 @@ trait ProcessPendingChanges
      */
     protected function halt(): void
     {
-        throw new Halt();
+        throw new Halt;
     }
 
     /**
      * Process an array of changes from the mobile app to the server.
      *
-     * @param PendingChangeSyncRequest $request
      * @return JsonResponse
      */
     public function processPendingChanges(PendingChangeSyncRequest $request)
@@ -89,14 +84,15 @@ trait ProcessPendingChanges
                         // Get the fully qualified model class name
                         $modelClass = $this->getModelClass($modelName);
 
-                        if (!class_exists($modelClass)) {
+                        if (! class_exists($modelClass)) {
                             $errors[] = [
                                 'id' => $id,
                                 'model_name' => $modelName,
                                 'model_id' => $modelId,
                                 'operation' => $operation,
-                                'error' => "Model {$modelName} not found"
+                                'error' => "Model {$modelName} not found",
                             ];
+
                             continue;
                         }
 
@@ -117,7 +113,7 @@ trait ProcessPendingChanges
                                     'model_name' => $modelName,
                                     'model_id' => $modelId,
                                     'operation' => $operation,
-                                    'error' => "Unknown operation: {$operation}"
+                                    'error' => "Unknown operation: {$operation}",
                                 ];
                                 break;
                         }
@@ -137,7 +133,7 @@ trait ProcessPendingChanges
                             'model_name' => $change['model_name'] ?? 'unknown',
                             'model_id' => $change['model_id'] ?? 0,
                             'operation' => $change['operation'] ?? 'unknown',
-                            'error' => $e->getMessage()
+                            'error' => $e->getMessage(),
                         ];
                     }
                 }
@@ -145,8 +141,8 @@ trait ProcessPendingChanges
                 $this->callHook('afterProcess');
 
                 $message = empty($errors)
-                    ? ($this->successMessage ?? "Successfully processed " . count($processedChanges) . " changes")
-                    : "Processed with some errors";
+                    ? ($this->successMessage ?? 'Successfully processed '.count($processedChanges).' changes')
+                    : 'Processed with some errors';
 
                 return $this->return_api(
                     empty($errors),
@@ -154,7 +150,7 @@ trait ProcessPendingChanges
                     $message,
                     [
                         'processed' => $processedChanges,
-                        'errors' => $errors
+                        'errors' => $errors,
                     ],
                     null
                 );
@@ -166,16 +162,16 @@ trait ProcessPendingChanges
                 'model_name' => 'unknown',
                 'model_id' => 0,
                 'operation' => 'unknown',
-                'error' => $this->haltMessage ?? "Operation was halted"
+                'error' => $this->haltMessage ?? 'Operation was halted',
             ];
 
             return $this->return_api(
                 false,
                 Response::HTTP_INTERNAL_SERVER_ERROR,
-                "Process halted",
+                'Process halted',
                 [
                     'processed' => [],
-                    'errors' => [$errorEntry]
+                    'errors' => [$errorEntry],
                 ],
                 null
             );
@@ -186,16 +182,16 @@ trait ProcessPendingChanges
                 'model_name' => 'unknown',
                 'model_id' => 0,
                 'operation' => 'unknown',
-                'error' => $th->getMessage()
+                'error' => $th->getMessage(),
             ];
 
             return $this->return_api(
                 false,
                 Response::HTTP_INTERNAL_SERVER_ERROR,
-                "An error occurred",
+                'An error occurred',
                 [
                     'processed' => [],
-                    'errors' => [$errorEntry]
+                    'errors' => [$errorEntry],
                 ],
                 null
             );
@@ -210,7 +206,7 @@ trait ProcessPendingChanges
         }
 
         // Otherwise, assume it's in the App\Models namespace
-        return 'App\\Models\\' . $modelName;
+        return 'App\\Models\\'.$modelName;
     }
 
     protected function handleCreate($modelClass, $data, $modelId = null)
@@ -257,6 +253,7 @@ trait ProcessPendingChanges
                     // If it exists, update it with all data including extra attributes
                     // This will automatically update the updated_at timestamp if the model uses timestamps
                     $existingModel->update($data);
+
                     return $existingModel;
                 } else {
                     // If it doesn't exist, create it with all data
@@ -282,15 +279,16 @@ trait ProcessPendingChanges
                     $newData = array_merge(['id' => $modelId], $data);
                     $newModel = new $modelClass($newData);
                     $newModel->save();
+
                     return $newModel;
                 }
             }
         } catch (Exception $e) {
             // Log the error for debugging
-            Log::error("Error in handleCreate: " . $e->getMessage(), [
+            Log::error('Error in handleCreate: '.$e->getMessage(), [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
-                'data' => $data
+                'data' => $data,
             ]);
 
             // Re-throw the exception to be caught by the main try-catch block
@@ -302,7 +300,7 @@ trait ProcessPendingChanges
     {
         // Check if the model is a pivot model by checking if it extends the Pivot class
         // or has specific pivot model characteristics
-        $model = new $modelClass();
+        $model = new $modelClass;
 
         // Check if it's a direct instance of Pivot
         if ($model instanceof Pivot) {
@@ -315,7 +313,7 @@ trait ProcessPendingChanges
         }
 
         // Check if it has a composite primary key (no incrementing ID)
-        if (!$model->incrementing) {
+        if (! $model->incrementing) {
             return true;
         }
 
@@ -337,11 +335,11 @@ trait ProcessPendingChanges
     {
         try {
             // Log the input data for debugging
-            Log::debug("handleUpdate input:", [
-                'modelClass' => $modelClass,
-                'modelId' => $modelId,
-                'data' => $data
-            ]);
+            // Log::debug("handleUpdate input:", [
+            //     'modelClass' => $modelClass,
+            //     'modelId' => $modelId,
+            //     'data' => $data
+            // ]);
 
             if ($this->isPivotModel($modelClass)) {
                 // For pivot models, we need to find the record using the composite keys
@@ -390,15 +388,15 @@ trait ProcessPendingChanges
                 }
             }
 
-            Log::debug("handleUpdate result:", ['model' => $model ? $model->toArray() : null]);
+            // Log::debug("handleUpdate result:", ['model' => $model ? $model->toArray() : null]);
             return $model ?? null;
         } catch (Exception $e) {
             // Log the error for debugging
-            Log::error("Error in handleUpdate: " . $e->getMessage(), [
+            Log::error('Error in handleUpdate: '.$e->getMessage(), [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
                 'data' => $data,
-                'trace' => $e->getTraceAsString()
+                'trace' => $e->getTraceAsString(),
             ]);
 
             // Re-throw the exception to be caught by the main try-catch block
@@ -448,9 +446,9 @@ trait ProcessPendingChanges
             return true;
         } catch (Exception $e) {
             // Log the error for debugging
-            Log::error("Error in handleDelete: " . $e->getMessage(), [
+            Log::error('Error in handleDelete: '.$e->getMessage(), [
                 'modelClass' => $modelClass,
-                'modelId' => $modelId
+                'modelId' => $modelId,
             ]);
 
             // Re-throw the exception to be caught by the main try-catch block
@@ -461,13 +459,13 @@ trait ProcessPendingChanges
     /**
      * Recursively decode any JSON strings within an array
      *
-     * @param array $data The array that may contain JSON strings
+     * @param  array  $data  The array that may contain JSON strings
      * @return array The array with all JSON strings decoded
      */
     protected function decodeNestedJsonFields(array $data): array
     {
         foreach ($data as $key => $value) {
-            if (is_string($value) && !empty($value)) {
+            if (is_string($value) && ! empty($value)) {
                 // Check if the string is a valid JSON
                 $decoded = json_decode($value, true);
                 if (json_last_error() === JSON_ERROR_NONE && $decoded !== null) {

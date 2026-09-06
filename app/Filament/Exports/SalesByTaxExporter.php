@@ -32,8 +32,8 @@ class SalesByTaxExporter extends Exporter
         // Get the base query and apply it to our model
         $baseQuery = SalesByTaxTable::generateQuery($filterData);
 
-        Log::info('Export Query SQL: ' . $baseQuery->toSql());
-        Log::info('Export Query Bindings: ', $baseQuery->getBindings());
+        // Log::info('Export Query SQL: ' . $baseQuery->toSql());
+        // Log::info('Export Query Bindings: ', $baseQuery->getBindings());
 
         // Copy the query structure to our model query
         $query->getQuery()->from = $baseQuery->getQuery()->from;
@@ -43,7 +43,7 @@ class SalesByTaxExporter extends Exporter
         $query->getQuery()->orders = $baseQuery->getQuery()->orders;
         $query->getQuery()->columns = $baseQuery->getQuery()->columns;
         $query->getQuery()->bindings = $baseQuery->getQuery()->bindings;
-        Log::info('Full Export Query SQL: ' . $query->toSql());
+        // Log::info('Full Export Query SQL: ' . $query->toSql());
         return $query;
     }
 
