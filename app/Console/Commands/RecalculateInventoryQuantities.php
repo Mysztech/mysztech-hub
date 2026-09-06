@@ -19,7 +19,7 @@ class RecalculateInventoryQuantities extends Command
                             {--item= : Recalculate for a specific item ID (includes all its variant inventories)}
                             {--fix-transactions : Also fix transaction stock_after values based on chronological order}
                             {--start-id= : Resume processing from inventories with ID greater than this (for batching large runs)}
-                            {--limit= : Maximum number of inventories to process in this run}';
+                            {--limit=1000 : Maximum number of inventories to process in this run (0 = no limit)}';
 
     protected $description = 'Recalculate inventory quantities based on transaction history';
 
@@ -33,7 +33,10 @@ class RecalculateInventoryQuantities extends Command
         $specificItemId = $this->option('item');
         $fixTransactions = $this->option('fix-transactions');
         $startId = $this->option('start-id');
-        $limit = $this->option('limit') !== null ? (int) $this->option('limit') : null;
+        $limit = (int) $this->option('limit');
+        if ($limit <= 0) {
+            $limit = null;
+        }
 
         // Setup log file path (uses Storage facade for cloud compatibility)
         $this->logPath = 'logs/inventory-recalculate-' . now()->format('Y-m-d_His') . '.log';
@@ -92,11 +95,14 @@ class RecalculateInventoryQuantities extends Command
         // Since inventories use ULIDs (lexicographically sortable by creation time),
         // ordering by id and filtering on it gives a stable, resumable batch window
         // so large datasets can be processed across multiple runs without timing out.
+        // Without --start-id (the default daily run), order newest-first so a limited
+        // run recalculates the most recently active inventories.
         if ($startId) {
             $query->where('id', '>', $startId);
+            $query->orderBy('id', 'asc');
+        } else {
+            $query->orderBy('id', 'desc');
         }
-
-        $query->orderBy('id');
 
         if ($limit) {
             $query->limit($limit);
@@ -307,10 +313,10 @@ class RecalculateInventoryQuantities extends Command
         if ($limit) {
             $this->newLine();
             $this->line("  Processed {$inventories->count()} inventories, last ID: {$lastProcessedId}");
-            if ($hasMore) {
+            if ($hasMore && $startId) {
                 $this->warn("  More inventories may remain. Resume with:");
                 $this->line("    --start-id={$lastProcessedId} --limit={$limit}");
-            } else {
+            } elseif (!$hasMore) {
                 $this->info("  Reached the end of the matching inventories.");
             }
         }

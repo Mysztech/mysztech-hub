@@ -29,10 +29,5 @@ Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('18:
 
 Schedule::command('app:check-access-control-expiry')->daily()->at('00:00');
 
-// Schedule::command('inventory:recalculate-quantities --fix-transactions')->daily()->at('00:15');
-
-// Schedule::command('inventory:recalculate-quantities --fix-transactions')->daily()->at('06:15');
-
-// Schedule::command('inventory:recalculate-quantities --fix-transactions')->daily()->at('12:15');
-
-// Schedule::command('inventory:recalculate-quantities --fix-transactions')->daily()->at('18:15');
+// Recalculate the latest 1000 inventory quantities twice a day (00:15 and 12:15)
+Schedule::command('inventory:recalculate-quantities --fix-transactions')->twiceDailyAt(0, 12, 15);
