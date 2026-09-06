@@ -421,6 +421,8 @@ class PendingChangesService extends Controller
      */
     protected function isStaleChange(Model $model, array $data): bool
     {
+        return false;
+        
         if (! $model->exists || ! $model->usesTimestamps()) {
             return false;
         }
