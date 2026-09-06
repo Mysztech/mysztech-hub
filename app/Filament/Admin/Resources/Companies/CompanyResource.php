@@ -242,12 +242,12 @@ class CompanyResource extends Resource
                     ->label('Banned')
                     ->badge()
                     ->sortable()
-                    ->color(fn(bool $state = null): string => match ($state) {
+                    ->color(fn(bool $state): string => match ($state) {
                         true => 'danger',
                         false => 'success',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn(bool $state = null): string => match ($state) {
+                    ->formatStateUsing(fn(bool $state): string => match ($state) {
                         true => 'Yes',
                         false => 'No',
                         default => 'N/A',
