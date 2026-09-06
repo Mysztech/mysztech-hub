@@ -15,18 +15,37 @@ Schedule::call(function () {
 // Prune deleted pivot records older than 1 months (daily at 1:00 AM)
 Schedule::command('deleted-pivots:prune')->daily()->at('01:00');
 
-// Cleanup orphaned predefined order data (daily at 2:00 AM)
+// Cleanup orphaned predefined order data
 Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('02:00');
 
-// Cleanup print receipt cache for shifts that are already closed (daily at 2:30 AM)
-Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('00:30');
+Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('07:00');
 
-Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('06:30');
+Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('09:00');
+
+Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('12:00');
+
+Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('17:00');
+
+Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('21:00');
+
+Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('23:00');
+
+// Cleanup print receipt cache for shifts that are already closed
+Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('02:30');
+
+Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('07:30');
+
+Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('09:30');
 
 Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('12:30');
 
-Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('18:30');
+Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('17:30');
 
+Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('21:30');
+
+Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('23:30');
+
+// Check for access control expiry and notify users (daily at 00:00)
 Schedule::command('app:check-access-control-expiry')->daily()->at('00:00');
 
 // Recalculate the latest 1000 inventory quantities twice a day (00:15 and 12:15)
