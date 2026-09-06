@@ -34,9 +34,9 @@ class CustomerController extends Controller
             if ($search !== '') { // Check if a search term was provided
                 $customers = $customers->where(function ($query) use ($search) {
                     // Search in name, phone_no, and email fields
-                    $query->where('name', 'LIKE', '%' . $search . '%')
-                        ->orWhere('phone_no', 'LIKE', '%' . $search . '%')
-                        ->orWhere('email', 'LIKE', '%' . $search . '%');
+                    $query->where('name', 'ilike', '%' . $search . '%')
+                        ->orWhere('phone_no', 'ilike', '%' . $search . '%')
+                        ->orWhere('email', 'ilike', '%' . $search . '%');
                 });
             }
 

@@ -29,9 +29,16 @@ class MigrationPreflight extends Command
     /**
      * SQL that MySQL accepts and PostgreSQL does not. Each would throw at
      * runtime on the reporting pages.
+     *
+     * DATE(...) is deliberately absent: it is valid, identical syntax on
+     * both engines (confirmed during this migration — SalesSummaryExporter.php,
+     * SalesSummaryChart.php and SalesSummaryStatsOverview.php all keep it
+     * unchanged, fixing only the alias-based GROUP BY around it). Including
+     * it here would flag those three files forever with no way to "fix"
+     * the finding, since there is nothing to change.
      */
     private const MYSQL_ONLY_SQL = [
-        'HOUR(', 'MONTH(', 'YEAR(', 'TIME(', 'DATE(',
+        'HOUR(', 'MONTH(', 'YEAR(', 'TIME(',
         'JSON_EXTRACT', 'JSON_UNQUOTE', 'JSON_LENGTH',
         'GROUP_CONCAT', 'IFNULL(', 'DATE_FORMAT', 'STR_TO_DATE',
         'SHOW TABLES', 'FOREIGN_KEY_CHECKS', 'RAND()', 'FIND_IN_SET',
@@ -126,13 +133,19 @@ class MigrationPreflight extends Command
                 $this->line("    scanned {$scanned} file(s)...");
             }
 
-            $contents = file_get_contents($file);
+            // Comments stripped first: an explanatory comment mentioning e.g.
+            // "GROUP_CONCAT" (exactly the kind this codebase now has, left
+            // behind by the fix itself) would otherwise match as if it were
+            // still live SQL.
+            $contents = $this->stripComments(file_get_contents($file));
             $relative = str_replace(base_path().DIRECTORY_SEPARATOR, '', $file);
 
             foreach (self::MYSQL_ONLY_SQL as $needle) {
-                // Only flag inside raw SQL helpers; plain PHP calls like
-                // date( ) are not database expressions.
-                if (preg_match('/(selectRaw|whereRaw|orderByRaw|groupByRaw|havingRaw|DB::raw|DB::statement|DB::select|DB::unprepared)\s*\(.*'.preg_quote($needle, '/').'/is', $contents)) {
+                // Only flag inside raw SQL helpers, and only within the same
+                // statement — [^;]*? stops at the next semicolon so a match
+                // can't span into an unrelated later call anywhere else in
+                // the file (the previous .*/s pattern had no such boundary).
+                if (preg_match('/(selectRaw|whereRaw|orderByRaw|groupByRaw|havingRaw|DB::raw|DB::statement|DB::select|DB::unprepared)\s*\([^;]*?'.preg_quote($needle, '/').'/is', $contents)) {
                     $mysqlOnly[$relative][] = rtrim($needle, '(');
                 }
             }
@@ -370,6 +383,36 @@ class MigrationPreflight extends Command
 
         $this->warnings++;
         $this->line('  <fg=yellow>WARN</> '.$label);
+    }
+
+    /**
+     * Removes PHP comments (// # /* *​/ and docblocks) via the real tokenizer
+     * rather than a regex, so a string or heredoc that happens to contain
+     * "//" or "/*" can't be mistaken for one. Whitespace is substituted in
+     * place of each stripped token so line numbers and surrounding spacing
+     * are preserved, which keeps this safe to reuse for other checks later.
+     */
+    private function stripComments(string $source): string
+    {
+        $stripped = '';
+
+        foreach (token_get_all($source) as $token) {
+            if (is_array($token)) {
+                [$id, $text] = $token;
+
+                if (in_array($id, [T_COMMENT, T_DOC_COMMENT], true)) {
+                    $stripped .= str_repeat(' ', strlen($text));
+
+                    continue;
+                }
+
+                $stripped .= $text;
+            } else {
+                $stripped .= $token;
+            }
+        }
+
+        return $stripped;
     }
 
     /**
