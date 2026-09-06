@@ -23,18 +23,22 @@ return new class extends Migration
 
         // Populate existing data from items table
         // Non-variant items: get from items.barcode and items.sku
+        // PostgreSQL spells the multi-table update UPDATE ... FROM, and the SET
+        // targets are bare column names rather than table-qualified ones.
         DB::statement("
-            UPDATE inventories 
-            INNER JOIN items ON items.inventory_id = inventories.id
-            SET inventories.barcode = items.barcode,
-                inventories.sku = items.sku
-            WHERE items.inventory_id IS NOT NULL
+            UPDATE inventories
+            SET barcode = items.barcode,
+                sku = items.sku
+            FROM items
+            WHERE items.inventory_id = inventories.id
+              AND items.inventory_id IS NOT NULL
         ");
 
         // Variant items: get from items.variant_option_json
+        // Compared as text: PostgreSQL's json type has no equality operator.
         $items = DB::table('items')
             ->whereNotNull('variant_option_json')
-            ->where('variant_option_json', '!=', '[]')
+            ->whereRaw("variant_option_json::text <> '[]'")
             ->get(['id', 'variant_option_json']);
 
         foreach ($items as $item) {

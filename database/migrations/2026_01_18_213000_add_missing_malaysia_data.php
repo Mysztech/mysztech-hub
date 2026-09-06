@@ -13,6 +13,16 @@ return new class extends Migration
     {
         $malaysiaCountryId = 87;
 
+        // Reference data seeded by khsing/world, not by any migration. Under
+        // MySQL these inserts ran with FOREIGN_KEY_CHECKS=0 and silently
+        // created orphans when the seeder had not run; PostgreSQL enforces the
+        // constraint, so skip instead when the prerequisite rows are absent.
+        $hasMalaysia = DB::table('world_countries')->where('id', $malaysiaCountryId)->exists();
+
+        if (! $hasMalaysia) {
+            return;
+        }
+
         // 1. Add Putrajaya Federal Territory Division
         $putrajayaDivisionId = DB::table('world_divisions')->insertGetId([
             'country_id' => $malaysiaCountryId,
@@ -72,8 +82,18 @@ return new class extends Migration
             ['division_id' => 22, 'name' => 'Dalat', 'full_name' => 'Dalat'],
         ];
 
-        // 3. Insert all cities
+        // 3. Insert all cities whose division actually exists — the hardcoded
+        //    division ids below likewise come from the seeder.
+        $existingDivisions = DB::table('world_divisions')
+            ->whereIn('id', array_column($citiesToAdd, 'division_id'))
+            ->pluck('id')
+            ->all();
+
         foreach ($citiesToAdd as $city) {
+            if (! in_array($city['division_id'], $existingDivisions, true)) {
+                continue;
+            }
+
             DB::table('world_cities')->insert([
                 'country_id' => $malaysiaCountryId,
                 'division_id' => $city['division_id'],
