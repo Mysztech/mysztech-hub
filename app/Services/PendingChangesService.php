@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -413,6 +414,33 @@ class PendingChangesService extends Controller
         return $modelClass::withoutGlobalScopes()->find($modelId);
     }
 
+    /**
+     * Determine whether an incoming change is older than the record already
+     * persisted, so an out-of-order/stale sync doesn't clobber newer data
+     * (e.g. a queued offline change arriving after the row was updated elsewhere).
+     */
+    protected function isStaleChange(Model $model, array $data): bool
+    {
+        if (! $model->exists || ! $model->usesTimestamps()) {
+            return false;
+        }
+
+        $updatedAtColumn = $model->getUpdatedAtColumn();
+        $currentUpdatedAt = $model->{$updatedAtColumn};
+
+        if (! $currentUpdatedAt || ! isset($data[$updatedAtColumn])) {
+            return false;
+        }
+
+        try {
+            $incomingUpdatedAt = Carbon::parse($data[$updatedAtColumn]);
+        } catch (Exception $e) {
+            return false;
+        }
+
+        return $currentUpdatedAt->greaterThan($incomingUpdatedAt);
+    }
+
     protected function handleCreate($modelClass, $data, $modelId = null)
     {
         try {
@@ -460,6 +488,17 @@ class PendingChangesService extends Controller
                 $existingModel = $query->first();
 
                 if ($existingModel) {
+                    if ($this->isStaleChange($existingModel, $data)) {
+                        Log::info('Ignoring stale pending create; touching record to notify devices of the newer data', [
+                            'modelClass' => $modelClass,
+                            'modelId' => $modelId,
+                        ]);
+
+                        $existingModel->touch();
+
+                        return $existingModel;
+                    }
+
                     // If it exists, update it with all data including extra attributes
                     // This will automatically update the updated_at timestamp if the model uses timestamps
                     $existingModel->update($data);
@@ -477,6 +516,16 @@ class PendingChangesService extends Controller
                 $existingModel = $this->findExistingModelForCreate($modelClass, $data, $modelId);
 
                 if ($existingModel) {
+                    if ($this->isStaleChange($existingModel, $data)) {
+                        Log::info('Ignoring stale pending create; touching record to notify devices of the newer data', [
+                            'modelClass' => $modelClass,
+                            'modelId' => $modelId,
+                        ]);
+
+                        $existingModel->touch();
+
+                        return $existingModel;
+                    }
 
                     // Update existing model
                     $existingModel->fill($data);
@@ -578,6 +627,17 @@ class PendingChangesService extends Controller
                     $model = $query->first();
 
                     if ($model) {
+                        if ($this->isStaleChange($model, $data)) {
+                            Log::info('Ignoring stale pending change; touching record to notify devices of the newer data', [
+                                'modelClass' => $modelClass,
+                                'keys' => $keys,
+                            ]);
+
+                            $model->touch();
+
+                            return $model;
+                        }
+
                         $model->update($data);
 
                         return $model;
@@ -611,6 +671,17 @@ class PendingChangesService extends Controller
                     $model = $matchedKeys ? $query->first() : null;
 
                     if ($model) {
+                        if ($this->isStaleChange($model, $data)) {
+                            Log::info('Ignoring stale pending change; touching record to notify devices of the newer data', [
+                                'modelClass' => $modelClass,
+                                'modelId' => $modelId,
+                            ]);
+
+                            $model->touch();
+
+                            return $model;
+                        }
+
                         $model->update($data);
 
                         return $model;
@@ -636,6 +707,17 @@ class PendingChangesService extends Controller
                     ]);
 
                     return null;
+                }
+
+                if ($this->isStaleChange($model, $data)) {
+                    Log::info('Ignoring stale pending change; touching record to notify devices of the newer data', [
+                        'modelClass' => $modelClass,
+                        'modelId' => $modelId,
+                    ]);
+
+                    $model->touch();
+
+                    return $model;
                 }
 
                 $model->update($data);
