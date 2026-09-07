@@ -21,43 +21,38 @@ class SalesByTaxTable extends BaseWidget
     public static function generateQuery($filterData)
     {
         // First, create a subquery to extract tax information from receipt_items
+        // `taxes` stays a text column (not converted to jsonb — see migration
+        // notes), so every access here casts inline. MySQL's JSON type can
+        // never hold '' — PostgreSQL's ::jsonb cast throws on it — so the
+        // empty-string rows found during the data migration must be excluded
+        // before the cast runs, not just NULLs.
         $taxSubquery = DB::table('receipt_items')
             ->select([
                 'receipt_id',
-                DB::raw('JSON_UNQUOTE(JSON_EXTRACT(taxes, "$[0].name")) as tax_name'),
-                DB::raw('JSON_UNQUOTE(JSON_EXTRACT(taxes, "$[0].id")) as tax_id'),
-                DB::raw('CAST(JSON_UNQUOTE(JSON_EXTRACT(taxes, "$[0].totalTaxAmount")) AS DECIMAL(10,2)) as item_tax_amount'),
+                DB::raw("(taxes::jsonb -> 0 ->> 'name') as tax_name"),
+                DB::raw("(taxes::jsonb -> 0 ->> 'id') as tax_id"),
+                DB::raw("((taxes::jsonb -> 0 ->> 'totalTaxAmount')::decimal(10,2)) as item_tax_amount"),
             ])
             ->whereNotNull('taxes')
-            ->whereRaw('JSON_LENGTH(taxes) > 0');
+            ->where('taxes', '!=', '')
+            ->whereRaw('jsonb_array_length(taxes::jsonb) > 0');
 
         // Main query using the subquery
         return Receipt::query()
             ->joinSub($taxSubquery, 'tax_data', function ($join) {
                 $join->on('receipts.id', '=', 'tax_data.receipt_id');
             })
-            ->select([
-                'tax_data.tax_name as name',
-                'tax_data.tax_id as id',
-                // Payment transactions count (distinct receipts)
-                DB::raw('COUNT(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.id END) as payment_transactions'),
-                // Payment amount sum
-                DB::raw('COALESCE(SUM(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.payable_amount END), 0) as payment_amount'),
-                // Refund transactions count (distinct receipts)
-                DB::raw('COUNT(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.id END) as refund_transactions'),
-                // Refund amount sum
-                DB::raw('COALESCE(SUM(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.payable_amount END), 0) as refund_amount'),
-                // Net amount sum
-                DB::raw('COALESCE(SUM(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.net_sale END), 0) as net_amount'),
-                // Tax amount sum - summing totalTaxAmount from taxes JSON
-                DB::raw('COALESCE(SUM(CASE WHEN receipts.receipt_status = ? THEN tax_data.item_tax_amount ELSE 0 END), 0) as total_tax_amount'),
-            ])
-            ->addBinding(ReceiptStatusEnum::Normal()->value)
-            ->addBinding(ReceiptStatusEnum::Normal()->value)
-            ->addBinding(ReceiptStatusEnum::Refunded()->value)
-            ->addBinding(ReceiptStatusEnum::Refunded()->value)
-            ->addBinding(ReceiptStatusEnum::Normal()->value)
-            ->addBinding(ReceiptStatusEnum::Normal()->value)
+            ->select(['tax_data.tax_name as name', 'tax_data.tax_id as id'])
+            // Each binding travels with its own selectRaw call rather than a
+            // trailing chain of addBinding()s that has to stay in positional
+            // lockstep with six separate raw fragments above it — the same
+            // values, just no longer fragile to reordering.
+            ->selectRaw('COUNT(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.id END) as payment_transactions', [ReceiptStatusEnum::Normal()->value])
+            ->selectRaw('COALESCE(SUM(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.payable_amount END), 0) as payment_amount', [ReceiptStatusEnum::Normal()->value])
+            ->selectRaw('COUNT(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.id END) as refund_transactions', [ReceiptStatusEnum::Refunded()->value])
+            ->selectRaw('COALESCE(SUM(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.payable_amount END), 0) as refund_amount', [ReceiptStatusEnum::Refunded()->value])
+            ->selectRaw('COALESCE(SUM(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.net_sale END), 0) as net_amount', [ReceiptStatusEnum::Normal()->value])
+            ->selectRaw('COALESCE(SUM(CASE WHEN receipts.receipt_status = ? THEN tax_data.item_tax_amount ELSE 0 END), 0) as total_tax_amount', [ReceiptStatusEnum::Normal()->value])
             ->when(isset($filterData['filterYear']) && ! empty($filterData['filterYear']), function ($query) use ($filterData) {
                 $year = (int) $filterData['filterYear'];
                 $startDate = Carbon::createFromDate($year, 1, 1)->startOfDay();
@@ -76,11 +71,11 @@ class SalesByTaxTable extends BaseWidget
             })
             ->when(! empty($filterData['filterFromHour']), function ($query) use ($filterData) {
                 $fromTime = Carbon::parse($filterData['filterFromHour'])->format('H:i:s');
-                $query->whereRaw('TIME(receipts.created_at) >= ?', [$fromTime]);
+                $query->whereRaw('receipts.created_at::time >= ?', [$fromTime]);
             })
             ->when(! empty($filterData['filterToHour']), function ($query) use ($filterData) {
                 $toTime = Carbon::parse($filterData['filterToHour'])->format('H:i:s');
-                $query->whereRaw('TIME(receipts.created_at) <= ?', [$toTime]);
+                $query->whereRaw('receipts.created_at::time <= ?', [$toTime]);
             })
             ->when(isset($filterData['filterStaff']) && ! empty($filterData['filterStaff']), function ($query) use ($filterData) {
                 $staffIds = array_values($filterData['filterStaff']);

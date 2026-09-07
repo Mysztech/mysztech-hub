@@ -17,8 +17,11 @@ return new class extends Migration
             $table->dropForeign('inventory_transactions_outlet_id_foreign');
             $table->dropForeign('inventory_transactions_company_id_foreign');
 
-            // // Drop unique constraint
-            $table->dropUnique('inventory_transactions_lookup');
+            // Created with ->index() in 2025_10_07_000003, so it is a plain
+            // index, not a unique constraint. MySQL emits DROP INDEX for both
+            // and masked the mismatch; PostgreSQL emits DROP CONSTRAINT for
+            // dropUnique() and fails.
+            $table->dropIndex('inventory_transactions_lookup');
 
             // Drop columns
             $table->dropColumn([

@@ -63,7 +63,7 @@ class CustomerResource extends Resource
                             ->label('Country')
                             ->default(87) //MY
                             ->searchable()
-                            ->getSearchResultsUsing(fn (string $search): array => Country::where('name', 'like', "%{$search}%")->limit(50)->pluck('name', 'id')->toArray())
+                            ->getSearchResultsUsing(fn (string $search): array => Country::where('name', 'ilike', "%{$search}%")->limit(50)->pluck('name', 'id')->toArray())
                             ->getOptionLabelUsing(fn ($value): ?string => Country::find($value)?->name)
                             ->selectablePlaceholder(false)
                             ->preload()
@@ -78,7 +78,7 @@ class CustomerResource extends Resource
                             ->disabled(fn ($get) => $get('world_country_id') == null)
                             ->searchable()
                             ->options(fn ($get) => Division::where('country_id', $get('world_country_id'))->pluck('name', 'id')->toArray())
-                            ->getSearchResultsUsing(fn (string $search, $get): array => Division::where('name', 'like', "%{$search}%")
+                            ->getSearchResultsUsing(fn (string $search, $get): array => Division::where('name', 'ilike', "%{$search}%")
                                 ->where('country_id', $get('world_country_id'))
                                 ->limit(50)->pluck('name', 'id')->toArray())
                             ->getOptionLabelUsing(fn ($value): ?string => Division::find($value)?->name)

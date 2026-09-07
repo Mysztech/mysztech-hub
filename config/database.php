@@ -43,46 +43,21 @@ return [
             'transaction_mode' => 'DEFERRED',
         ],
 
-        'mysql' => [
-            'driver' => 'mysql',
-            'url' => env('DB_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
-            'port' => env('DB_PORT', '3306'),
-            'database' => env('DB_DATABASE', 'laravel'),
-            'username' => env('DB_USERNAME', 'root'),
-            'password' => env('DB_PASSWORD', ''),
-            'unix_socket' => env('DB_SOCKET', ''),
-            'charset' => env('DB_CHARSET', 'utf8mb4'),
-            'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
-            'prefix' => '',
-            'prefix_indexes' => true,
-            'strict' => true,
-            'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-                PDO::MYSQL_ATTR_INIT_COMMAND => 'SET FOREIGN_KEY_CHECKS=0;',
-            ]) : [],
-        ],
-
-        'mariadb' => [
-            'driver' => 'mariadb',
-            'url' => env('DB_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
-            'port' => env('DB_PORT', '3306'),
-            'database' => env('DB_DATABASE', 'laravel'),
-            'username' => env('DB_USERNAME', 'root'),
-            'password' => env('DB_PASSWORD', ''),
-            'unix_socket' => env('DB_SOCKET', ''),
-            'charset' => env('DB_CHARSET', 'utf8mb4'),
-            'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
-            'prefix' => '',
-            'prefix_indexes' => true,
-            'strict' => true,
-            'engine' => null,
-            'options' => extension_loaded('pdo_mysql') ? array_filter([
-                PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
-            ]) : [],
-        ],
+        // Explicitly nulled, not just omitted, on decommission of the local
+        // MySQL service (the PostgreSQL migration is verified — see
+        // docs/POSTGRESQL_MIGRATION.md). Laravel 11+'s LoadConfiguration
+        // bootstrapper merges 'database.connections' with the framework's own
+        // defaults (Illuminate\Foundation\Bootstrap\LoadConfiguration,
+        // mergeableOptions()) — simply deleting these keys does NOT remove
+        // them, since array_merge keeps a base-array key that the app's array
+        // doesn't override. Only an explicit null here actually kills them.
+        // Stage B (production cutover) will need a real 'mysql' block again
+        // temporarily, to audit and load from a restored production dump —
+        // see docs/POSTGRESQL_CUTOVER_RUNBOOK.md and the db:audit-integrity /
+        // db:copy-mysql-to-pgsql / db:verify-migration commands, which still
+        // expect one.
+        'mysql' => null,
+        'mariadb' => null,
 
         'pgsql' => [
             'driver' => 'pgsql',
@@ -96,7 +71,7 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
-            'sslmode' => 'prefer',
+            'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
         'sqlsrv' => [

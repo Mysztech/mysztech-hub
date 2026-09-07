@@ -551,7 +551,7 @@ class ItemResource extends Resource
                 TextColumn::make('name')
                     ->sortable()
                     ->searchable(query: function ($query, $search) {
-                        return $query->where('items.name', 'like', "%{$search}%");
+                        return $query->where('items.name', 'ilike', "%{$search}%");
                     }),
                 // ->description(fn($record) => $record->description ?? null)
                 // ->words(2)
@@ -561,7 +561,7 @@ class ItemResource extends Resource
                     ->placeholder('Uncategorized')
                     ->searchable(query: function ($query, $search) {
                         return $query->orWhereHas('category', function ($q) use ($search) {
-                            $q->where('categories.name', 'like', "%{$search}%");
+                            $q->where('categories.name', 'ilike', "%{$search}%");
                         });
                     }),
                 TextColumn::make('price')
