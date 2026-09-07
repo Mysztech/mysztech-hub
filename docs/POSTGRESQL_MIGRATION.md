@@ -4,7 +4,17 @@ Working record of the migration of `mts-pos-system-v2` from MySQL 8.0 to Postgre
 
 **Branch:** `dian-md/migrate-postgresql`
 **Started:** 2026-09-06
-**Status:** Stage A local migration — data complete and verified; application code rewrites outstanding.
+**Status:** Stage A complete locally — data migrated and verified, all Phase 3 application code rewrites done and tested, local MySQL formally decommissioned (2026-09-07). Outstanding: delete-flow testing, manual browser verification, the `SQLSeeder`/`default_data/` decision, and Stage B (production).
+
+## MySQL decommissioned (2026-09-07)
+
+The local `mysql` Docker service, its volume, and the `mysql`/`mariadb` connections in `config/database.php` have been removed. `docker-compose.yml` now runs only `postgres`, `app`, `web`, `adminer`.
+
+**A non-obvious gotcha hit during this**: simply deleting the `mysql`/`mariadb` keys from `config/database.php`'s `connections` array did **not** remove them — Laravel 11+'s `LoadConfiguration` bootstrapper (`Illuminate\Foundation\Bootstrap\LoadConfiguration::mergeableOptions()`) merges `database.connections` with the framework's own default config, and `array_merge` keeps a key present in the base array when the app's array doesn't mention it at all. The fix is to explicitly set `'mysql' => null` and `'mariadb' => null` — an explicit override, not an omission. Confirmed: `DB::connection('mysql')` now throws a clean `InvalidArgumentException: Database connection [mysql] not configured.` rather than silently reconnecting to framework defaults.
+
+**Stage B will need a real `mysql` connection block again, temporarily** — `db:audit-integrity`, `db:copy-mysql-to-pgsql`, and `db:verify-migration` are all designed to be reused then, against a restored production MySQL dump. See [POSTGRESQL_CUTOVER_RUNBOOK.md](POSTGRESQL_CUTOVER_RUNBOOK.md).
+
+Verified after decommissioning: `pgsql` connection intact (184,951 receipts, all 109 tables), `php artisan db:preflight` clean (0 MySQL-only SQL, `mysql` connection correctly and gracefully reports "not configured" rather than crashing), `./vendor/bin/pest` 17/17 green.
 
 ---
 
