@@ -40,10 +40,10 @@ foreach ($srcTables as $table) {
             $clean = false;
             echo "  {$table}:\n";
             if ($missingInPg->isNotEmpty()) {
-                echo "      missing on pgsql (breaks copy): ".$missingInPg->implode(', ')."\n";
+                echo "      on mysql, not pgsql (copy SKIPS these — a real column belongs in a migration): ".$missingInPg->implode(', ')."\n";
             }
             if ($extraInPg->isNotEmpty()) {
-                echo "      extra on pgsql (harmless):      ".$extraInPg->implode(', ')."\n";
+                echo "      on pgsql, not mysql (harmless): ".$extraInPg->implode(', ')."\n";
             }
         }
     } catch (\Throwable $e) {
@@ -52,4 +52,6 @@ foreach ($srcTables as $table) {
     }
 }
 
-echo $clean ? "\nNo column drift. Safe to run the copy.\n" : "\nDrift above — add a migration for each 'missing on pgsql' column.\n";
+echo $clean
+    ? "\nNo column drift.\n"
+    : "\nReview each 'on mysql, not pgsql' column: if it holds real data, add a migration; if it's a surrogate the schema dropped on purpose, the copy will skip it (with a warning).\n";
