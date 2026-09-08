@@ -59,10 +59,10 @@ class SendReceipt extends Mailable
         $attachments = [];
 
         if ($this->pdfPath) {
-            Log::info('Attempting to attach PDF', [
-                'path' => $this->pdfPath,
-                'exists' => Storage::exists($this->pdfPath)
-            ]);
+            // Log::info('Attempting to attach PDF', [
+            //     'path' => $this->pdfPath,
+            //     'exists' => Storage::exists($this->pdfPath)
+            // ]);
 
             if (Storage::exists($this->pdfPath)) {
                 $filename = 'receipt_' . $this->receipt->id . '.pdf';
@@ -70,10 +70,10 @@ class SendReceipt extends Mailable
                 // Get PDF content from cloud storage
                 $pdfContent = Storage::get($this->pdfPath);
 
-                Log::info('PDF content retrieved', [
-                    'size' => strlen($pdfContent),
-                    'filename' => $filename
-                ]);
+                // Log::info('PDF content retrieved', [
+                //     'size' => strlen($pdfContent),
+                //     'filename' => $filename
+                // ]);
 
                 // Attach from data (in-memory)
                 $attachments[] = Attachment::fromData(fn() => $pdfContent, $filename)

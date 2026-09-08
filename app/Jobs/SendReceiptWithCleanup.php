@@ -48,11 +48,11 @@ class SendReceiptWithCleanup implements ShouldQueue
                 throw new Exception("PDF file not found: {$this->pdfPath}");
             }
 
-            Log::info('Sending receipt email', [
-                'path' => $this->pdfPath,
-                'email' => $this->email,
-                'receipt_id' => $this->receipt->id
-            ]);
+            // Log::info('Sending receipt email', [
+            //     'path' => $this->pdfPath,
+            //     'email' => $this->email,
+            //     'receipt_id' => $this->receipt->id
+            // ]);
 
             // Send the email with PDF attachment
             Mail::to($this->email)->send(new SendReceipt($this->receipt, $this->pdfPath));

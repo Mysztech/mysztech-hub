@@ -13,11 +13,13 @@ use Illuminate\Support\Facades\Storage;
 
 class RecalculateInventoryQuantities extends Command
 {
-    protected $signature = 'inventory:recalculate-quantities 
+    protected $signature = 'inventory:recalculate-quantities
                             {--dry-run : Show what would be updated without actually updating}
                             {--inventory= : Recalculate for a specific inventory ID only}
                             {--item= : Recalculate for a specific item ID (includes all its variant inventories)}
-                            {--fix-transactions : Also fix transaction stock_after values based on chronological order}';
+                            {--fix-transactions : Also fix transaction stock_after values based on chronological order}
+                            {--start-id= : Resume processing from inventories with ID greater than this (for batching large runs)}
+                            {--limit=1000 : Maximum number of inventories to process in this run (0 = no limit)}';
 
     protected $description = 'Recalculate inventory quantities based on transaction history';
 
@@ -30,6 +32,11 @@ class RecalculateInventoryQuantities extends Command
         $specificInventoryId = $this->option('inventory');
         $specificItemId = $this->option('item');
         $fixTransactions = $this->option('fix-transactions');
+        $startId = $this->option('start-id');
+        $limit = (int) $this->option('limit');
+        if ($limit <= 0) {
+            $limit = null;
+        }
 
         // Setup log file path (uses Storage facade for cloud compatibility)
         $this->logPath = 'logs/inventory-recalculate-' . now()->format('Y-m-d_His') . '.log';
@@ -42,6 +49,8 @@ class RecalculateInventoryQuantities extends Command
         $this->log("Started: " . now()->toDateTimeString());
         $this->log("Mode: " . ($dryRun ? 'Dry Run' : 'Live'));
         $this->log("Fix Transactions: " . ($fixTransactions ? 'Yes' : 'No'));
+        $this->log("Start ID: " . ($startId ?? '(none)'));
+        $this->log("Limit: " . ($limit ?? '(none)'));
         $this->log("");
 
         // Get inventories based on filters
@@ -81,6 +90,22 @@ class RecalculateInventoryQuantities extends Command
             $query->whereIn('id', $inventoryIds);
         } elseif ($specificInventoryId) {
             $query->where('id', $specificInventoryId);
+        }
+
+        // Since inventories use ULIDs (lexicographically sortable by creation time),
+        // ordering by id and filtering on it gives a stable, resumable batch window
+        // so large datasets can be processed across multiple runs without timing out.
+        // Without --start-id (the default daily run), order newest-first so a limited
+        // run recalculates the most recently active inventories.
+        if ($startId) {
+            $query->where('id', '>', $startId);
+            $query->orderBy('id', 'asc');
+        } else {
+            $query->orderBy('id', 'desc');
+        }
+
+        if ($limit) {
+            $query->limit($limit);
         }
 
         $inventories = $query->with(['outlets'])->get();
@@ -262,12 +287,16 @@ class RecalculateInventoryQuantities extends Command
         $bar->finish();
         $this->newLine(2);
 
+        $lastProcessedId = $inventories->last()->id;
+        $hasMore = $limit && $inventories->count() >= $limit;
+
         // Summary
         $this->log("");
         $this->log("══════════════════════════════════════════════════════════════");
         $this->log("COMPLETE");
         $this->log("Outlet quantities updated: {$totalUpdated}");
         $this->log("Transaction issues " . ($dryRun ? 'found' : 'fixed') . ": {$totalIssuesFound}");
+        $this->log("Last processed inventory ID: {$lastProcessedId}");
         $this->log("Finished: " . now()->toDateTimeString());
 
         if ($dryRun) {
@@ -279,6 +308,17 @@ class RecalculateInventoryQuantities extends Command
             $this->info("RECALCULATION COMPLETE");
             $this->line("  Updated {$totalUpdated} outlet quantities");
             $this->line("  Fixed {$totalIssuesFound} transaction issues");
+        }
+
+        if ($limit) {
+            $this->newLine();
+            $this->line("  Processed {$inventories->count()} inventories, last ID: {$lastProcessedId}");
+            if ($hasMore && $startId) {
+                $this->warn("  More inventories may remain. Resume with:");
+                $this->line("    --start-id={$lastProcessedId} --limit={$limit}");
+            } elseif (!$hasMore) {
+                $this->info("  Reached the end of the matching inventories.");
+            }
         }
 
         $this->newLine();

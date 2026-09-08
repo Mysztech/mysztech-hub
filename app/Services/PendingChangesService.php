@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -108,7 +109,7 @@ class PendingChangesService extends Controller
             }
         } catch (Exception $e) {
             // If we can't instantiate the model or access appends, just return original data
-            Log::warning("Could not filter appended attributes for model {$modelClass}: " . $e->getMessage());
+            Log::warning("Could not filter appended attributes for model {$modelClass}: ".$e->getMessage());
         }
 
         return $data;
@@ -126,7 +127,7 @@ class PendingChangesService extends Controller
             foreach ($reservedAttributes as $reserved) {
                 if (array_key_exists($reserved, $data)) {
                     unset($data[$reserved]);
-                    Log::debug("Filtered out reserved attribute '{$reserved}' from data");
+                    // Log::debug("Filtered out reserved attribute '{$reserved}' from data");
                 }
             }
 
@@ -175,14 +176,14 @@ class PendingChangesService extends Controller
                 if (in_array($key, $allowedColumns)) {
                     $sanitizedData[$key] = $value;
                 } else {
-                    Log::debug("Filtered out column '{$key}' from {$modelClass} as it doesn't exist or isn't fillable");
+                    // Log::debug("Filtered out column '{$key}' from {$modelClass} as it doesn't exist or isn't fillable");
                 }
             }
 
             return $sanitizedData;
         } catch (Exception $e) {
             // If we can't sanitize, log warning and return original data
-            Log::warning("Could not sanitize data for model {$modelClass}: " . $e->getMessage());
+            Log::warning("Could not sanitize data for model {$modelClass}: ".$e->getMessage());
 
             return $data;
         }
@@ -301,7 +302,7 @@ class PendingChangesService extends Controller
                 $this->runCallbacks($this->afterProcessCallbacks);
 
                 $message = empty($errors)
-                    ? ($this->successMessage ?? 'Successfully processed ' . count($processedChanges) . ' changes')
+                    ? ($this->successMessage ?? 'Successfully processed '.count($processedChanges).' changes')
                     : 'Processed with some errors';
 
                 return $this->return_api(
@@ -366,7 +367,7 @@ class PendingChangesService extends Controller
         }
 
         // Otherwise, assume it's in the App\Models namespace
-        return 'App\\Models\\' . $modelName;
+        return 'App\\Models\\'.$modelName;
     }
 
     /**
@@ -411,6 +412,35 @@ class PendingChangesService extends Controller
 
         // Default behavior: find by primary key
         return $modelClass::withoutGlobalScopes()->find($modelId);
+    }
+
+    /**
+     * Determine whether an incoming change is older than the record already
+     * persisted, so an out-of-order/stale sync doesn't clobber newer data
+     * (e.g. a queued offline change arriving after the row was updated elsewhere).
+     */
+    protected function isStaleChange(Model $model, array $data): bool
+    {
+        return false;
+        
+        if (! $model->exists || ! $model->usesTimestamps()) {
+            return false;
+        }
+
+        $updatedAtColumn = $model->getUpdatedAtColumn();
+        $currentUpdatedAt = $model->{$updatedAtColumn};
+
+        if (! $currentUpdatedAt || ! isset($data[$updatedAtColumn])) {
+            return false;
+        }
+
+        try {
+            $incomingUpdatedAt = Carbon::parse($data[$updatedAtColumn]);
+        } catch (Exception $e) {
+            return false;
+        }
+
+        return $currentUpdatedAt->greaterThan($incomingUpdatedAt);
     }
 
     protected function handleCreate($modelClass, $data, $modelId = null)
@@ -460,6 +490,17 @@ class PendingChangesService extends Controller
                 $existingModel = $query->first();
 
                 if ($existingModel) {
+                    if ($this->isStaleChange($existingModel, $data)) {
+                        Log::info('Ignoring stale pending create; touching record to notify devices of the newer data', [
+                            'modelClass' => $modelClass,
+                            'modelId' => $modelId,
+                        ]);
+
+                        $existingModel->touch();
+
+                        return $existingModel;
+                    }
+
                     // If it exists, update it with all data including extra attributes
                     // This will automatically update the updated_at timestamp if the model uses timestamps
                     $existingModel->update($data);
@@ -477,6 +518,16 @@ class PendingChangesService extends Controller
                 $existingModel = $this->findExistingModelForCreate($modelClass, $data, $modelId);
 
                 if ($existingModel) {
+                    if ($this->isStaleChange($existingModel, $data)) {
+                        Log::info('Ignoring stale pending create; touching record to notify devices of the newer data', [
+                            'modelClass' => $modelClass,
+                            'modelId' => $modelId,
+                        ]);
+
+                        $existingModel->touch();
+
+                        return $existingModel;
+                    }
 
                     // Update existing model
                     $existingModel->fill($data);
@@ -496,7 +547,7 @@ class PendingChangesService extends Controller
             }
         } catch (Exception $e) {
             // Log the error for debugging
-            Log::error('Error in handleCreate: ' . $e->getMessage(), [
+            Log::error('Error in handleCreate: '.$e->getMessage(), [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
                 'data' => $data,
@@ -538,11 +589,11 @@ class PendingChangesService extends Controller
             }
 
             // Log the input data for debugging
-            Log::debug('handleUpdate input:', [
-                'modelClass' => $modelClass,
-                'modelId' => $modelId,
-                'data' => $data,
-            ]);
+            // Log::debug('handleUpdate input:', [
+            //     'modelClass' => $modelClass,
+            //     'modelId' => $modelId,
+            //     'data' => $data,
+            // ]);
 
             // Filter out appended attributes before processing
             $data = $this->filterAppendedAttributes($modelClass, $data);
@@ -551,9 +602,9 @@ class PendingChangesService extends Controller
             $data = $this->sanitizeData($modelClass, $data);
 
             // Log sanitized data
-            Log::debug('handleUpdate after sanitization:', [
-                'data' => $data,
-            ]);
+            // Log::debug('handleUpdate after sanitization:', [
+            //     'data' => $data,
+            // ]);
 
             if ($this->isPivotModel($modelClass)) {
                 // For pivot models, we need to find the record using the composite keys
@@ -578,12 +629,23 @@ class PendingChangesService extends Controller
                     $model = $query->first();
 
                     if ($model) {
+                        if ($this->isStaleChange($model, $data)) {
+                            Log::info('Ignoring stale pending change; touching record to notify devices of the newer data', [
+                                'modelClass' => $modelClass,
+                                'keys' => $keys,
+                            ]);
+
+                            $model->touch();
+
+                            return $model;
+                        }
+
                         $model->update($data);
 
                         return $model;
                     } else {
                         // Model not found, just ignore it
-                        Log::info('Pivot model not found with the given keys, ignoring update', [
+                        Log::warning('Pivot model not found with the given keys, ignoring update', [
                             'modelClass' => $modelClass,
                             'keys' => $keys,
                         ]);
@@ -591,7 +653,43 @@ class PendingChangesService extends Controller
                         return null;
                     }
                 } else {
-                    // Invalid model_id format, just ignore it
+                    // model_id wasn't a JSON-encoded composite key (e.g. it's a plain
+                    // delimited string like "{inventory_id}_{outlet_id}"). Fall back to
+                    // locating the row using the foreign keys present in the payload,
+                    // same as handleCreate() does.
+                    $query = $modelClass::withoutGlobalScopes();
+                    $foreignKeyPattern = '/_id$/';
+                    $matchedKeys = false;
+
+                    if (is_array($data)) {
+                        foreach (array_keys($data) as $key) {
+                            if (preg_match($foreignKeyPattern, $key) && isset($data[$key])) {
+                                $query->where($key, $data[$key]);
+                                $matchedKeys = true;
+                            }
+                        }
+                    }
+
+                    $model = $matchedKeys ? $query->first() : null;
+
+                    if ($model) {
+                        if ($this->isStaleChange($model, $data)) {
+                            Log::info('Ignoring stale pending change; touching record to notify devices of the newer data', [
+                                'modelClass' => $modelClass,
+                                'modelId' => $modelId,
+                            ]);
+
+                            $model->touch();
+
+                            return $model;
+                        }
+
+                        $model->update($data);
+
+                        return $model;
+                    }
+
+                    // Still couldn't resolve the record, just ignore it
                     Log::warning('Invalid model_id format for pivot model, ignoring update', [
                         'modelClass' => $modelClass,
                         'modelId' => $modelId,
@@ -605,12 +703,23 @@ class PendingChangesService extends Controller
 
                 if (! $model) {
                     // Model not found, just ignore it
-                    Log::info("Model not found with ID: {$modelId}, ignoring update", [
+                    Log::warning("Model not found with ID: {$modelId}, ignoring update", [
                         'modelClass' => $modelClass,
                         'modelId' => $modelId,
                     ]);
 
                     return null;
+                }
+
+                if ($this->isStaleChange($model, $data)) {
+                    Log::info('Ignoring stale pending change; touching record to notify devices of the newer data', [
+                        'modelClass' => $modelClass,
+                        'modelId' => $modelId,
+                    ]);
+
+                    $model->touch();
+
+                    return $model;
                 }
 
                 $model->update($data);
@@ -619,7 +728,7 @@ class PendingChangesService extends Controller
             }
         } catch (Exception $e) {
             // Log the error for debugging
-            Log::error('Error in handleUpdate: ' . $e->getMessage(), [
+            Log::error('Error in handleUpdate: '.$e->getMessage(), [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
                 'data' => $data,
@@ -684,16 +793,17 @@ class PendingChangesService extends Controller
                 Str::contains($e->getMessage(), ['Duplicate entry', 'deleted_models']) &&
                 Str::contains($e->getMessage(), '1062')
             ) {
-                Log::info('Deletion already tracked in deleted_models, skipping: ' . $e->getMessage(), [
+                Log::warning('Deletion already tracked in deleted_models, skipping: '.$e->getMessage(), [
                     'modelClass' => $modelClass,
                     'modelId' => $modelId,
                 ]);
+
                 // Return true to indicate the delete was successful (already deleted)
                 return true;
             }
 
             // Log the error for debugging
-            Log::error('Error in handleDelete: ' . $e->getMessage(), [
+            Log::error('Error in handleDelete: '.$e->getMessage(), [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
             ]);

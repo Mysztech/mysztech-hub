@@ -2,25 +2,21 @@
 
 namespace App\Filament\Customer\Widgets;
 
-use Filament\Actions\ViewAction;
-use Filament\Support\Enums\Width;
 use App\Enums\ReceiptStatusEnum;
-use App\Filament\Exports\ReceiptExporter;
-use App\Filament\Exports\ShiftExporter;
-use App\Models\Receipt;
 use App\Models\Shift;
+use App\Services\CloseShiftService;
 use Carbon\Carbon;
-use Filament\Tables;
-use Filament\Tables\Actions\ExportAction;
-use Filament\Tables\Columns\Summarizers\Count;
+use Filament\Actions\Action;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
+use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\TableWidget as BaseWidget;
-use Filament\Tables\Columns\Summarizers\Sum;
 
 class ShiftsListTable extends BaseWidget
 {
@@ -82,6 +78,7 @@ class ShiftsListTable extends BaseWidget
     {
         // Use filters from page
         $filterData = $this->pageFilters ?? [];
+
         return self::generateQuery($filterData);
     }
 
@@ -94,13 +91,39 @@ class ShiftsListTable extends BaseWidget
                     ->slideOver()
                     ->modalHeading('Shift Report')
                     ->modalWidth(Width::Medium)
-                    ->modalContent(fn($record) => view(
+                    ->modalContent(fn ($record) => view(
                         'filament.customer.actions.shift-report',
                         ['record' => $record],
                     ))
+                    ->extraModalFooterActions([
+                        Action::make('close_shift')
+                            ->label('Close Shift')
+                            ->icon('heroicon-o-lock-closed')
+                            ->color('danger')
+                            ->visible(fn (Shift $record) => $record->closed_at === null)
+                            ->modalHeading('Close Shift')
+                            ->modalDescription('Closing the shift will reconcile the cash drawer against this shift\'s sales and cannot be undone.')
+                            ->modalSubmitActionLabel('Close Shift')
+                            ->form([
+                                TextInput::make('actual_cash')
+                                    ->label('Actual Cash Amount')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->prefix('RM')
+                                    ->required(),
+                            ])
+                            ->action(function (Shift $record, array $data, CloseShiftService $closeShiftService) {
+                                $closeShiftService->close($record, (float) $data['actual_cash']);
+
+                                Notification::make()
+                                    ->title('Shift closed successfully')
+                                    ->success()
+                                    ->send();
+                            }),
+                    ]),
             ])
             ->query($this->queryData())
-            //->defaultSort('created_at', 'desc')
+            // ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No shifts found')
             // ->poll('5s')
             ->columns([
@@ -134,7 +157,7 @@ class ShiftsListTable extends BaseWidget
                     ->label('Expected Cash Amount'),
 
                 TextColumn::make('actual_cash')
-                    ->label("Actual Cash Amount")
+                    ->label('Actual Cash Amount')
                     ->numeric(
                         decimalPlaces: 2,
                         decimalSeparator: '.',
@@ -159,7 +182,7 @@ class ShiftsListTable extends BaseWidget
                         thousandsSeparator: ',',
                     )
                     ->prefix('RM ')
-                    ->getStateUsing(fn($record) => $record->total_cash_rounding),
+                    ->getStateUsing(fn ($record) => $record->total_cash_rounding),
 
             ])->filters([
                 // SelectFilter::make('receipt_status')
