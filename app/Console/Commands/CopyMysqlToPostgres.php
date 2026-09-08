@@ -132,6 +132,22 @@ class CopyMysqlToPostgres extends Command
         $targetTypes = $this->columnTypes($this->target, $table);
         $sourceTypes = $this->columnTypes($this->source, $table);
 
+        // Columns the source still carries but the migrated schema deliberately
+        // dropped — e.g. surrogate `id` on pivot tables that predate
+        // 2026_06_01_000000_remove_id_from_pivot_tables. Skip them rather than
+        // fail the insert. Warned per table, never silent: run
+        // storage/column_diff.php first and confirm every name here is one the
+        // target is meant to be without (a genuinely missing column belongs in
+        // a migration, not here).
+        $sourceOnly = array_keys(array_diff_key($sourceTypes, $targetTypes));
+
+        if ($sourceOnly !== []) {
+            $this->warn(sprintf(
+                '  %s %s: source column(s) absent from target, not copied: %s',
+                $progress, $table, implode(', ', $sourceOnly)
+            ));
+        }
+
         // A wide table (e.g. receipts at 41 columns) can exceed the bound
         // parameter limit before it reaches the requested row count — this
         // is exactly what failed on the first run of this command. Shrink
@@ -214,6 +230,10 @@ class CopyMysqlToPostgres extends Command
      */
     private function transformRow(array $row, array $targetTypes, string $table): array
     {
+        // Drop any source column the target does not have (see copyTable) so
+        // the INSERT column list matches the destination table exactly.
+        $row = array_intersect_key($row, $targetTypes);
+
         foreach ($row as $column => $value) {
             $type = $targetTypes[$column] ?? null;
 
