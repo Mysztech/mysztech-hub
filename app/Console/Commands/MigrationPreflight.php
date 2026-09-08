@@ -96,20 +96,57 @@ class MigrationPreflight extends Command
             'config("database.default") is ['.config('database.default').'], expected ['.$target.']'
         );
 
-        foreach ([$target => 'pgsql', $source => 'mysql'] as $name => $expectedDriver) {
-            try {
-                DB::connection($name)->getPdo();
-                $driver = DB::connection($name)->getDriverName();
+        try {
+            DB::connection($target)->getPdo();
+            $driver = DB::connection($target)->getDriverName();
 
-                $this->assert(
-                    "Connection [{$name}] reachable ({$driver})",
-                    $driver === $expectedDriver,
-                    "expected driver [{$expectedDriver}], got [{$driver}]"
-                );
-            } catch (Throwable $e) {
-                $this->assert("Connection [{$name}] reachable", false, $e->getMessage());
-            }
+            $this->assert(
+                "Connection [{$target}] reachable ({$driver})",
+                $driver === 'pgsql',
+                "expected driver [pgsql], got [{$driver}]"
+            );
+        } catch (Throwable $e) {
+            $this->assert("Connection [{$target}] reachable", false, $e->getMessage());
         }
+
+        // Once MySQL is decommissioned the source connection is gone for good,
+        // yet the 'mysql' connection still "resolves" against its hard-coded
+        // 127.0.0.1:3306/laravel fallbacks and throws Connection refused. That
+        // is not a cutover blocker post-migration — report it and skip the
+        // remaining source-dependent checks rather than failing the run.
+        if (! $this->sourceConfigured()) {
+            $this->warnCheck("Connection [{$source}] not configured — MySQL source checks skipped", false);
+            $this->line('      No DB_MYSQL_* set. Expected after decommissioning; only the pre-cutover data copy needs the source.');
+
+            return;
+        }
+
+        try {
+            DB::connection($source)->getPdo();
+            $driver = DB::connection($source)->getDriverName();
+
+            $this->assert(
+                "Connection [{$source}] reachable ({$driver})",
+                $driver === 'mysql',
+                "expected driver [mysql], got [{$driver}]"
+            );
+        } catch (Throwable $e) {
+            $this->assert("Connection [{$source}] reachable", false, $e->getMessage());
+        }
+    }
+
+    /**
+     * Whether a real MySQL source is available to compare against. The 'mysql'
+     * connection always has fallback values, so a truthy config proves nothing;
+     * the source is only genuinely configured if its env vars were actually set.
+     */
+    private function sourceConfigured(): bool
+    {
+        if ($this->option('source') !== 'mysql') {
+            return true;
+        }
+
+        return env('DB_MYSQL_URL') !== null || env('DB_MYSQL_HOST') !== null;
     }
 
     /**
@@ -234,6 +271,10 @@ class MigrationPreflight extends Command
             $this->line('      '.$e->getMessage());
         }
 
+        if (! $this->sourceConfigured()) {
+            return;
+        }
+
         try {
             $sourceTables = count(DB::connection($this->option('source'))->getSchemaBuilder()->getTables());
             $targetTables = count(DB::connection($target)->getSchemaBuilder()->getTables());
@@ -258,23 +299,26 @@ class MigrationPreflight extends Command
 
         // pgloader's driver cannot negotiate caching_sha2_password. Enabling
         // the native plugin needs a server restart, so this must be known well
-        // before the maintenance window.
-        try {
-            $plugin = DB::connection($this->option('source'))
-                ->selectOne("SELECT plugin FROM mysql.user WHERE user = 'pgloader' LIMIT 1");
+        // before the maintenance window. Only relevant while a MySQL source is
+        // still attached — skip it entirely once decommissioned.
+        if ($this->sourceConfigured()) {
+            try {
+                $plugin = DB::connection($this->option('source'))
+                    ->selectOne("SELECT plugin FROM mysql.user WHERE user = 'pgloader' LIMIT 1");
 
-            if ($plugin === null) {
-                $this->warnCheck("MySQL 'pgloader' user exists", false);
-                $this->line('      Create it before the window: IDENTIFIED WITH mysql_native_password');
-            } else {
-                $this->assert(
-                    "MySQL 'pgloader' user uses mysql_native_password",
-                    $plugin->plugin === 'mysql_native_password',
-                    "uses [{$plugin->plugin}]; pgloader cannot authenticate — needs a server restart to change"
-                );
+                if ($plugin === null) {
+                    $this->warnCheck("MySQL 'pgloader' user exists", false);
+                    $this->line('      Create it before the window: IDENTIFIED WITH mysql_native_password');
+                } else {
+                    $this->assert(
+                        "MySQL 'pgloader' user uses mysql_native_password",
+                        $plugin->plugin === 'mysql_native_password',
+                        "uses [{$plugin->plugin}]; pgloader cannot authenticate — needs a server restart to change"
+                    );
+                }
+            } catch (Throwable $e) {
+                $this->warnCheck('MySQL auth plugin readable (needs privileges on mysql.user)', false);
             }
-        } catch (Throwable $e) {
-            $this->warnCheck('MySQL auth plugin readable (needs privileges on mysql.user)', false);
         }
 
         $this->warnCheck(
