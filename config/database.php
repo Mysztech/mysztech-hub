@@ -102,6 +102,29 @@ return [
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
+        /*
+         | Second PostgreSQL connection used as the SOURCE by
+         | "php artisan db:copy-pgsql-to-pgsql". Point its DB_PG_SOURCE_* env
+         | vars at the database to copy FROM; the "pgsql" connection above is
+         | the target. Falls back to the primary pgsql credentials so the
+         | command fails loudly (same DB on both sides) rather than silently
+         | reading the wrong database when the source vars are unset.
+         */
+        'pgsql_source' => [
+            'driver' => 'pgsql',
+            'url' => env('DB_PG_SOURCE_URL'),
+            'host' => env('DB_PG_SOURCE_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('DB_PG_SOURCE_PORT', env('DB_PORT', '5432')),
+            'database' => env('DB_PG_SOURCE_DATABASE', env('DB_DATABASE', 'laravel')),
+            'username' => env('DB_PG_SOURCE_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('DB_PG_SOURCE_PASSWORD', env('DB_PASSWORD', '')),
+            'charset' => env('DB_CHARSET', 'utf8'),
+            'prefix' => '',
+            'prefix_indexes' => true,
+            'search_path' => 'public',
+            'sslmode' => env('DB_PG_SOURCE_SSLMODE', env('DB_SSLMODE', 'prefer')),
+        ],
+
         'sqlsrv' => [
             'driver' => 'sqlsrv',
             'url' => env('DB_URL'),
