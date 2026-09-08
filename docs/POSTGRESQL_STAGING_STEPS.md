@@ -128,3 +128,11 @@ This is **not** a production cutover — it's a rehearsal. Before touching produ
 3. Diff every report page, MySQL vs PostgreSQL, on staging.
 4. Exercise delete flows (foreign keys now actually cascade/restrict — untested territory, see §9.3 of the migration doc).
 5. Only then follow [POSTGRESQL_CUTOVER_RUNBOOK.md](POSTGRESQL_CUTOVER_RUNBOOK.md) for the real production window.
+
+## Stale unique indexes dropped during the migration
+
+`migrate` re-creates unique indexes from stale `->unique()` declarations that were dropped by hand on MySQL production, so the copy hits `23505 unique_violation`. Each is dropped again with a migration:
+
+- **`customers_phone_no_unique`** — `2026_09_08_000001_drop_customers_phone_no_unique.php`. `phone_no` holds free text with repeats; it was never really a unique field. This is a permanent schema correction that finishes what `2025_11_15_180528` did for `users.phone_no` — not a temporary drop. See §9.6 of [POSTGRESQL_MIGRATION.md](POSTGRESQL_MIGRATION.md). `email` is a genuine unique field and is kept.
+
+If the copy aborts on another table with `unique constraint`, check whether that index still exists on the MySQL source. If it was dropped there (`SHOW INDEX FROM <table>`) and the duplicates are real, add a matching drop migration and note it here.

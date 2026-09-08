@@ -421,6 +421,45 @@ The staged `.gitignore` adds `/docker`, but the committed `docker-compose.yml` r
 
 `/docs` is also gitignored, so **this file will not be committed without `git add -f`** (the existing `docs/*.md` files predate the ignore rule).
 
+### 9.6 `customers.phone_no` is not a unique field — schema correction
+
+`database/migrations/2026_09_08_000001_drop_customers_phone_no_unique.php` drops
+`customers_phone_no_unique`. This is a **permanent correction, not a temporary
+drop.**
+
+The `->unique()` in `2024_05_21_091756_create_customers_table.php` was a
+mistake. `phone_no` has always held free text — the production `customers`
+table contains values like `dvdvdvcvfv`, `ALI`, `( 2)`, `00000000`,
+`0000000000`, `00000000000`, with obvious repeats — so the index was dropped
+by hand on MySQL long ago and no migration recorded it. `db:audit-integrity`
+reads MySQL's *actual* indexes, so it saw no uniqueness to check; a fresh
+PostgreSQL schema re-created the index from the stale declaration and
+`db:copy-mysql-to-pgsql` aborted on table `customers` with `23505
+unique_violation`.
+
+`2025_11_15_180528_remove_unique_from_phone_no_column.php` already removed the
+identical erroneous `->unique()` from `users.phone_no`. That migration simply
+missed `customers`; `2026_09_08_000001` finishes the job.
+
+`email` **is** a real unique field on both tables — `users.email` and
+`customers.email` were both checked (`GROUP BY email HAVING count(*) > 1`) and
+are clean, so those indexes are kept.
+
+If uniqueness on `phone_no` is ever actually wanted, it is a fresh product
+decision requiring data cleanup first (normalise the column, resolve every
+duplicate set, then add `$table->unique('phone_no')` — it will fail while any
+duplicate remains) plus application-layer validation in `CustomerResource` and
+the API `CustomerController`. Nothing in the migration path is holding a place
+for it.
+
+**Action — does not block the cutover.** Raise one low-priority question with
+the business: *should customer phone numbers be enforced unique going forward?*
+
+- **No** (expected — matches the data and the earlier `users.phone_no`
+  decision): nothing to do, `2026_09_08_000001` stands as the final state.
+- **Yes**: schedule the data-cleanup task above for after Stage B. The
+  migration still ships as-is for now so the cutover is not held up.
+
 ---
 
 ## 10. Stage B — production cutover (not started)
