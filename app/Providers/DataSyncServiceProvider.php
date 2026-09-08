@@ -11,6 +11,18 @@ use Illuminate\Support\ServiceProvider;
 class DataSyncServiceProvider extends ServiceProvider
 {
     /**
+     * Pending created/updated events awaiting dispatch after the current
+     * transaction commits, keyed by "modelClass:id:event" so that saving
+     * the same model multiple times within one transaction collapses into
+     * a single broadcast of its latest state instead of one per save.
+     *
+     * @var array<string, array{model: Model, event: string}>
+     */
+    protected static array $pendingModelEvents = [];
+
+    protected static bool $flushRegistered = false;
+
+    /**
      * Register services.
      */
     public function register(): void
@@ -81,8 +93,12 @@ class DataSyncServiceProvider extends ServiceProvider
 
         // Register deleted event
         $modelClass::deleted(function ($model) {
-            // For deleted events, we don't skip Filament requests
-            // This ensures deleted events are always dispatched regardless of the source
+            // Skip if this is a Filament request - FilamentDataSyncProvider already
+            // dispatches deleted events via its DeleteAction/DeleteBulkAction hooks.
+            // Without this check, a single Filament delete dispatches the event twice.
+            if ($this->isFilamentRequest()) {
+                return;
+            }
 
             $this->dispatchDataChangeEvent($model, 'deleted');
         });
@@ -119,8 +135,6 @@ class DataSyncServiceProvider extends ServiceProvider
      */
     protected function dispatchDataChangeEvent($model, string $event): void
     {
-        $modelClass = get_class($model);
-
         // For deleted events, we need to dispatch immediately before the model is gone
         if ($event === 'deleted') {
 
@@ -129,15 +143,31 @@ class DataSyncServiceProvider extends ServiceProvider
             return;
         }
 
-        // For other events, use DB::afterCommit to ensure all relationships are saved first
-        DB::afterCommit(function () use ($model, $event, $modelClass) {
-            // Get a fresh instance with all relationships loaded
-            $freshModel = $model->fresh();
-            if ($freshModel) {
+        // Debounce: if the same model is saved multiple times within one
+        // transaction, keep only the latest event per model+event type and
+        // flush once after commit, instead of dispatching once per save.
+        $key = get_class($model) . ':' . ($model->getKey() ?? spl_object_id($model)) . ':' . $event;
+        static::$pendingModelEvents[$key] = ['model' => $model, 'event' => $event];
 
-                app(DataChangeEventService::class)
-                    ->dispatchDataChangeEvent($freshModel, $event);
-            }
-        });
+        if (! static::$flushRegistered) {
+            static::$flushRegistered = true;
+
+            // Use DB::afterCommit to ensure all relationships are saved first
+            DB::afterCommit(function () {
+                $pending = static::$pendingModelEvents;
+                static::$pendingModelEvents = [];
+                static::$flushRegistered = false;
+
+                foreach ($pending as $entry) {
+                    // Get a fresh instance with all relationships loaded
+                    $freshModel = $entry['model']->fresh();
+                    if ($freshModel) {
+
+                        app(DataChangeEventService::class)
+                            ->dispatchDataChangeEvent($freshModel, $entry['event']);
+                    }
+                }
+            });
+        }
     }
 }

@@ -31,6 +31,16 @@ class DataChangeOnServer implements ShouldBroadcast, ShouldDispatchAfterCommit
      *
      * @return array<int, Channel>
      */
+    /**
+     * The name of the queue the job should be dispatched to for broadcasting.
+     * Keeps broadcast jobs off the default queue so a burst of data-change
+     * events can't delay unrelated queued work.
+     */
+    public function broadcastQueue(): string
+    {
+        return 'broadcasts';
+    }
+
     public function broadcastOn(): array
     {
         // Support both single shift ID (backward compatibility) and array of shift IDs (batch broadcasting)
