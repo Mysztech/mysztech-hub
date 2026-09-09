@@ -7,12 +7,17 @@ use App\Models\User;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
-use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-class DataChangeOnServer implements ShouldBroadcast, ShouldDispatchAfterCommit
+/**
+ * Broadcasts synchronously (no self-queuing) because it is always fired from
+ * inside BroadcastDataChangeJob, which is already running on the dedicated
+ * "broadcasts.fifo" SQS queue with the correct MessageGroupId set. Queuing
+ * again here would lose that FIFO ordering guarantee.
+ */
+class DataChangeOnServer implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
@@ -29,16 +34,6 @@ class DataChangeOnServer implements ShouldBroadcast, ShouldDispatchAfterCommit
      *
      * @return array<int, Channel>
      */
-    /**
-     * The name of the queue the job should be dispatched to for broadcasting.
-     * Keeps broadcast jobs off the default queue so a burst of data-change
-     * events can't delay unrelated queued work.
-     */
-    public function broadcastQueue(): string
-    {
-        return 'broadcasts.fifo';
-    }
-
     public function broadcastOn(): array
     {
         // Support both single shift ID (backward compatibility) and array of shift IDs (batch broadcasting)
