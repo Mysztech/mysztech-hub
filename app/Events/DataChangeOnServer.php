@@ -6,7 +6,6 @@ use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
-use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
@@ -16,7 +15,6 @@ use Illuminate\Queue\SerializesModels;
 class DataChangeOnServer implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
-
 
     /**
      * Create a new event instance.
@@ -38,7 +36,7 @@ class DataChangeOnServer implements ShouldBroadcast, ShouldDispatchAfterCommit
      */
     public function broadcastQueue(): string
     {
-        return 'broadcasts';
+        return 'broadcasts.fifo';
     }
 
     public function broadcastOn(): array
@@ -49,7 +47,7 @@ class DataChangeOnServer implements ShouldBroadcast, ShouldDispatchAfterCommit
         $channels = [];
         foreach ($shiftIds as $shiftId) {
             if ($shiftId) {
-                $channels[] = new PrivateChannel('shift-' . $shiftId);
+                $channels[] = new PrivateChannel('shift-'.$shiftId);
             }
         }
 
