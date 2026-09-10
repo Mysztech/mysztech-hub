@@ -54,7 +54,7 @@ class ReasignRole extends Command
         $ownerRoleName = SystemRoleEnum::Owner()->value;
 
         // Find all Owner role groups across all companies
-        $roleGroups = RoleGroup::where('name', 'like', "%{$ownerRoleName}%")->get();
+        $roleGroups = RoleGroup::where('name', 'ilike', "%{$ownerRoleName}%")->get();
 
         if ($roleGroups->isEmpty()) {
             $this->warn("No role groups found with name containing '{$ownerRoleName}'");

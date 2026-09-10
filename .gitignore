@@ -25,3 +25,5 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 boost.json
+/docker
+/docs/admin-roles.md

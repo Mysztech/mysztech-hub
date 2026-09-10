@@ -16,8 +16,15 @@ return new class extends Migration
             $table->boolean('variants_enabled')->default(false)->after('variant_option_json');
         });
 
-        // Populate variants_enabled based on existing variant_option_json data
-        DB::statement("UPDATE items SET variants_enabled = 1 WHERE variant_option_json IS NOT NULL AND variant_option_json != 'null' AND variant_option_json != '[]'");
+        // Populate variants_enabled based on existing variant_option_json data.
+        // Cast to text before comparing: PostgreSQL's json type has no equality
+        // operator, and its boolean column will not accept the integer 1.
+        DB::statement("
+            UPDATE items
+            SET variants_enabled = true
+            WHERE variant_option_json IS NOT NULL
+              AND variant_option_json::text NOT IN ('null', '[]')
+        ");
     }
 
     /**

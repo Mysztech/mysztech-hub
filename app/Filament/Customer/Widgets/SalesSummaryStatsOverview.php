@@ -289,17 +289,17 @@ class SalesSummaryStatsOverview extends BaseWidget
                     ReceiptStatusEnum::Cancelled()->value,
                     ReceiptStatusEnum::Refunded()->value,
                 ])
-                ->selectRaw('MONTH(created_at) as period, ' . $normalSelect);
+                ->selectRaw('EXTRACT(MONTH FROM created_at)::int as period, ' . $normalSelect);
             $normalQuery = $this->applyCommonFilters($normalQuery, false, false);
-            $normalResults = $normalQuery->groupBy('period')->get()->keyBy('period');
+            $normalResults = $normalQuery->groupByRaw('EXTRACT(MONTH FROM created_at)')->get()->keyBy('period');
 
             // Refunded receipts - ONE query for all fields
             $refundedQuery = Receipt::query()
                 ->whereYear('created_at', $year)
                 ->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
-                ->selectRaw('MONTH(created_at) as period, ' . $refundedSelect);
+                ->selectRaw('EXTRACT(MONTH FROM created_at)::int as period, ' . $refundedSelect);
             $refundedQuery = $this->applyCommonFilters($refundedQuery, false, false);
-            $refundedResults = $refundedQuery->groupBy('period')->get()->keyBy('period');
+            $refundedResults = $refundedQuery->groupByRaw('EXTRACT(MONTH FROM created_at)')->get()->keyBy('period');
 
             // Fill in all 12 months
             for ($month = 1; $month <= 12; $month++) {
@@ -343,17 +343,17 @@ class SalesSummaryStatsOverview extends BaseWidget
                         ReceiptStatusEnum::Cancelled()->value,
                         ReceiptStatusEnum::Refunded()->value,
                     ])
-                    ->selectRaw('HOUR(created_at) as period, ' . $normalSelect);
+                    ->selectRaw('EXTRACT(HOUR FROM created_at)::int as period, ' . $normalSelect);
                 $normalQuery = $this->applyCommonFilters($normalQuery, false, false);
-                $normalResults = $normalQuery->groupBy('period')->get()->keyBy('period');
+                $normalResults = $normalQuery->groupByRaw('EXTRACT(HOUR FROM created_at)')->get()->keyBy('period');
 
                 // Refunded receipts - ONE query
                 $refundedQuery = Receipt::query()
                     ->whereDate('created_at', $cStart)
                     ->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
-                    ->selectRaw('HOUR(created_at) as period, ' . $refundedSelect);
+                    ->selectRaw('EXTRACT(HOUR FROM created_at)::int as period, ' . $refundedSelect);
                 $refundedQuery = $this->applyCommonFilters($refundedQuery, false, false);
-                $refundedResults = $refundedQuery->groupBy('period')->get()->keyBy('period');
+                $refundedResults = $refundedQuery->groupByRaw('EXTRACT(HOUR FROM created_at)')->get()->keyBy('period');
 
                 // Fill in hours
                 for ($hour = $startHour; $hour <= $endHour; $hour++) {
@@ -378,7 +378,7 @@ class SalesSummaryStatsOverview extends BaseWidget
                     ])
                     ->selectRaw('DATE(created_at) as period, ' . $normalSelect);
                 $normalQuery = $this->applyCommonFilters($normalQuery, false, false);
-                $normalResults = $normalQuery->groupBy('period')->get()->keyBy('period');
+                $normalResults = $normalQuery->groupByRaw('DATE(created_at)')->get()->keyBy('period');
 
                 // Refunded receipts - ONE query
                 $refundedQuery = Receipt::query()
@@ -386,7 +386,7 @@ class SalesSummaryStatsOverview extends BaseWidget
                     ->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
                     ->selectRaw('DATE(created_at) as period, ' . $refundedSelect);
                 $refundedQuery = $this->applyCommonFilters($refundedQuery, false, false);
-                $refundedResults = $refundedQuery->groupBy('period')->get()->keyBy('period');
+                $refundedResults = $refundedQuery->groupByRaw('DATE(created_at)')->get()->keyBy('period');
 
                 // Fill in all dates in range
                 $dates = CarbonPeriod::create($periodStart, $periodEnd);

@@ -47,12 +47,12 @@ class SalesByPaymentTypeTable extends BaseWidget
         // Apply time filters if set
         if (! empty($filterData['filterFromHour'])) {
             $fromTime = Carbon::parse($filterData['filterFromHour'])->format('H:i:s');
-            $baseReceiptQuery->whereRaw('TIME(created_at) >= ?', [$fromTime]);
+            $baseReceiptQuery->whereRaw('created_at::time >= ?', [$fromTime]);
         }
 
         if (! empty($filterData['filterToHour'])) {
             $toTime = Carbon::parse($filterData['filterToHour'])->format('H:i:s');
-            $baseReceiptQuery->whereRaw('TIME(created_at) <= ?', [$toTime]);
+            $baseReceiptQuery->whereRaw('created_at::time <= ?', [$toTime]);
         }
 
         // Apply staff filter if set

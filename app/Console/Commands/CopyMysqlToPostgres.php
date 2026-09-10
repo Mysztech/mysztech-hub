@@ -1,0 +1,329 @@
+<?php
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+/**
+ * Copies every row from the MySQL source to the PostgreSQL target using
+ * plain SQL — no pgloader, no Docker, nothing beyond what a "php artisan ..."
+ * command console can run. Built for platforms (Laravel Cloud, and similar
+ * managed PaaS) where a separate pgloader container cannot be launched and
+ * the databases are not reachable from outside the platform.
+ *
+ * Run "php artisan db:pg-constraints drop" before this, and
+ * "php artisan db:pg-constraints restore" after — this command does not
+ * touch constraints itself.
+ *
+ * Aborts on the first table that fails, on purpose: a partially loaded
+ * database must never be mistaken for a complete one. Re-run from scratch
+ * after fixing the cause.
+ */
+class CopyMysqlToPostgres extends Command
+{
+    protected $signature = 'db:copy-mysql-to-pgsql
+                            {--source=mysql : Source connection}
+                            {--target=pgsql : Target connection}
+                            {--chunk=2000 : Rows per batch}
+                            {--only= : Comma separated table names to copy (default: all)}
+                            {--no-truncate : Do not truncate target tables first — they must already be empty}';
+
+    protected $description = 'Copy all data from MySQL to PostgreSQL with plain SQL (no pgloader/Docker required)';
+
+    private string $source;
+
+    private string $target;
+
+    public function handle(): int
+    {
+        $this->source = $this->option('source');
+        $this->target = $this->option('target');
+        $chunkSize = (int) $this->option('chunk');
+
+        if (DB::connection($this->source)->getDriverName() !== 'mysql') {
+            $this->error("Connection [{$this->source}] is not MySQL.");
+
+            return self::FAILURE;
+        }
+
+        if (DB::connection($this->target)->getDriverName() !== 'pgsql') {
+            $this->error("Connection [{$this->target}] is not PostgreSQL.");
+
+            return self::FAILURE;
+        }
+
+        $tables = $this->tablesToCopy();
+
+        if ($tables === []) {
+            $this->error('No tables to copy.');
+
+            return self::FAILURE;
+        }
+
+        $this->info('Copying '.count($tables).' table(s) from ['.$this->source.'] to ['.$this->target.'].');
+        $this->newLine();
+
+        $started = microtime(true);
+        $totalRows = 0;
+        $totalTables = count($tables);
+
+        foreach ($tables as $i => $table) {
+            $progress = '['.($i + 1).'/'.$totalTables.']';
+
+            try {
+                $rows = $this->copyTable($table, $chunkSize, $progress);
+                $totalRows += $rows;
+                $this->line('  '.str_pad($progress, 10).str_pad($table, 40).' '.number_format($rows).' row(s)');
+            } catch (Throwable $e) {
+                // Stop rather than continue to the next table: a database
+                // that is half-copied must never be reported as migrated.
+                $this->newLine();
+                $this->error("FAILED on table [{$table}] {$progress}: ".$e->getMessage());
+                $this->error('Stopped. No further tables were copied. Fix the cause and re-run from scratch.');
+
+                return self::FAILURE;
+            }
+        }
+
+        $this->newLine();
+        $this->components->info('Resetting sequences');
+        $this->resetSequences();
+
+        $elapsed = round(microtime(true) - $started, 1);
+        $this->newLine();
+        $this->info("Done: {$totalRows} row(s) across ".count($tables)." table(s) in {$elapsed}s.");
+        $this->line('Next: php artisan db:pg-constraints restore, then php artisan db:verify-migration.');
+
+        return self::SUCCESS;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function tablesToCopy(): array
+    {
+        $only = $this->option('only');
+
+        if ($only) {
+            return array_map('trim', explode(',', $only));
+        }
+
+        $tables = array_map(
+            fn ($table) => $table['name'],
+            DB::connection($this->source)->getSchemaBuilder()->getTables()
+        );
+
+        // Laravel owns the target's copy; loading the source's would overwrite
+        // the record of what has actually run against the target.
+        $tables = array_values(array_diff($tables, ['migrations']));
+
+        sort($tables);
+
+        return $tables;
+    }
+
+    /** PostgreSQL (and the pgsql PDO driver) rejects more than this many bound parameters in one statement. */
+    private const MAX_BOUND_PARAMS = 65535;
+
+    private function copyTable(string $table, int $requestedChunkSize, string $progress = ''): int
+    {
+        $targetTypes = $this->columnTypes($this->target, $table);
+        $sourceTypes = $this->columnTypes($this->source, $table);
+
+        // Columns the source still carries but the migrated schema deliberately
+        // dropped — e.g. surrogate `id` on pivot tables that predate
+        // 2026_06_01_000000_remove_id_from_pivot_tables. Skip them rather than
+        // fail the insert. Warned per table, never silent: run
+        // storage/column_diff.php first and confirm every name here is one the
+        // target is meant to be without (a genuinely missing column belongs in
+        // a migration, not here).
+        $sourceOnly = array_keys(array_diff_key($sourceTypes, $targetTypes));
+
+        if ($sourceOnly !== []) {
+            $this->warn(sprintf(
+                '  %s %s: source column(s) absent from target, not copied: %s',
+                $progress, $table, implode(', ', $sourceOnly)
+            ));
+        }
+
+        // A wide table (e.g. receipts at 41 columns) can exceed the bound
+        // parameter limit before it reaches the requested row count — this
+        // is exactly what failed on the first run of this command. Shrink
+        // the chunk to whatever the column count actually allows.
+        $columns = max(count($targetTypes), 1);
+        $chunkSize = max(1, min($requestedChunkSize, intdiv(self::MAX_BOUND_PARAMS, $columns)));
+
+        if (! $this->option('no-truncate')) {
+            DB::connection($this->target)->statement(
+                'TRUNCATE TABLE '.$this->quote($table).' RESTART IDENTITY'
+            );
+        }
+
+        $total = DB::connection($this->source)->table($table)->count();
+
+        if ($total === 0) {
+            return 0;
+        }
+
+        $hasId = array_key_exists('id', $sourceTypes);
+        $orderColumn = $hasId ? 'id' : array_key_first($sourceTypes);
+        $copied = 0;
+
+        // A big table needs many chunks (receipt_items is ~135 at its
+        // auto-sized chunk width), and the per-table summary line only
+        // prints once the whole table is done — silent for however long that
+        // takes. Print in-flight progress for any table that needs more than
+        // a handful of chunks, roughly every 10% of it.
+        $expectedChunks = (int) ceil($total / $chunkSize);
+        $progressEvery = max(1, intdiv($expectedChunks, 10));
+        $chunkNumber = 0;
+
+        $insert = function (array $rows) use ($table, $targetTypes, $progress, $total, $expectedChunks, $progressEvery, &$copied, &$chunkNumber) {
+            $transformed = array_map(
+                fn ($row) => $this->transformRow((array) $row, $targetTypes, $table),
+                $rows
+            );
+
+            DB::connection($this->target)->table($table)->insert($transformed);
+            $copied += count($transformed);
+            $chunkNumber++;
+
+            if ($expectedChunks > 10 && ($chunkNumber % $progressEvery === 0 || $copied >= $total)) {
+                $this->line(sprintf('    %s %s: %s/%s rows', $progress, $table, number_format($copied), number_format($total)));
+            }
+        };
+
+        $query = DB::connection($this->source)->table($table)->orderBy($orderColumn);
+
+        if ($hasId) {
+            // chunkById re-queries WHERE id > lastId each batch, so it stays
+            // correct even though PHP is looping over a live connection —
+            // works for both integer and ULID/string primary keys.
+            $query->chunkById($chunkSize, fn ($rows) => $insert($rows->all()), 'id');
+        } else {
+            // Pivot tables in this schema have no id column. Plain offset
+            // chunking is fine here: the source is not being written to
+            // during a migration, and these tables are small.
+            $query->chunk($chunkSize, fn ($rows) => $insert($rows->all()));
+        }
+
+        return $copied;
+    }
+
+    /**
+     * Applies only the transformations known to be necessary, derived from
+     * the target column's actual type rather than hardcoded per table:
+     *
+     *  - MySQL's zero-date ('0000-00-00...') has no PostgreSQL equivalent.
+     *  - A json/jsonb target column rejects '' — this is the same class of
+     *    bug found in notifications.data (source was plain text, could in
+     *    principle hold ''); handled generally rather than as a special case.
+     *  - print_receipt_cache.status is the one genuine one-off: MySQL's
+     *    placeholder for an invalid enum value under non-strict mode ('')
+     *    is not a member of its own enum and violates PostgreSQL's CHECK.
+     *    NULL is its faithful representation (see POSTGRESQL_MIGRATION.md §5).
+     *
+     * Everything else passes through unchanged — Laravel's query builder
+     * already handles normal scalar-to-column binding correctly.
+     */
+    private function transformRow(array $row, array $targetTypes, string $table): array
+    {
+        // Drop any source column the target does not have (see copyTable) so
+        // the INSERT column list matches the destination table exactly.
+        $row = array_intersect_key($row, $targetTypes);
+
+        foreach ($row as $column => $value) {
+            $type = $targetTypes[$column] ?? null;
+
+            if ($value === null || $type === null) {
+                continue;
+            }
+
+            if (is_string($value) && str_starts_with($value, '0000-00-00')
+                && in_array($type, ['date', 'timestamp without time zone', 'timestamp with time zone'], true)) {
+                $row[$column] = null;
+
+                continue;
+            }
+
+            if ($value === '' && in_array($type, ['json', 'jsonb'], true)) {
+                $row[$column] = null;
+
+                continue;
+            }
+
+            if ($table === 'print_receipt_cache' && $column === 'status' && $value === '') {
+                $row[$column] = null;
+            }
+        }
+
+        return $row;
+    }
+
+    /**
+     * @return array<string, string> column name => data_type
+     */
+    private function columnTypes(string $connection, string $table): array
+    {
+        $driver = DB::connection($connection)->getDriverName();
+
+        // Aliased explicitly: MySQL 8 returns information_schema columns
+        // uppercased, which breaks property access on the result objects.
+        $rows = $driver === 'pgsql'
+            ? DB::connection($connection)->select(
+                'SELECT column_name AS column_name, data_type AS data_type FROM information_schema.columns WHERE table_schema = ? AND table_name = ?',
+                ['public', $table]
+            )
+            : DB::connection($connection)->select(
+                'SELECT column_name AS column_name, data_type AS data_type FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ?',
+                [$table]
+            );
+
+        $types = [];
+
+        foreach ($rows as $row) {
+            $types[$row->column_name] = $row->data_type;
+        }
+
+        return $types;
+    }
+
+    /**
+     * Mirrors pgloader's "Reset Sequences" step. Without this, the first
+     * insert against any integer-identity table (permissions, imports,
+     * exports, the Spatie tables — anything not keyed by ULID) throws a
+     * duplicate key error, because every row here was inserted with its
+     * original id and the sequence never advanced.
+     */
+    private function resetSequences(): void
+    {
+        $rows = DB::connection($this->target)->select("
+            SELECT tab.relname AS table_name, col.attname AS column_name, seq.relname AS sequence_name
+            FROM pg_class seq
+            JOIN pg_depend d ON d.objid = seq.oid AND d.deptype = 'a'
+            JOIN pg_class tab ON tab.oid = d.refobjid
+            JOIN pg_attribute col ON col.attrelid = tab.oid AND col.attnum = d.refobjsubid
+            WHERE seq.relkind = 'S'
+        ");
+
+        foreach ($rows as $row) {
+            DB::connection($this->target)->statement(sprintf(
+                "SELECT setval(%s, COALESCE((SELECT MAX(%s) FROM %s), 1), (SELECT MAX(%s) FROM %s) IS NOT NULL)",
+                DB::connection($this->target)->getPdo()->quote($row->sequence_name),
+                $this->quote($row->column_name),
+                $this->quote($row->table_name),
+                $this->quote($row->column_name),
+                $this->quote($row->table_name)
+            ));
+        }
+
+        $this->line('  '.count($rows).' sequence(s) reset.');
+    }
+
+    private function quote(string $identifier): string
+    {
+        return '"'.str_replace('"', '""', $identifier).'"';
+    }
+}

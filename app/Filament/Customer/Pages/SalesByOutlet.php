@@ -91,11 +91,11 @@ class SalesByOutlet extends Page implements HasForms, HasTable
             ->whereBetween('created_at', [$startDate, $endDate]);
 
         if (! empty($filterData['filterFromHour'])) {
-            $receiptTotals->whereRaw('TIME(created_at) >= ?', [Carbon::parse($filterData['filterFromHour'])->format('H:i:s')]);
+            $receiptTotals->whereRaw('created_at::time >= ?', [Carbon::parse($filterData['filterFromHour'])->format('H:i:s')]);
         }
 
         if (! empty($filterData['filterToHour'])) {
-            $receiptTotals->whereRaw('TIME(created_at) <= ?', [Carbon::parse($filterData['filterToHour'])->format('H:i:s')]);
+            $receiptTotals->whereRaw('created_at::time <= ?', [Carbon::parse($filterData['filterToHour'])->format('H:i:s')]);
         }
 
         if ($ids = self::normalizeIds($filterData['filterStaff'] ?? null)) {
