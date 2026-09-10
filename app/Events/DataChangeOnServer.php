@@ -6,20 +6,17 @@ use App\Models\Shift;
 use App\Models\User;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Broadcasting\PrivateChannel;
-use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Broadcasts synchronously (no self-queuing) because it is always fired from
- * inside BroadcastDataChangeJob, which is already running on the dedicated
- * "broadcasts.fifo" SQS queue with the correct MessageGroupId set. Queuing
- * again here would lose that FIFO ordering guarantee.
- */
-class DataChangeOnServer implements ShouldBroadcastNow
+class DataChangeOnServer implements ShouldBroadcast, ShouldDispatchAfterCommit
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
+
 
     /**
      * Create a new event instance.
@@ -42,7 +39,7 @@ class DataChangeOnServer implements ShouldBroadcastNow
         $channels = [];
         foreach ($shiftIds as $shiftId) {
             if ($shiftId) {
-                $channels[] = new PrivateChannel('shift-'.$shiftId);
+                $channels[] = new PrivateChannel('shift-' . $shiftId);
             }
         }
 

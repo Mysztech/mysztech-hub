@@ -63,13 +63,13 @@ class InventoryTransactionResource extends Resource
                         $searchPattern = "%{$keyword}%";
 
                         return $query->where(function (Builder $query) use ($searchPattern, $keyword) {
-                            $query->where('name', 'ilike', $searchPattern)
-                                ->orWhereHas('inventory', fn(Builder $q) => $q->where('name', 'ilike', $searchPattern))
+                            $query->where('name', 'like', $searchPattern)
+                                ->orWhereHas('inventory', fn(Builder $q) => $q->where('name', 'like', $searchPattern))
                                 ->orWhereHas(
                                     'inventory.item',
                                     fn(Builder $q) => $q
-                                        ->where('sku', 'ilike', $searchPattern)
-                                        ->orWhere('barcode', 'ilike', $searchPattern)
+                                        ->where('sku', 'like', $searchPattern)
+                                        ->orWhere('barcode', 'like', $searchPattern)
                                         ->orWhereJsonContains('variant_option_json', ['sku' => $keyword])
                                         ->orWhereJsonContains('variant_option_json', ['barcode' => $keyword])
                                 );

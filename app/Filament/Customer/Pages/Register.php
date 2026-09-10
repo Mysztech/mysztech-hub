@@ -47,7 +47,7 @@ class Register extends \Filament\Auth\Pages\Register
                                 ->label('Country')
                                 ->default(87) //MY
                                 ->searchable()
-                                ->getSearchResultsUsing(fn (string $search): array => Country::where('name', 'ilike', "%{$search}%")->limit(50)->pluck('name', 'id')->toArray())
+                                ->getSearchResultsUsing(fn (string $search): array => Country::where('name', 'like', "%{$search}%")->limit(50)->pluck('name', 'id')->toArray())
                                 ->getOptionLabelUsing(fn ($value): ?string => Country::find($value)?->name)
                                 ->selectablePlaceholder(false)
                                 ->required(),

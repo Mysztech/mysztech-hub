@@ -12,8 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('print_receipt_cache', function (Blueprint $table) {
-            // ULID, matching the rest of this table.
-            $table->ulid('pos_device_id')->nullable()->after('printer_setting_id');
+            $table->uuid('pos_device_id')->nullable()->after('printer_setting_id');
         });
     }
 

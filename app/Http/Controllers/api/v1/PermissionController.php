@@ -107,7 +107,7 @@ class PermissionController extends Controller
     {
         try {
             // Get all permissions
-            $perms = Permission::where('name', 'ilike', 'pos::%')->get();
+            $perms = Permission::where('name', 'like', 'pos::%')->get();
 
             return $this->return_api(
                 true,

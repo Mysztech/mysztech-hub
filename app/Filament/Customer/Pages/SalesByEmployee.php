@@ -104,12 +104,12 @@ class SalesByEmployee extends Page implements HasForms, HasTable
             // Apply time filters if set
             if (! empty($filterData['filterFromHour'])) {
                 $fromTime = Carbon::parse($filterData['filterFromHour'])->format('H:i:s');
-                $query->whereRaw('created_at::time >= ?', [$fromTime]);
+                $query->whereRaw('TIME(created_at) >= ?', [$fromTime]);
             }
 
             if (! empty($filterData['filterToHour'])) {
                 $toTime = Carbon::parse($filterData['filterToHour'])->format('H:i:s');
-                $query->whereRaw('created_at::time <= ?', [$toTime]);
+                $query->whereRaw('TIME(created_at) <= ?', [$toTime]);
             }
 
             // Apply staff filter if set

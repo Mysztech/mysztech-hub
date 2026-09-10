@@ -97,7 +97,7 @@ class SyncAdminPermissions extends Command
 
         foreach ($this->deprecatedPatterns as $pattern) {
             $permissions = Permission::where('guard_name', $guardName)
-                ->where('name', 'ilike', $pattern)
+                ->where('name', 'like', $pattern)
                 ->get();
 
             if ($permissions->isEmpty()) {

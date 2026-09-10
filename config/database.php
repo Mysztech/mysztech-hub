@@ -43,17 +43,14 @@ return [
             'transaction_mode' => 'DEFERRED',
         ],
 
-        // Retained only for the PostgreSQL migration: pgloader reads from here
-        // and the reports are diffed against it side by side. Delete this block
-        // (and 'mariadb' below) once the migration is verified.
         'mysql' => [
             'driver' => 'mysql',
-            'url' => env('DB_MYSQL_URL'),
-            'host' => env('DB_MYSQL_HOST', '127.0.0.1'),
-            'port' => env('DB_MYSQL_PORT', '3306'),
-            'database' => env('DB_MYSQL_DATABASE', 'laravel'),
-            'username' => env('DB_MYSQL_USERNAME', 'root'),
-            'password' => env('DB_MYSQL_PASSWORD', ''),
+            'url' => env('DB_URL'),
+            'host' => env('DB_HOST', '127.0.0.1'),
+            'port' => env('DB_PORT', '3306'),
+            'database' => env('DB_DATABASE', 'laravel'),
+            'username' => env('DB_USERNAME', 'root'),
+            'password' => env('DB_PASSWORD', ''),
             'unix_socket' => env('DB_SOCKET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
@@ -99,30 +96,7 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
-            'sslmode' => env('DB_SSLMODE', 'prefer'),
-        ],
-
-        /*
-         | Second PostgreSQL connection used as the SOURCE by
-         | "php artisan db:copy-pgsql-to-pgsql". Point its DB_PG_SOURCE_* env
-         | vars at the database to copy FROM; the "pgsql" connection above is
-         | the target. Falls back to the primary pgsql credentials so the
-         | command fails loudly (same DB on both sides) rather than silently
-         | reading the wrong database when the source vars are unset.
-         */
-        'pgsql_source' => [
-            'driver' => 'pgsql',
-            'url' => env('DB_PG_SOURCE_URL'),
-            'host' => env('DB_PG_SOURCE_HOST', env('DB_HOST', '127.0.0.1')),
-            'port' => env('DB_PG_SOURCE_PORT', env('DB_PORT', '5432')),
-            'database' => env('DB_PG_SOURCE_DATABASE', env('DB_DATABASE', 'laravel')),
-            'username' => env('DB_PG_SOURCE_USERNAME', env('DB_USERNAME', 'root')),
-            'password' => env('DB_PG_SOURCE_PASSWORD', env('DB_PASSWORD', '')),
-            'charset' => env('DB_CHARSET', 'utf8'),
-            'prefix' => '',
-            'prefix_indexes' => true,
-            'search_path' => 'public',
-            'sslmode' => env('DB_PG_SOURCE_SSLMODE', env('DB_SSLMODE', 'prefer')),
+            'sslmode' => 'prefer',
         ],
 
         'sqlsrv' => [

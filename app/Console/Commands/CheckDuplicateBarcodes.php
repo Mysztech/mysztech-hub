@@ -96,16 +96,11 @@ class CheckDuplicateBarcodes extends Command
             ->select(
                 'items.barcode',
                 DB::raw('COUNT(DISTINCT items.id) as item_count'),
-                // GROUP_CONCAT is MySQL-only; PostgreSQL's equivalent is
-                // STRING_AGG, which requires its argument to be text (items.id
-                // is a ULID char column already, but cast defensively).
-                DB::raw("STRING_AGG(DISTINCT items.id::text, ',') as item_ids"),
-                DB::raw("STRING_AGG(DISTINCT items.name, ',') as item_names")
+                DB::raw('GROUP_CONCAT(DISTINCT items.id) as item_ids'),
+                DB::raw('GROUP_CONCAT(DISTINCT items.name) as item_names')
             )
             ->groupBy('items.barcode')
-            // PostgreSQL, unlike MySQL, will not let HAVING reference a
-            // SELECT-list alias — it must repeat the aggregate expression.
-            ->havingRaw('COUNT(DISTINCT items.id) > 1')
+            ->having('item_count', '>', 1)
             ->get();
 
         $result = [];
@@ -129,12 +124,7 @@ class CheckDuplicateBarcodes extends Command
             ->join('item_outlet', 'items.id', '=', 'item_outlet.item_id')
             ->whereIn('item_outlet.outlet_id', $outletIds)
             ->whereNotNull('items.variant_option_json')
-            // PostgreSQL's json type has no <> operator; cast to text. Note
-            // MySQL's native json column can never actually hold '' (it must
-            // be valid JSON), so this comparison was already an effective
-            // no-op there — this keeps that same behaviour rather than
-            // silently introducing a real filter.
-            ->whereRaw("items.variant_option_json::text != ''")
+            ->where('items.variant_option_json', '!=', '')
             ->select('items.id', 'items.name', 'items.variant_option_json', 'items.barcode')
             ->get();
 
