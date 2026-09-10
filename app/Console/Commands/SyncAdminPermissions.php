@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\PermissionEnum;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
@@ -60,20 +61,26 @@ class SyncAdminPermissions extends Command
 
         $this->newLine();
 
-        // Step 2: Cleanup deprecated permissions if requested
+        // Step 2: Seed roles and permissions defined by this application.
+        $this->info('Step 2: Seeding application roles and permissions...');
+        $this->syncApplicationPermissions($isDryRun);
+
+        $this->newLine();
+
+        // Step 3: Cleanup deprecated permissions if requested
         if ($this->option('cleanup')) {
-            $this->info('Step 2: Cleaning up deprecated permissions (reorder, replicate)...');
+            $this->info('Step 3: Cleaning up deprecated permissions (reorder, replicate)...');
             $this->cleanupDeprecatedPermissions($isDryRun);
         }
 
-        // Step 3: Grant global_access to super_admin users if requested
+        // Step 4: Grant global_access to super_admin users if requested
         if ($this->option('grant-global-access')) {
-            $this->info('Step 3: Granting global_access permission to super_admin users...');
+            $this->info('Step 4: Granting global_access permission to super_admin users...');
             $this->grantGlobalAccessToSuperAdmins($isDryRun);
         }
 
-        // Step 4: Clear permission cache
-        $this->info('Step 4: Clearing permission cache...');
+        // Step 5: Clear permission cache
+        $this->info('Step 5: Clearing permission cache...');
         
         if (!$isDryRun) {
             app(PermissionRegistrar::class)->forgetCachedPermissions();
@@ -86,6 +93,31 @@ class SyncAdminPermissions extends Command
         $this->info('Permission sync completed successfully!');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Seed roles and permissions that are not discovered by Filament Guardian.
+     */
+    protected function syncApplicationPermissions(bool $isDryRun): void
+    {
+        $permissions = PermissionEnum::toValues();
+
+        if ($isDryRun) {
+            $this->line('  Would create the staff and super_admin roles, plus '.count($permissions).' customer/POS permissions.');
+            return;
+        }
+
+        Role::firstOrCreate(['name' => 'staff', 'guard_name' => 'web']);
+        Role::firstOrCreate(['name' => 'super_admin', 'guard_name' => 'admin']);
+
+        foreach ($permissions as $permission) {
+            Permission::firstOrCreate([
+                'name' => $permission,
+                'guard_name' => 'web',
+            ]);
+        }
+
+        $this->line('  Application roles and permissions are ready.');
     }
 
     /**

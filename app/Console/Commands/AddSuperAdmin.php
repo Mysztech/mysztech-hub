@@ -6,7 +6,11 @@ use Throwable;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Console\PromptsForMissingInput;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class AddSuperAdmin extends Command implements PromptsForMissingInput
 {
@@ -46,15 +50,32 @@ class AddSuperAdmin extends Command implements PromptsForMissingInput
                 return 1;
             }
 
-            // Create the user
-            $user = User::create([
-                'name' => $name,
-                'email' => $email,
-                'password' => Hash::make($password),
-            ]);
+            $user = DB::transaction(function () use ($name, $email, $password) {
+                // The admin panel explicitly checks for an `admin`-guard role.
+                // A fresh database has no roles until this command initializes it.
+                $role = Role::firstOrCreate([
+                    'name' => 'super_admin',
+                    'guard_name' => 'admin',
+                ]);
 
-            // Assign super_admin role
-            $user->assignRole('super_admin');
+                $globalAccess = Permission::firstOrCreate([
+                    'name' => 'global_access',
+                    'guard_name' => 'admin',
+                ]);
+
+                $user = User::create([
+                    'name' => $name,
+                    'email' => $email,
+                    'password' => Hash::make($password),
+                ]);
+
+                $user->assignRole($role);
+                $user->givePermissionTo($globalAccess);
+
+                return $user;
+            });
+
+            app(PermissionRegistrar::class)->forgetCachedPermissions();
 
             $this->info("✓ Superadmin account created successfully!");
             $this->newLine();
