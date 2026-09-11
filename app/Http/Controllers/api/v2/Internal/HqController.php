@@ -70,8 +70,8 @@ class HqController extends Controller
     public function salesTrend(Request $request): JsonResponse
     {
         $rows = $this->receipts($request)
-            ->selectRaw('DATE(created_at) as date, COUNT(*) as transaction_count, COALESCE(SUM(net_sale), 0) as net_sales')
-            ->groupBy(DB::raw('DATE(created_at)'))
+            ->selectRaw('DATE(receipts.created_at) as date, COUNT(*) as transaction_count, COALESCE(SUM(receipts.net_sale), 0) as net_sales')
+            ->groupBy(DB::raw('DATE(receipts.created_at)'))
             ->orderBy('date')
             ->get();
 
@@ -97,7 +97,7 @@ class HqController extends Controller
         abort_unless($perPage >= 1 && $perPage <= 100, 422, 'per_page must be between 1 and 100.');
 
         $transactions = $this->receipts($request)
-            ->orderByDesc('created_at')
+            ->orderByDesc('receipts.created_at')
             ->paginate($perPage)
             ->through(fn (Receipt $receipt) => [
                 'id' => $receipt->id,
@@ -143,9 +143,9 @@ class HqController extends Controller
 
         return Receipt::query()
             ->whereIn('outlet_id', $validated['outlet_ids'])
-            ->where('receipt_status', '!=', ReceiptStatusEnum::Cancelled()->value)
-            ->when($validated['date_from'] ?? null, fn (Builder $query, string $date) => $query->whereDate('created_at', '>=', $date))
-            ->when($validated['date_to'] ?? null, fn (Builder $query, string $date) => $query->whereDate('created_at', '<=', $date));
+            ->where('receipts.receipt_status', '!=', ReceiptStatusEnum::Cancelled()->value)
+            ->when($validated['date_from'] ?? null, fn (Builder $query, string $date) => $query->whereDate('receipts.created_at', '>=', $date))
+            ->when($validated['date_to'] ?? null, fn (Builder $query, string $date) => $query->whereDate('receipts.created_at', '<=', $date));
     }
 
     private function overviewData(Request $request, ?string $outletId = null): array
