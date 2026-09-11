@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Laravel\Nightwatch\Facades\Nightwatch;
 use Throwable;
 
 /**
@@ -45,6 +46,17 @@ class CopyMysqlToPostgres extends Command
 
     public function handle(): int
     {
+        // This command runs hundreds of thousands of rows through single,
+        // wide, multi-value INSERT statements. Nightwatch captures the full
+        // SQL text and bindings of every query it doesn't reject, and keeps
+        // that in memory for the life of the process — on a copy this size
+        // that alone exhausts PHP's memory limit before the run finishes.
+        // Rejecting all queries up front is safe: this command has its own
+        // progress reporting, so nothing is lost by opting it out.
+        if (class_exists(Nightwatch::class)) {
+            Nightwatch::rejectQueries(fn () => true);
+        }
+
         $this->source = $this->option('source');
         $this->target = $this->option('target');
         $chunkSize = (int) $this->option('chunk');
@@ -293,11 +305,15 @@ class CopyMysqlToPostgres extends Command
      *    is not a member of its own enum and violates PostgreSQL's CHECK.
      *    NULL is its faithful representation (see POSTGRESQL_MIGRATION.md §5).
      *  - inventory_transactions.type: TransactionTypeEnum (Spatie\Enum) is
-     *    backed by integers (In=1, Out=2, Adjustment=3) and writes ->value,
-     *    but MySQL's enum column accepts that integer as a 1-based
-     *    positional index and silently stores/returns the matching string —
-     *    so a stray raw '1'/'2'/'3' in the source is converted to its label
-     *    here rather than widening the target CHECK to accept both forms.
+     *    backed by integers (In=1, Out=2, Adjustment=3) and the app's
+     *    Eloquent cast writes ->value (the integer) on every save — no code
+     *    path writes the string label. MySQL's enum column just happens to
+     *    accept that integer as a 1-based positional index and silently
+     *    stores/returns the matching string instead, so the source rows
+     *    read back here carry the label ('in'/'out'/'adjustment') even
+     *    though the integer is the actual contract. Converted back to the
+     *    integer (as a string, since the target column is varchar) so
+     *    copied history matches how the live app writes this column.
      *
      * Everything else passes through unchanged — Laravel's query builder
      * already handles normal scalar-to-column binding correctly.
@@ -334,9 +350,9 @@ class CopyMysqlToPostgres extends Command
 
             if ($table === 'inventory_transactions' && $column === 'type') {
                 $row[$column] = match ((string) $value) {
-                    '1' => 'in',
-                    '2' => 'out',
-                    '3' => 'adjustment',
+                    'in' => '1',
+                    'out' => '2',
+                    'adjustment' => '3',
                     default => $value,
                 };
             }
