@@ -2,6 +2,10 @@
 
 return [
 
+    'hq' => [
+        'service_key' => env('HQ_SERVICE_KEY'),
+    ],
+
     /*
     |--------------------------------------------------------------------------
     | Third Party Services
