@@ -18,6 +18,14 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // The backfill below addresses existing rows via Postgres's ctid,
+        // which has no MySQL equivalent. Production runs on the pgsql
+        // connection (see config/database.php); skip elsewhere, matching
+        // the convention used by other pgsql-only migrations in this repo.
+        if (DB::getDriverName() !== 'pgsql') {
+            return;
+        }
+
         Schema::table('page_items', function (Blueprint $table) {
             $table->ulid('id')->nullable();
         });
@@ -39,6 +47,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (DB::getDriverName() !== 'pgsql') {
+            return;
+        }
+
         Schema::table('page_items', function (Blueprint $table) {
             $table->dropPrimary(['id']);
             $table->dropColumn('id');
