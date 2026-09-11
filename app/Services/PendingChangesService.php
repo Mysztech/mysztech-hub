@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use ReflectionClass;
+use SplMinHeap;
 use Throwable;
 
 class PendingChangesService extends Controller
@@ -208,6 +209,12 @@ class PendingChangesService extends Controller
         $changes = $request->validated()['changes'] ?? [];
         $this->changes = $changes;
 
+        // The client may batch/group the payload in any order (e.g. by model
+        // type), but a child's create can only succeed after its parent's
+        // create has run. Reorder before processing instead of relying on
+        // the client to submit parent creates first.
+        $changes = $this->sortChangesByDependency($changes);
+
         try {
             return DB::transaction(function () use ($changes) {
                 $this->runCallbacks($this->beforeProcessCallbacks);
@@ -366,6 +373,98 @@ class PendingChangesService extends Controller
         }
     }
 
+    /**
+     * Reorder pending changes so a child's create always runs after the
+     * parent it references, regardless of how the client batched/grouped
+     * the payload. Dependencies are detected generically: if any field in a
+     * change's data equals another change's model_id in the same batch,
+     * that other change is treated as a prerequisite (e.g. a SaleItem
+     * create carrying sale_id that matches a Sale create's model_id).
+     */
+    protected function sortChangesByDependency(array $changes): array
+    {
+        $count = count($changes);
+
+        if ($count < 2) {
+            return $changes;
+        }
+
+        $indexesByModelId = [];
+        foreach ($changes as $index => $change) {
+            $modelId = $change['model_id'] ?? null;
+
+            // Composite pivot keys are JSON-encoded and are never referenced
+            // by value elsewhere, so only index plain scalar ids.
+            if (is_string($modelId) && $modelId !== '' && $modelId[0] !== '{' && $modelId[0] !== '[') {
+                $indexesByModelId[$modelId][] = $index;
+            }
+        }
+
+        $dependents = array_fill(0, $count, []);
+        $inDegree = array_fill(0, $count, 0);
+
+        foreach ($changes as $index => $change) {
+            $data = json_decode($change['data'] ?? 'null', true);
+
+            if (! is_array($data)) {
+                continue;
+            }
+
+            $parents = [];
+            foreach ($data as $value) {
+                if (! is_string($value) || $value === '' || ! isset($indexesByModelId[$value])) {
+                    continue;
+                }
+
+                foreach ($indexesByModelId[$value] as $parentIndex) {
+                    if ($parentIndex !== $index) {
+                        $parents[$parentIndex] = true;
+                    }
+                }
+            }
+
+            foreach (array_keys($parents) as $parentIndex) {
+                $dependents[$parentIndex][] = $index;
+                $inDegree[$index]++;
+            }
+        }
+
+        // Stable Kahn's algorithm: always release the earliest-submitted
+        // change among those whose dependencies are already satisfied.
+        $ready = new SplMinHeap;
+        foreach ($inDegree as $index => $degree) {
+            if ($degree === 0) {
+                $ready->insert($index);
+            }
+        }
+
+        $orderedIndexes = [];
+        while (! $ready->isEmpty()) {
+            $current = $ready->extract();
+            $orderedIndexes[] = $current;
+
+            foreach ($dependents[$current] as $dependentIndex) {
+                if (--$inDegree[$dependentIndex] === 0) {
+                    $ready->insert($dependentIndex);
+                }
+            }
+        }
+
+        // A cycle (or a coincidental id match) leaves some changes with
+        // in-degree > 0 forever; append them in original order rather than
+        // dropping them silently.
+        if (count($orderedIndexes) < $count) {
+            $emitted = array_fill_keys($orderedIndexes, true);
+            for ($index = 0; $index < $count; $index++) {
+                if (! isset($emitted[$index])) {
+                    $orderedIndexes[] = $index;
+                }
+            }
+        }
+
+        return array_map(fn ($index) => $changes[$index], $orderedIndexes);
+    }
+
     protected function getModelClass($modelName)
     {
         // If the model name already has a namespace, use it as is
@@ -429,7 +528,7 @@ class PendingChangesService extends Controller
     protected function isStaleChange(Model $model, array $data): bool
     {
         return false;
-        
+
         if (! $model->exists || ! $model->usesTimestamps()) {
             return false;
         }
