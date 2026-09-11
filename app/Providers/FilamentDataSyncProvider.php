@@ -65,15 +65,6 @@ class FilamentDataSyncProvider extends ServiceProvider
                 });
             });
 
-            // Also register for bulk delete actions
-            DeleteAction::configureUsing(function (DeleteAction $action) use ($trackedModelMap) {
-                $action->after(function ($record) use ($trackedModelMap) {
-                    if ($record) {
-                        $this->handleModelChange($record, 'deleted', $trackedModelMap);
-                    }
-                });
-            });
-
             // Register for bulk delete actions
             DeleteBulkAction::configureUsing(function (DeleteBulkAction $action) use ($trackedModelMap) {
                 $action->after(function ($records) use ($trackedModelMap) {
