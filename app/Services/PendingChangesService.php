@@ -863,7 +863,11 @@ class PendingChangesService extends Controller
 
                 if (is_array($keys)) {
                     // Use where clauses for each key in the composite key
-                    $query = $modelClass::withoutGlobalScopes();
+                    // lockForUpdate() serializes concurrent deletes of the same row: a
+                    // second request blocks here until the first commits, then finds no
+                    // row and returns early -- instead of both racing into ->delete() and
+                    // colliding on the deleted_models unique constraint.
+                    $query = $modelClass::withoutGlobalScopes()->lockForUpdate();
                     foreach ($keys as $key => $value) {
                         $query->where($key, $value);
                     }
@@ -882,8 +886,9 @@ class PendingChangesService extends Controller
                     return true;
                 }
             } else {
-                // For regular models, find by primary key
-                $model = $modelClass::withoutGlobalScopes()->find($modelId);
+                // For regular models, find by primary key. See the pivot branch above
+                // for why lockForUpdate() is needed here.
+                $model = $modelClass::withoutGlobalScopes()->lockForUpdate()->find($modelId);
 
                 if (! $model) {
                     // If the model doesn't exist, consider the delete operation successful
