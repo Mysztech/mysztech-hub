@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\PrintReceiptCacheStatusEnum;
 use App\Models\PrintReceiptCache;
 use Illuminate\Console\Command;
 
@@ -20,7 +21,7 @@ class CleanupClosedShiftPrintReceiptCache extends Command
      *
      * @var string
      */
-    protected $description = 'Delete print receipt cache records for shifts that are already closed';
+    protected $description = 'Delete failed print receipt cache records for shifts that are already closed';
 
     /**
      * Execute the console command.
@@ -31,6 +32,7 @@ class CleanupClosedShiftPrintReceiptCache extends Command
 
         $query = PrintReceiptCache::query()
             ->whereNotNull('shift_id')
+            ->where('status', PrintReceiptCacheStatusEnum::Failed()->value)
             ->whereHas('shift', function ($shiftQuery) {
                 $shiftQuery->whereNotNull('closed_at');
             });
@@ -38,20 +40,20 @@ class CleanupClosedShiftPrintReceiptCache extends Command
         $count = $query->count();
 
         if ($count === 0) {
-            $this->info('No print receipt cache records found for closed shifts.');
+            $this->info('No failed print receipt cache records found for closed shifts.');
 
             return self::SUCCESS;
         }
 
         if ($dryRun) {
-            $this->info("Dry run: Would delete {$count} print receipt cache record(s) for closed shifts.");
+            $this->info("Dry run: Would delete {$count} failed print receipt cache record(s) for closed shifts.");
 
             return self::SUCCESS;
         }
 
         $deleted = $query->delete();
 
-        $this->info("Successfully deleted {$deleted} print receipt cache record(s) for closed shifts.");
+        $this->info("Successfully deleted {$deleted} failed print receipt cache record(s) for closed shifts.");
 
         return self::SUCCESS;
     }
