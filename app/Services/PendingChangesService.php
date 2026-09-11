@@ -9,6 +9,7 @@ use Exception;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Pivot;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
@@ -793,11 +794,16 @@ class PendingChangesService extends Controller
                 return $model->delete();
             }
         } catch (Exception $e) {
-            // Check if this is a duplicate entry error for deleted_models table
-            // If so, ignore it as the deletion is already tracked
+            // Laravel normalizes unique-constraint violations into
+            // UniqueConstraintViolationException regardless of driver (MySQL error
+            // 1062 "Duplicate entry", Postgres SQLSTATE 23505 "duplicate key value
+            // violates unique constraint"). This fires when the same delete is
+            // processed twice and Spatie's KeepsDeletedModels trait tries to insert
+            // a second deleted_models row for the same (model, key) -- ignore it
+            // since the deletion is already tracked.
             if (
-                Str::contains($e->getMessage(), ['Duplicate entry', 'deleted_models']) &&
-                Str::contains($e->getMessage(), '1062')
+                $e instanceof UniqueConstraintViolationException &&
+                Str::contains($e->getMessage(), 'deleted_models')
             ) {
                 Log::warning('Deletion already tracked in deleted_models, skipping: '.$e->getMessage(), [
                     'modelClass' => $modelClass,
