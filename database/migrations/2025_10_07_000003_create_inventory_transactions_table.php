@@ -15,7 +15,17 @@ return new class extends Migration {
             $table->foreignUlid('item_id')->constrained('items')->cascadeOnDelete();
             $table->foreignUlid('variant_id')->nullable()->constrained('variant_options')->nullOnDelete();
 
-            $table->enum('type', ['in', 'out', 'adjustment']);
+            // TransactionTypeEnum (Spatie\Enum) is backed by integers (In=1,
+            // Out=2, Adjustment=3) and its Eloquent cast writes ->value on
+            // save, so the app writes the raw integer, not the string label.
+            // MySQL's enum column accepts an integer as a 1-based positional
+            // index and silently stores/returns the matching string, so this
+            // worked by accident there. Postgres has no such coercion for
+            // the varchar+CHECK it compiles this to, so the stringified
+            // integers must be accepted explicitly — CopyMysqlToPostgres
+            // additionally normalizes them to the label on copy, but the
+            // live app writes straight to this column too.
+            $table->enum('type', ['in', 'out', 'adjustment', '1', '2', '3']);
             $table->string('reason')->nullable();
 
             $table->decimal('quantity', 16, 3);

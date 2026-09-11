@@ -292,6 +292,12 @@ class CopyMysqlToPostgres extends Command
      *    placeholder for an invalid enum value under non-strict mode ('')
      *    is not a member of its own enum and violates PostgreSQL's CHECK.
      *    NULL is its faithful representation (see POSTGRESQL_MIGRATION.md §5).
+     *  - inventory_transactions.type: TransactionTypeEnum (Spatie\Enum) is
+     *    backed by integers (In=1, Out=2, Adjustment=3) and writes ->value,
+     *    but MySQL's enum column accepts that integer as a 1-based
+     *    positional index and silently stores/returns the matching string —
+     *    so a stray raw '1'/'2'/'3' in the source is converted to its label
+     *    here rather than widening the target CHECK to accept both forms.
      *
      * Everything else passes through unchanged — Laravel's query builder
      * already handles normal scalar-to-column binding correctly.
@@ -324,6 +330,15 @@ class CopyMysqlToPostgres extends Command
 
             if ($table === 'print_receipt_cache' && $column === 'status' && $value === '') {
                 $row[$column] = null;
+            }
+
+            if ($table === 'inventory_transactions' && $column === 'type') {
+                $row[$column] = match ((string) $value) {
+                    '1' => 'in',
+                    '2' => 'out',
+                    '3' => 'adjustment',
+                    default => $value,
+                };
             }
         }
 

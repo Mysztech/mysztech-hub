@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('outlet_variants', function (Blueprint $table) {
-           
+            $table->ulid('id')->primary();
             $table->foreignUlid('variant_id')->nullable()->constrained()->onDelete('cascade')->onUpdate('cascade')->comment('Foreign Key (pivot table)');
             $table->foreignUlid('outlet_id')->nullable()->constrained()->onDelete('cascade')->onUpdate('cascade')->comment('Foreign Key');
             $table->timestamps();
