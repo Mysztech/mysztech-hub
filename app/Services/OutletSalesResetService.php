@@ -31,6 +31,27 @@ class OutletSalesResetService
     ];
 
     /**
+     * Count what a reset would affect, without deleting or modifying anything.
+     * Used to show the admin what they're about to wipe before they confirm.
+     *
+     * @return array<string, int>
+     */
+    public function preview(Outlet $outlet): array
+    {
+        $shiftIds = Shift::withoutGlobalScopes()->where('outlet_id', $outlet->id)->pluck('id');
+
+        return [
+            'receipts' => Receipt::withoutGlobalScopes()->where('outlet_id', $outlet->id)->count(),
+            'sales' => Sale::withoutGlobalScopes()->where('outlet_id', $outlet->id)->count(),
+            'shifts' => $shiftIds->count(),
+            'cash_drawer_logs' => CashDrawerLog::withoutGlobalScopes()->whereIn('shift_id', $shiftIds)->count(),
+            'print_receipt_cache' => PrintReceiptCache::withoutGlobalScopes()->where('outlet_id', $outlet->id)->count(),
+            'deleted_sale_items' => DeletedSaleItem::withoutGlobalScopes()->where('outlet_id', $outlet->id)->count(),
+            'inventory_transactions' => $this->saleCausedInventoryTransactionsQuery($outlet)->count(),
+        ];
+    }
+
+    /**
      * Delete an outlet's sales, receipts, shifts and related cash/print/audit
      * records, then reverse the stock impact of the deleted sales while
      * leaving manual stock movements (receiving, damage, count, transfer,
@@ -41,14 +62,14 @@ class OutletSalesResetService
     public function reset(Outlet $outlet): array
     {
         return DB::transaction(function () use ($outlet) {
-            $shiftIds = Shift::where('outlet_id', $outlet->id)->pluck('id');
+            $shiftIds = Shift::withoutGlobalScopes()->where('outlet_id', $outlet->id)->pluck('id');
 
-            $cashDrawerLogsDeleted = CashDrawerLog::whereIn('shift_id', $shiftIds)->delete();
-            $printCacheDeleted = PrintReceiptCache::where('outlet_id', $outlet->id)->delete();
-            $deletedSaleItemsDeleted = DeletedSaleItem::where('outlet_id', $outlet->id)->delete();
-            $salesDeleted = Sale::where('outlet_id', $outlet->id)->delete();
-            $receiptsDeleted = Receipt::where('outlet_id', $outlet->id)->delete();
-            $shiftsDeleted = Shift::where('outlet_id', $outlet->id)->delete();
+            $cashDrawerLogsDeleted = CashDrawerLog::withoutGlobalScopes()->whereIn('shift_id', $shiftIds)->delete();
+            $printCacheDeleted = PrintReceiptCache::withoutGlobalScopes()->where('outlet_id', $outlet->id)->delete();
+            $deletedSaleItemsDeleted = DeletedSaleItem::withoutGlobalScopes()->where('outlet_id', $outlet->id)->delete();
+            $salesDeleted = Sale::withoutGlobalScopes()->where('outlet_id', $outlet->id)->delete();
+            $receiptsDeleted = Receipt::withoutGlobalScopes()->where('outlet_id', $outlet->id)->delete();
+            $shiftsDeleted = Shift::withoutGlobalScopes()->where('outlet_id', $outlet->id)->delete();
 
             $inventoryTransactionsDeleted = $this->reverseInventoryImpact($outlet);
 
@@ -71,12 +92,7 @@ class OutletSalesResetService
      */
     private function reverseInventoryImpact(Outlet $outlet): int
     {
-        $query = InventoryTransaction::where('outlet_id', $outlet->id)
-            ->where('type', 'out')
-            ->where(function ($q) {
-                $q->whereNull('reason')
-                    ->orWhereNotIn('reason', self::MANUAL_STOCK_OUT_REASONS);
-            });
+        $query = $this->saleCausedInventoryTransactionsQuery($outlet);
 
         $affectedInventoryIds = (clone $query)->distinct()->pluck('inventory_id')->filter();
 
@@ -89,9 +105,21 @@ class OutletSalesResetService
         return $deletedCount;
     }
 
+    private function saleCausedInventoryTransactionsQuery(Outlet $outlet)
+    {
+        return InventoryTransaction::withoutGlobalScopes()
+            ->where('outlet_id', $outlet->id)
+            ->where('type', 'out')
+            ->where(function ($q) {
+                $q->whereNull('reason')
+                    ->orWhereNotIn('reason', self::MANUAL_STOCK_OUT_REASONS);
+            });
+    }
+
     private function resyncInventoryOutlet(string $inventoryId, string $outletId): void
     {
-        $pivot = InventoryOutlet::where('inventory_id', $inventoryId)
+        $pivot = InventoryOutlet::withoutGlobalScopes()
+            ->where('inventory_id', $inventoryId)
             ->where('outlet_id', $outletId)
             ->first();
 
@@ -99,7 +127,8 @@ class OutletSalesResetService
             return;
         }
 
-        $latestTransaction = InventoryTransaction::where('inventory_id', $inventoryId)
+        $latestTransaction = InventoryTransaction::withoutGlobalScopes()
+            ->where('inventory_id', $inventoryId)
             ->where('outlet_id', $outletId)
             ->whereNotNull('stock_after')
             ->orderByDesc('performed_at')

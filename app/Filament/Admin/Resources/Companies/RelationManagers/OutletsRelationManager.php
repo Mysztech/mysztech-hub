@@ -13,6 +13,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
+use Illuminate\Support\HtmlString;
 
 class OutletsRelationManager extends RelationManager
 {
@@ -60,10 +61,44 @@ class OutletsRelationManager extends RelationManager
             ->filters([])
             ->headerActions([])
             ->recordActions([
-                EditAction::make(),
+                // EditAction::make(),
+                $this->viewSalesDataAction(),
                 $this->resetSalesAction(),
             ])
             ->toolbarActions([]);
+    }
+
+    protected function viewSalesDataAction(): Action
+    {
+        return Action::make('viewSalesData')
+            ->label('View')
+            ->icon('heroicon-o-eye')
+            ->color('gray')
+            ->modalHeading(fn(Outlet $record) => 'Sales Data for ' . $record->name)
+            ->modalDescription(function (Outlet $record, OutletSalesResetService $service) {
+                $counts = $service->preview($record);
+
+                $labels = [
+                    'receipts' => 'Receipts',
+                    'sales' => 'Open/In-Progress Sales',
+                    'shifts' => 'Shifts',
+                    'cash_drawer_logs' => 'Cash Drawer Logs',
+                    'print_receipt_cache' => 'Print Receipt Cache',
+                    'deleted_sale_items' => 'Deleted Sale Item Records (audit log)',
+                    'inventory_transactions' => 'Sale-Caused Inventory Transactions (stock will be reversed)',
+                ];
+
+                $items = collect($labels)
+                    ->map(fn(string $label, string $key) => '<li><span class="font-medium">' . e($label) . ':</span> ' . e((string) ($counts[$key] ?? 0)) . '</li>')
+                    ->implode('');
+
+                return new HtmlString(
+                    'This is what "Reset Sales" would delete or adjust for this outlet. Nothing has been changed yet.'
+                    . '<ul class="mt-2 list-disc pl-5 space-y-1">' . $items . '</ul>'
+                );
+            })
+            ->modalSubmitAction(false)
+            ->modalCancelActionLabel('Close');
     }
 
     protected function resetSalesAction(): Action
