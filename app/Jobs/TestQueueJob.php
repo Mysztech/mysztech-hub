@@ -20,19 +20,19 @@ class TestQueueJob implements ShouldQueue
 
     protected $testId;
     protected $message;
-    protected $delay;
+    protected $delaySeconds;
 
     /**
      * Create a new job instance.
      */
-    public function __construct($testId, $message = 'Test Queue Job', $delay = 0)
+    public function __construct($testId, $message = 'Test Queue Job', $delaySeconds = 0)
     {
         $this->testId = $testId;
         $this->message = $message;
-        $this->delay = $delay;
+        $this->delaySeconds = $delaySeconds;
 
-        if ($delay > 0) {
-            $this->delay($delay);
+        if ($delaySeconds > 0) {
+            $this->delay($delaySeconds);
         }
     }
 

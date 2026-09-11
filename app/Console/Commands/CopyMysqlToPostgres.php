@@ -13,9 +13,15 @@ use Throwable;
  * managed PaaS) where a separate pgloader container cannot be launched and
  * the databases are not reachable from outside the platform.
  *
- * Run "php artisan db:pg-constraints drop" before this, and
- * "php artisan db:pg-constraints restore" after — this command does not
- * touch constraints itself.
+ * Foreign keys are handled automatically around the load: "db:pg-constraints
+ * dump" + "drop" run first (so the load isn't blocked by ordering or
+ * orphans), then "restore" runs last — in a finally block, so it still runs
+ * even if a table fails partway through, and the target is never left
+ * without its constraints because a manual follow-up step got skipped.
+ * dump/drop are skipped when the target currently has no constraints (e.g.
+ * a fresh database) since there is nothing to snapshot yet; restore then
+ * falls back to whatever dump was last saved to disk. Use
+ * --skip-constraints to manage them yourself instead.
  *
  * Aborts on the first table that fails, on purpose: a partially loaded
  * database must never be mistaken for a complete one. Re-run from scratch
@@ -28,7 +34,8 @@ class CopyMysqlToPostgres extends Command
                             {--target=pgsql : Target connection}
                             {--chunk=2000 : Rows per batch}
                             {--only= : Comma separated table names to copy (default: all)}
-                            {--no-truncate : Do not truncate target tables first — they must already be empty}';
+                            {--no-truncate : Do not truncate target tables first — they must already be empty}
+                            {--skip-constraints : Do not touch foreign keys — caller is responsible for db:pg-constraints drop/restore}';
 
     protected $description = 'Copy all data from MySQL to PostgreSQL with plain SQL (no pgloader/Docker required)';
 
@@ -65,38 +72,99 @@ class CopyMysqlToPostgres extends Command
         $this->info('Copying '.count($tables).' table(s) from ['.$this->source.'] to ['.$this->target.'].');
         $this->newLine();
 
+        $manageConstraints = ! $this->option('skip-constraints');
+        $droppedConstraints = false;
+
+        if ($manageConstraints) {
+            $droppedConstraints = $this->dropConstraintsIfAny();
+        }
+
         $started = microtime(true);
         $totalRows = 0;
         $totalTables = count($tables);
+        $result = self::SUCCESS;
 
-        foreach ($tables as $i => $table) {
-            $progress = '['.($i + 1).'/'.$totalTables.']';
+        try {
+            foreach ($tables as $i => $table) {
+                $progress = '['.($i + 1).'/'.$totalTables.']';
 
-            try {
-                $rows = $this->copyTable($table, $chunkSize, $progress);
-                $totalRows += $rows;
-                $this->line('  '.str_pad($progress, 10).str_pad($table, 40).' '.number_format($rows).' row(s)');
-            } catch (Throwable $e) {
-                // Stop rather than continue to the next table: a database
-                // that is half-copied must never be reported as migrated.
-                $this->newLine();
-                $this->error("FAILED on table [{$table}] {$progress}: ".$e->getMessage());
-                $this->error('Stopped. No further tables were copied. Fix the cause and re-run from scratch.');
+                try {
+                    $rows = $this->copyTable($table, $chunkSize, $progress);
+                    $totalRows += $rows;
+                    $this->line('  '.str_pad($progress, 10).str_pad($table, 40).' '.number_format($rows).' row(s)');
+                } catch (Throwable $e) {
+                    // Stop rather than continue to the next table: a database
+                    // that is half-copied must never be reported as migrated.
+                    $this->newLine();
+                    $this->error("FAILED on table [{$table}] {$progress}: ".$e->getMessage());
+                    $this->error('Stopped. No further tables were copied. Fix the cause and re-run from scratch.');
 
-                return self::FAILURE;
+                    $result = self::FAILURE;
+
+                    return $result;
+                }
             }
+
+            $this->newLine();
+            $this->components->info('Resetting sequences');
+            $this->resetSequences();
+
+            $elapsed = round(microtime(true) - $started, 1);
+            $this->newLine();
+            $this->info("Done: {$totalRows} row(s) across ".count($tables)." table(s) in {$elapsed}s.");
+
+            return $result;
+        } finally {
+            // Runs even on failure/abort above: a target left with no
+            // foreign keys because a manual restore step was forgotten is
+            // exactly the bug this whole block exists to prevent.
+            if ($manageConstraints && $droppedConstraints) {
+                $this->newLine();
+                $this->restoreConstraints();
+            } elseif ($manageConstraints) {
+                $this->line('No constraints were dropped (target had none to snapshot) — skipping restore. Run "php artisan db:pg-constraints restore" manually if a dump exists.');
+            } else {
+                $this->line('--skip-constraints: run "php artisan db:pg-constraints restore" yourself when ready.');
+            }
+
+            $this->line('Then: php artisan db:verify-migration.');
+        }
+    }
+
+    /**
+     * Dumps then drops the target's current foreign keys, so the bulk load
+     * below is not blocked by insertion order or pre-existing orphans.
+     * Skipped when the target has none — a fresh/empty database has nothing
+     * to snapshot, and "dump" would only fail loudly for no reason.
+     */
+    private function dropConstraintsIfAny(): bool
+    {
+        $count = DB::connection($this->target)->selectOne("
+            SELECT count(*) AS c
+            FROM pg_constraint con
+            JOIN pg_class rel ON rel.oid = con.conrelid
+            JOIN pg_namespace nsp ON nsp.oid = rel.relnamespace
+            WHERE con.contype = 'f' AND nsp.nspname = 'public'
+        ")->c;
+
+        if ($count == 0) {
+            $this->line('No foreign keys currently on the target — nothing to dump/drop.');
+
+            return false;
         }
 
+        $this->components->info("Dumping and dropping {$count} foreign key(s) on [{$this->target}]");
+        $this->call('db:pg-constraints', ['action' => 'dump', '--connection' => $this->target]);
+        $this->call('db:pg-constraints', ['action' => 'drop', '--connection' => $this->target]);
         $this->newLine();
-        $this->components->info('Resetting sequences');
-        $this->resetSequences();
 
-        $elapsed = round(microtime(true) - $started, 1);
-        $this->newLine();
-        $this->info("Done: {$totalRows} row(s) across ".count($tables)." table(s) in {$elapsed}s.");
-        $this->line('Next: php artisan db:pg-constraints restore, then php artisan db:verify-migration.');
+        return true;
+    }
 
-        return self::SUCCESS;
+    private function restoreConstraints(): void
+    {
+        $this->components->info("Restoring foreign key(s) on [{$this->target}]");
+        $this->call('db:pg-constraints', ['action' => 'restore', '--connection' => $this->target]);
     }
 
     /**

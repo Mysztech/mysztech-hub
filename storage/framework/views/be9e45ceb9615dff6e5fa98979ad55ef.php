@@ -1,1 +1,0 @@
-<div data-user-id="<?php echo e(auth()->id()); ?>" data-route-name="<?php echo e(Route::currentRouteName()); ?>"</div><?php /**PATH D:\Projects\MHub\mts-pos-system-v2\storage\framework\views/1a9b16c922fa91b2c8c6cafcb7268f4a.blade.php ENDPATH**/ ?>
