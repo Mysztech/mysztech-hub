@@ -62,14 +62,14 @@ class OutletSalesResetService
     public function reset(Outlet $outlet): array
     {
         return DB::transaction(function () use ($outlet) {
-            $shiftIds = Shift::where('outlet_id', $outlet->id)->pluck('id');
+            $shiftIds = Shift::withoutGlobalScopes()->where('outlet_id', $outlet->id)->pluck('id');
 
-            $cashDrawerLogsDeleted = CashDrawerLog::whereIn('shift_id', $shiftIds)->delete();
-            $printCacheDeleted = PrintReceiptCache::where('outlet_id', $outlet->id)->delete();
-            $deletedSaleItemsDeleted = DeletedSaleItem::where('outlet_id', $outlet->id)->delete();
-            $salesDeleted = Sale::where('outlet_id', $outlet->id)->delete();
-            $receiptsDeleted = Receipt::where('outlet_id', $outlet->id)->delete();
-            $shiftsDeleted = Shift::where('outlet_id', $outlet->id)->delete();
+            $cashDrawerLogsDeleted = CashDrawerLog::withoutGlobalScopes()->whereIn('shift_id', $shiftIds)->delete();
+            $printCacheDeleted = PrintReceiptCache::withoutGlobalScopes()->where('outlet_id', $outlet->id)->delete();
+            $deletedSaleItemsDeleted = DeletedSaleItem::withoutGlobalScopes()->where('outlet_id', $outlet->id)->delete();
+            $salesDeleted = Sale::withoutGlobalScopes()->where('outlet_id', $outlet->id)->delete();
+            $receiptsDeleted = Receipt::withoutGlobalScopes()->where('outlet_id', $outlet->id)->delete();
+            $shiftsDeleted = Shift::withoutGlobalScopes()->where('outlet_id', $outlet->id)->delete();
 
             $inventoryTransactionsDeleted = $this->reverseInventoryImpact($outlet);
 
@@ -107,7 +107,8 @@ class OutletSalesResetService
 
     private function saleCausedInventoryTransactionsQuery(Outlet $outlet)
     {
-        return InventoryTransaction::where('outlet_id', $outlet->id)
+        return InventoryTransaction::withoutGlobalScopes()
+            ->where('outlet_id', $outlet->id)
             ->where('type', 'out')
             ->where(function ($q) {
                 $q->whereNull('reason')
@@ -117,7 +118,8 @@ class OutletSalesResetService
 
     private function resyncInventoryOutlet(string $inventoryId, string $outletId): void
     {
-        $pivot = InventoryOutlet::where('inventory_id', $inventoryId)
+        $pivot = InventoryOutlet::withoutGlobalScopes()
+            ->where('inventory_id', $inventoryId)
             ->where('outlet_id', $outletId)
             ->first();
 
@@ -125,7 +127,8 @@ class OutletSalesResetService
             return;
         }
 
-        $latestTransaction = InventoryTransaction::where('inventory_id', $inventoryId)
+        $latestTransaction = InventoryTransaction::withoutGlobalScopes()
+            ->where('inventory_id', $inventoryId)
             ->where('outlet_id', $outletId)
             ->whereNotNull('stock_after')
             ->orderByDesc('performed_at')
