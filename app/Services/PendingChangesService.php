@@ -575,7 +575,7 @@ class PendingChangesService extends Controller
                     }
                 }
 
-                if (is_array($keys)) {
+                if (is_array($keys) && $this->isValidCompositeKeyMap($keys)) {
                     // Use the composite keys from model_id to find an existing record
                     foreach ($keys as $key => $value) {
                         $query->where($key, $value);
@@ -683,6 +683,29 @@ class PendingChangesService extends Controller
         return false;
     }
 
+    /**
+     * A composite key map (decoded from model_id) is only usable to build a
+     * where() clause per key if every key is a real, non-empty column name.
+     * A blank/empty key compiles to a literal `""` identifier in Postgres --
+     * a syntax error, not a graceful "not found" -- so treat that as invalid
+     * and let the caller fall back to matching by foreign keys in the data
+     * instead of handing it to the query builder.
+     */
+    protected function isValidCompositeKeyMap($keys): bool
+    {
+        if (empty($keys)) {
+            return false;
+        }
+
+        foreach ($keys as $key => $value) {
+            if (! is_string($key) || $key === '' || is_array($value)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     protected function handleUpdate($modelClass, $modelId, $data)
     {
         try {
@@ -725,7 +748,7 @@ class PendingChangesService extends Controller
                     $keys = $modelId;
                 }
 
-                if (is_array($keys)) {
+                if (is_array($keys) && $this->isValidCompositeKeyMap($keys)) {
                     // Use where clauses for each key in the composite key
                     $query = $modelClass::withoutGlobalScopes();
                     foreach ($keys as $key => $value) {
@@ -861,7 +884,7 @@ class PendingChangesService extends Controller
                     $keys = $modelId;
                 }
 
-                if (is_array($keys)) {
+                if (is_array($keys) && $this->isValidCompositeKeyMap($keys)) {
                     // Use where clauses for each key in the composite key
                     // lockForUpdate() serializes concurrent deletes of the same row: a
                     // second request blocks here until the first commits, then finds no
