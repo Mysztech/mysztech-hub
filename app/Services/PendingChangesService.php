@@ -294,7 +294,19 @@ class PendingChangesService extends Controller
 
                             $processedChanges[] = $processedChange;
                         }
-                    } catch (Exception $e) {
+                    } catch (Throwable $e) {
+                        // Catch Throwable (not just Exception) so PHP errors (TypeError,
+                        // Error, ArgumentCountError, etc.) thrown deep inside handleCreate/
+                        // handleUpdate/handleDelete are attributed to this specific change
+                        // instead of escaping the loop and falling into the generic
+                        // "id: null, model_name: unknown" handler further down.
+                        Log::error('Error processing pending change: '.$e->getMessage(), [
+                            'id' => $change['id'] ?? null,
+                            'modelName' => $change['model_name'] ?? 'unknown',
+                            'modelId' => $change['model_id'] ?? 0,
+                            'operation' => $change['operation'] ?? 'unknown',
+                        ]);
+
                         // Add failed change to errors array with consistent structure
                         $errors[] = [
                             'id' => $change['id'] ?? null,
@@ -552,8 +564,10 @@ class PendingChangesService extends Controller
                     return $newModel;
                 }
             }
-        } catch (Exception $e) {
-            // Log the error for debugging
+        } catch (Throwable $e) {
+            // Catch Throwable, not just Exception -- a PHP Error (TypeError, Error,
+            // ArgumentCountError, etc.) here would otherwise skip this log entirely
+            // and escape uncaught up to the generic outer handler.
             Log::error('Error in handleCreate: '.$e->getMessage(), [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
@@ -626,7 +640,7 @@ class PendingChangesService extends Controller
                     $keys = $modelId;
                 }
 
-                if (is_array($keys) && $this->isValidCompositeKeyMap($keys)) {
+                if (is_array($keys)) {
                     // Use where clauses for each key in the composite key
                     $query = $modelClass::withoutGlobalScopes();
                     foreach ($keys as $key => $value) {
@@ -733,8 +747,10 @@ class PendingChangesService extends Controller
 
                 return $model;
             }
-        } catch (Exception $e) {
-            // Log the error for debugging
+        } catch (Throwable $e) {
+            // Catch Throwable, not just Exception -- a PHP Error (TypeError, Error,
+            // ArgumentCountError, etc.) here would otherwise skip this log entirely
+            // and escape uncaught up to the generic outer handler.
             Log::error('Error in handleUpdate: '.$e->getMessage(), [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
@@ -798,7 +814,7 @@ class PendingChangesService extends Controller
 
                 return $model->delete();
             }
-        } catch (Exception $e) {
+        } catch (Throwable $e) {
             // Laravel normalizes unique-constraint violations into
             // UniqueConstraintViolationException regardless of driver (MySQL error
             // 1062 "Duplicate entry", Postgres SQLSTATE 23505 "duplicate key value
