@@ -51,6 +51,38 @@ class CloseShiftService
     }
 
     /**
+     * Re-derives the sales summary and cash reconciliation figures for a
+     * shift that is already closed, from its current receipts/cash
+     * movements. Keeps the previously recorded actual cash count as-is and
+     * only recomputes the figures derived from other data.
+     */
+    public function recalculate(Shift $shift): Shift
+    {
+        return DB::transaction(function () use ($shift) {
+            $summary = $this->buildSummary($shift);
+
+            $expectedCash = round(
+                (float) $shift->starting_cash
+                    + $summary['cash_payments']
+                    - $summary['cash_refunds']
+                    + $summary['paid_in']
+                    - $summary['paid_out'],
+                2
+            );
+
+            $shift->update([
+                'expected_cash' => $expectedCash,
+                'short_cash' => round((float) $shift->actual_cash - $expectedCash, 2),
+                'cash_payments' => $summary['cash_payments'],
+                'cash_refunds' => $summary['cash_refunds'],
+                'sales_summary_json' => $summary['sales_summary_json'],
+            ]);
+
+            return $shift->fresh();
+        });
+    }
+
+    /**
      * @return array{cash_payments: float, cash_refunds: float, paid_in: float, paid_out: float, sales_summary_json: array}
      */
     private function buildSummary(Shift $shift): array
