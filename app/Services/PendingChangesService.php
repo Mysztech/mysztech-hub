@@ -488,12 +488,20 @@ class PendingChangesService extends Controller
                     }
                 }
 
-                if (is_array($keys)) {
+                if (is_array($keys) && $this->isValidCompositeKeyMap($keys)) {
                     // Use the composite keys from model_id to find an existing record
                     foreach ($keys as $key => $value) {
                         $query->where($key, $value);
                     }
                 } else {
+                    if (is_array($keys)) {
+                        Log::warning('Malformed composite pivot key on create, falling back to foreign-key matching', [
+                            'modelClass' => $modelClass,
+                            'modelId' => $modelId,
+                            'keys' => $keys,
+                        ]);
+                    }
+
                     // Fallback to using foreign keys in the data
                     $foreignKeyPattern = '/_id$/';
 
@@ -574,8 +582,14 @@ class PendingChangesService extends Controller
                 'data' => $data,
             ]);
 
-            // Re-throw the exception to be caught by the main try-catch block
-            throw $e;
+            // Wrap with the model and id so the sync response is self-explanatory
+            // even if this escapes to the generic outer error handler instead of
+            // being attributed to this specific change.
+            throw new \RuntimeException(
+                sprintf('Failed to create %s (id: %s): %s', $modelClass, $this->describeModelId($modelId), $e->getMessage()),
+                0,
+                $e
+            );
         }
     }
 
@@ -596,6 +610,43 @@ class PendingChangesService extends Controller
         }
 
         return false;
+    }
+
+    /**
+     * A composite key map (decoded from model_id) is only usable to build a
+     * where() clause per key if every key is a real, non-empty column name.
+     * A blank/empty key compiles to a literal `""` identifier in Postgres --
+     * a syntax error, not a graceful "not found" -- so treat that as invalid
+     * and let the caller fall back to matching by foreign keys in the data
+     * instead of handing it to the query builder.
+     */
+    protected function isValidCompositeKeyMap($keys): bool
+    {
+        if (empty($keys)) {
+            return false;
+        }
+
+        foreach ($keys as $key => $value) {
+            if (! is_string($key) || $key === '' || is_array($value)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Render a model_id for inclusion in an error message. Composite pivot
+     * keys arrive as arrays, so render those as JSON instead of triggering
+     * PHP's "Array to string conversion" notice.
+     */
+    protected function describeModelId($modelId): string
+    {
+        if (is_string($modelId) || is_numeric($modelId)) {
+            return (string) $modelId;
+        }
+
+        return json_encode($modelId) ?: 'unknown';
     }
 
     protected function handleUpdate($modelClass, $modelId, $data)
@@ -640,7 +691,7 @@ class PendingChangesService extends Controller
                     $keys = $modelId;
                 }
 
-                if (is_array($keys)) {
+                if (is_array($keys) && $this->isValidCompositeKeyMap($keys)) {
                     // Use where clauses for each key in the composite key
                     $query = $modelClass::withoutGlobalScopes();
                     foreach ($keys as $key => $value) {
@@ -674,6 +725,17 @@ class PendingChangesService extends Controller
                         return null;
                     }
                 } else {
+                    if (is_array($keys)) {
+                        // A blank/invalid key would compile to a literal `""` column
+                        // identifier and blow up with a SQL syntax error -- fall back
+                        // to matching by foreign keys in the data instead.
+                        Log::warning('Malformed composite pivot key on update, falling back to foreign-key matching', [
+                            'modelClass' => $modelClass,
+                            'modelId' => $modelId,
+                            'keys' => $keys,
+                        ]);
+                    }
+
                     // model_id wasn't a JSON-encoded composite key (e.g. it's a plain
                     // delimited string like "{inventory_id}_{outlet_id}"). Fall back to
                     // locating the row using the foreign keys present in the payload,
@@ -757,8 +819,14 @@ class PendingChangesService extends Controller
                 'data' => $data,
             ]);
 
-            // Re-throw the exception to be caught by the main try-catch block
-            throw $e;
+            // Wrap with the model and id so the sync response is self-explanatory
+            // even if this escapes to the generic outer error handler instead of
+            // being attributed to this specific change.
+            throw new \RuntimeException(
+                sprintf('Failed to update %s (id: %s): %s', $modelClass, $this->describeModelId($modelId), $e->getMessage()),
+                0,
+                $e
+            );
         }
     }
 
@@ -778,7 +846,7 @@ class PendingChangesService extends Controller
                     $keys = $modelId;
                 }
 
-                if (is_array($keys)) {
+                if (is_array($keys) && $this->isValidCompositeKeyMap($keys)) {
                     // Use where clauses for each key in the composite key
                     // lockForUpdate() serializes concurrent deletes of the same row: a
                     // second request blocks here until the first commits, then finds no
@@ -798,6 +866,14 @@ class PendingChangesService extends Controller
 
                     return $model->delete();
                 } else {
+                    if (is_array($keys)) {
+                        Log::warning('Malformed composite pivot key on delete, treating as already-deleted', [
+                            'modelClass' => $modelClass,
+                            'modelId' => $modelId,
+                            'keys' => $keys,
+                        ]);
+                    }
+
                     // If the model_id format is invalid, still consider it a success
                     // since we can't find a model to delete anyway
                     return true;
@@ -841,8 +917,14 @@ class PendingChangesService extends Controller
                 'modelId' => $modelId,
             ]);
 
-            // Re-throw the exception to be caught by the main try-catch block
-            throw $e;
+            // Wrap with the model and id so the sync response is self-explanatory
+            // even if this escapes to the generic outer error handler instead of
+            // being attributed to this specific change.
+            throw new \RuntimeException(
+                sprintf('Failed to delete %s (id: %s): %s', $modelClass, $this->describeModelId($modelId), $e->getMessage()),
+                0,
+                $e
+            );
         }
     }
 
