@@ -784,6 +784,23 @@ class PendingChangesService extends Controller
                     return true;
                 }
 
+                // Check if it's already tracked in deleted_models to prevent 1062 exception
+                // which dooms the DB::transaction even if caught!
+                $deletedModelClass = config('deleted-models.model', \Spatie\DeletedModels\Models\DeletedModel::class);
+                if (class_exists($deletedModelClass) && method_exists($model, 'deleteWithoutKeeping')) {
+                    $alreadyTracked = $deletedModelClass::where('model', $model->getMorphClass())
+                        ->where('key', $model->getKey())
+                        ->exists();
+                        
+                    if ($alreadyTracked) {
+                        Log::info('Deletion already tracked in deleted_models, using deleteWithoutKeeping to prevent 1062 constraint violation.', [
+                            'modelClass' => $modelClass,
+                            'modelId' => $modelId,
+                        ]);
+                        return $model->deleteWithoutKeeping();
+                    }
+                }
+
                 return $model->delete();
             }
         } catch (Exception $e) {
