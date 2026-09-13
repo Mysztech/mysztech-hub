@@ -35,6 +35,17 @@ class FileAccessController extends Controller
         return response()->file($filepath);
     }
 
+    public function onlineOrderingServe($path)
+    {
+        $filepath = Storage::disk("online_ordering")->path($path);
+
+        if (!file_exists($filepath)) {
+            abort(404);
+        }
+
+        return response()->file($filepath);
+    }
+
     public function debugReportServe($path)
     {
         $filepath = Storage::disk("debug_report")->path($path);

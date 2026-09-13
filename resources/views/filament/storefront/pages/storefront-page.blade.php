@@ -161,7 +161,7 @@
                                         <div class="mb-6 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-2xl border border-gray-100 dark:border-gray-700 text-center">
                                             <p class="font-bold text-gray-900 dark:text-white mb-1">Scan to Pay</p>
                                             <p class="text-sm text-gray-500 mb-4">Please scan the QR code to make your payment of <strong>RM {{ number_format($total, 2) }}</strong> before placing the order.</p>
-                                            <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($setting->qr_payment_image) }}" alt="Payment QR Code" class="w-full max-w-[200px] mx-auto rounded-xl border border-gray-200 shadow-sm">
+                                            <img src="{{ \Illuminate\Support\Facades\Storage::disk('online_ordering')->url($setting->qr_payment_image) }}" alt="Payment QR Code" class="w-full max-w-[200px] mx-auto rounded-xl border border-gray-200 shadow-sm">
                                         </div>
                                     @endif
 

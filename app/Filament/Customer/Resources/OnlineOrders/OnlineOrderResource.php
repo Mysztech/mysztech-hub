@@ -89,7 +89,7 @@ class OnlineOrderResource extends Resource
                 ->modalHeading('Payment Receipt')
                 ->modalSubmitAction(false)
                 ->modalCancelActionLabel('Close')
-                ->modalContent(fn (OnlineOrder $record) => new HtmlString('<img src="'.Storage::disk('public')->url($record->payment_receipt).'" alt="Receipt" class="w-full rounded-lg">')),
+                ->modalContent(fn (OnlineOrder $record) => new HtmlString('<img src="'.Storage::disk('online_ordering')->url($record->payment_receipt).'" alt="Receipt" class="w-full rounded-lg">')),
         ])->toolbarActions([]);
     }
 

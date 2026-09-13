@@ -68,6 +68,14 @@ return [
             'throw' => false,
         ],
 
+        'online_ordering' => [
+            'driver' => 'local',
+            'root' => storage_path('app'),
+            'url' => env('APP_URL') . '/img/online-ordering/serve',
+            'visibility' => 'public',
+            'throw' => false,
+        ],
+
         'slideshow' => [
             'driver' => 'local',
             'root' => storage_path('app'),

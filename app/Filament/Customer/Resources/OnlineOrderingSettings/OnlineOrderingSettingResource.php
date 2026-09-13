@@ -89,7 +89,7 @@ class OnlineOrderingSettingResource extends Resource
                     ->imageResizeTargetWidth('1080')
                     ->imageResizeTargetHeight('1080')
                     ->imageCropAspectRatio('1:1')
-                    ->disk('public')
+                    ->disk('online_ordering')
                     ->label('Payment QR Code Image')
                     ->helperText('Upload a QR code (e.g. DuitNow) for customers to scan and pay before placing their order.'),
             ]),

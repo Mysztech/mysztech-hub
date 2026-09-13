@@ -84,7 +84,7 @@ class StorefrontPage extends Page implements HasForms
                 ->label('Payment Receipt (Optional)')
                 ->image()
                 ->directory(fn () => $this->setting->outlet->company_id . '/online-ordering-receipts')
-                ->disk('public')
+                ->disk('online_ordering')
                 ->maxSize(5120)
                 ->helperText('Upload a screenshot of your payment receipt if you paid via QR code.');
         }
