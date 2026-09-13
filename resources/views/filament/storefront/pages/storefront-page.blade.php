@@ -161,13 +161,11 @@
                                         <div class="mb-6 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-2xl border border-gray-100 dark:border-gray-700 text-center">
                                             <p class="font-bold text-gray-900 dark:text-white mb-1">Scan to Pay</p>
                                             <p class="text-sm text-gray-500 mb-4">Please scan the QR code to make your payment of <strong>RM {{ number_format($total, 2) }}</strong> before placing the order.</p>
-                                            <a href="{{ \Illuminate\Support\Facades\Storage::disk('online_ordering')->url($setting->qr_payment_image) }}" download="Payment_QR.png" class="block max-w-[200px] mx-auto hover:opacity-80 transition group relative">
-                                                <img src="{{ \Illuminate\Support\Facades\Storage::disk('online_ordering')->url($setting->qr_payment_image) }}" alt="Payment QR Code" class="w-full rounded-xl border border-gray-200 shadow-sm">
-                                                <div class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 bg-black/40 rounded-xl transition">
-                                                    <x-filament::icon icon="heroicon-o-arrow-down-tray" class="w-8 h-8 text-white" />
-                                                </div>
+                                            <img src="{{ \Illuminate\Support\Facades\Storage::disk('online_ordering')->url($setting->qr_payment_image) }}" alt="Payment QR Code" class="w-full max-w-[200px] mx-auto rounded-xl border border-gray-200 shadow-sm mb-3">
+                                            <a href="{{ \Illuminate\Support\Facades\Storage::disk('online_ordering')->url($setting->qr_payment_image) }}" download="Payment_QR.png" class="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold bg-white dark:bg-gray-700 text-gray-700 dark:text-white border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-600 transition shadow-sm">
+                                                <x-filament::icon icon="heroicon-o-arrow-down-tray" class="w-4 h-4" />
+                                                Download QR Code
                                             </a>
-                                            <p class="text-xs text-gray-400 mt-2">Tap to download QR code</p>
                                         </div>
                                     @endif
 
