@@ -33,6 +33,12 @@ class PendingChangesService extends Controller
     protected array $afterProcessCallbacks = [];
 
     /**
+     * Cache of real boolean column names per table, populated once per table
+     * for the lifetime of this request/service instance.
+     */
+    protected array $booleanColumnsCache = [];
+
+    /**
      * Set a custom success message
      */
     public function setSuccessMessage(?string $message): self
@@ -188,6 +194,66 @@ class PendingChangesService extends Controller
 
             return $data;
         }
+    }
+
+    /**
+     * Coerce values destined for real boolean columns into a representation
+     * the active DB driver can actually store.
+     *
+     * The mobile app sends booleans as plain 1/0 (ints or numeric strings),
+     * which MySQL's tinyint(1) accepts as-is. Postgres has no implicit or
+     * assignment cast from integer to boolean, and this connection runs with
+     * PDO::ATTR_EMULATE_PREPARES enabled (see config/database.php -- needed
+     * for connection poolers), which makes PDO embed int-bound values as bare
+     * unquoted numeric literals. An unquoted `1` is unambiguously typed as
+     * `integer` in SQL, and integer -> boolean has no cast, so it fails with
+     * "column ... is of type boolean but expression is of type integer".
+     * A quoted string literal like 'true'/'false' is untyped and Postgres's
+     * boolean input parser accepts it from context, so string values must be
+     * used for Postgres while other drivers keep the native int.
+     */
+    protected function normalizeBooleanColumns(string $modelClass, array $data): array
+    {
+        if (empty($data)) {
+            return $data;
+        }
+
+        try {
+            $modelInstance = new $modelClass;
+            $connection = $modelInstance->getConnection();
+            $tableName = $modelInstance->getTable();
+            $driver = $connection->getDriverName();
+
+            if (! array_key_exists($tableName, $this->booleanColumnsCache)) {
+                $booleanColumns = [];
+
+                foreach ($connection->getSchemaBuilder()->getColumns($tableName) as $column) {
+                    if (in_array(strtolower($column['type_name']), ['bool', 'boolean'], true)) {
+                        $booleanColumns[] = $column['name'];
+                    }
+                }
+
+                $this->booleanColumnsCache[$tableName] = $booleanColumns;
+            }
+
+            foreach ($this->booleanColumnsCache[$tableName] as $column) {
+                if (! array_key_exists($column, $data) || $data[$column] === null) {
+                    continue;
+                }
+
+                $boolValue = filter_var($data[$column], FILTER_VALIDATE_BOOLEAN);
+
+                $data[$column] = $driver === 'pgsql'
+                    ? ($boolValue ? 'true' : 'false')
+                    : ($boolValue ? 1 : 0);
+            }
+        } catch (Exception $e) {
+            // If we can't inspect the schema, log a warning and leave the
+            // data untouched rather than failing the whole change.
+            Log::warning("Could not normalize boolean columns for model {$modelClass}: ".$e->getMessage());
+        }
+
+        return $data;
     }
 
     /**
@@ -480,6 +546,10 @@ class PendingChangesService extends Controller
             // Sanitize data to only include columns that exist in the database/model
             $data = $this->sanitizeData($modelClass, $data);
 
+            // Coerce 1/0 sent for real boolean columns into a value the active
+            // DB driver can store (see normalizeBooleanColumns() docblock)
+            $data = $this->normalizeBooleanColumns($modelClass, $data);
+
             if ($this->isPivotModel($modelClass)) {
                 // For pivot models, we need to check if a record with the same composite keys already exists
                 $query = $modelClass::withoutGlobalScopes();
@@ -681,6 +751,10 @@ class PendingChangesService extends Controller
 
             // Sanitize data to only include columns that exist in the database/model
             $data = $this->sanitizeData($modelClass, $data);
+
+            // Coerce 1/0 sent for real boolean columns into a value the active
+            // DB driver can store (see normalizeBooleanColumns() docblock)
+            $data = $this->normalizeBooleanColumns($modelClass, $data);
 
             // Log sanitized data
             // Log::debug('handleUpdate after sanitization:', [
