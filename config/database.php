@@ -100,6 +100,14 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Native (server-side) prepared statements don't survive being
+            // handed to a different backend by a connection pooler, which
+            // serverless/pooled Postgres providers do between statements --
+            // that mismatch surfaces as bogus, unrelated-looking SQL errors.
+            // Emulated prepares keep the statement entirely client-side.
+            'options' => [
+                PDO::ATTR_EMULATE_PREPARES => true,
+            ],
         ],
 
         /*
@@ -123,6 +131,9 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_PG_SOURCE_SSLMODE', env('DB_SSLMODE', 'prefer')),
+            'options' => [
+                PDO::ATTR_EMULATE_PREPARES => true,
+            ],
         ],
 
         'sqlsrv' => [

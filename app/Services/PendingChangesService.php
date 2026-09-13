@@ -356,6 +356,15 @@ class PendingChangesService extends Controller
                 null
             );
         } catch (Throwable $th) {
+            // Reaching here means the exception escaped every per-change
+            // try/catch inside the loop (those log their own context) --
+            // it happened outside a single change's scope, e.g. during the
+            // outer transaction's own commit/rollback. Without this, that
+            // class of failure left zero trace in the logs.
+            Log::error('Unhandled error in processPendingChanges: '.$th->getMessage(), [
+                'exception' => $th,
+            ]);
+
             // Create a generic error entry with consistent structure
             $errorEntry = [
                 'id' => null,
