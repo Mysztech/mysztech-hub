@@ -5,12 +5,18 @@ namespace App\Filament\Customer\Resources\OnlineOrders;
 use App\Filament\Customer\Resources\OnlineOrders\Pages\ListOnlineOrders;
 use App\Models\OnlineOrder;
 use App\Services\OnlineOrdering\OnlineOrderWorkflow;
-use Filament\Actions\Action;
+use Filament\Tables\Actions\Action;
+use Filament\Tables\Actions\ViewAction;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
+use Filament\Schemas\Components\TextEntry;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\RepeatableEntry;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\HtmlString;
 
 class OnlineOrderResource extends Resource
 {
@@ -25,6 +31,32 @@ class OnlineOrderResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([]);
+    }
+
+    public static function infolist(Schema $schema): Schema
+    {
+        return $schema
+            ->components([
+                Section::make('Order Details')->schema([
+                    TextEntry::make('order_number'),
+                    TextEntry::make('status')->badge(),
+                    TextEntry::make('fulfillment_type'),
+                    TextEntry::make('total_amount')->money('MYR'),
+                    TextEntry::make('remarks'),
+                ])->columns(2),
+                Section::make('Customer Details')->schema([
+                    TextEntry::make('customer_name'),
+                    TextEntry::make('customer_phone'),
+                    TextEntry::make('customer_email'),
+                ])->columns(3),
+                Section::make('Items')->schema([
+                    RepeatableEntry::make('items')->schema([
+                        TextEntry::make('item_name')->label('Item'),
+                        TextEntry::make('quantity'),
+                        TextEntry::make('price')->money('MYR'),
+                    ])->columns(3)
+                ])
+            ]);
     }
 
     public static function table(Table $table): Table
@@ -43,11 +75,21 @@ class OnlineOrderResource extends Resource
                 OnlineOrder::READY, OnlineOrder::COMPLETED, OnlineOrder::CANCELLED,
             ], ['Submitted', 'Accepted', 'Preparing', 'Ready', 'Completed', 'Cancelled'])),
         ])->recordActions([
+            ViewAction::make(),
             self::transitionAction('accept', 'Accept', OnlineOrder::ACCEPTED, 'success'),
             self::transitionAction('prepare', 'Preparing', OnlineOrder::PREPARING, 'warning'),
             self::transitionAction('ready', 'Ready', OnlineOrder::READY, 'info'),
             self::transitionAction('complete', 'Collected', OnlineOrder::COMPLETED, 'success'),
             self::transitionAction('cancel', 'Cancel', OnlineOrder::CANCELLED, 'danger')->requiresConfirmation(),
+            Action::make('view_receipt')
+                ->label('View Receipt')
+                ->icon('heroicon-o-document-text')
+                ->color('info')
+                ->visible(fn (OnlineOrder $record) => !empty($record->payment_receipt))
+                ->modalHeading('Payment Receipt')
+                ->modalSubmitAction(false)
+                ->modalCancelActionLabel('Close')
+                ->modalContent(fn (OnlineOrder $record) => new HtmlString('<img src="'.Storage::disk('public')->url($record->payment_receipt).'" alt="Receipt" class="w-full rounded-lg">')),
         ])->toolbarActions([]);
     }
 

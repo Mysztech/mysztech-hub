@@ -14,7 +14,7 @@ class OnlineOrderingSetting extends Model
 
     protected $fillable = [
         'id', 'outlet_id', 'slug', 'is_enabled', 'accepting_orders', 'fulfillment_modes',
-        'minimum_order_amount', 'next_order_number', 'categories', 'items',
+        'minimum_order_amount', 'next_order_number', 'categories', 'items', 'qr_payment_image',
     ];
 
     protected function casts(): array

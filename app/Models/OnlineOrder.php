@@ -27,7 +27,7 @@ class OnlineOrder extends Model
 
     protected $fillable = [
         'id', 'company_id', 'outlet_id', 'customer_id', 'sale_id', 'receipt_id', 'order_number',
-        'public_token', 'idempotency_key', 'source', 'status', 'payment_status', 'payment_method',
+        'public_token', 'idempotency_key', 'source', 'status', 'payment_status', 'payment_method', 'payment_receipt',
         'fulfillment_type', 'customer_name', 'customer_phone', 'customer_email', 'remarks',
         'scheduled_for', 'subtotal', 'discount_amount', 'tax_amount',
         'total_amount', 'fulfillment_snapshot', 'accepted_at', 'ready_at',

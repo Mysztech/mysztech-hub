@@ -31,7 +31,23 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
                 
                 <!-- Left Column: Menu -->
-                <div class="lg:col-span-8 xl:col-span-8 space-y-12">
+                <div class="lg:col-span-8 xl:col-span-8">
+                    
+                    <!-- Category Tabs -->
+                    <div class="sticky top-0 z-30 bg-gray-50/90 dark:bg-gray-950/90 backdrop-blur-md py-4 border-b border-gray-200 dark:border-gray-800 -mx-4 px-4 sm:mx-0 sm:px-0 sm:-mx-0 sm:rounded-t-2xl mb-8 overflow-x-auto whitespace-nowrap hide-scrollbar shadow-sm">
+                        <div class="flex gap-2">
+                            <button type="button" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" class="px-5 py-2 rounded-full bg-primary-600 text-white font-bold text-sm transition hover:bg-primary-700 shadow-sm">
+                                All Items
+                            </button>
+                            @foreach($groupedMenu as $categoryName => $items)
+                                <button type="button" onclick="document.getElementById('category-{{ Str::slug($categoryName) }}').scrollIntoView({behavior: 'smooth'})" class="px-5 py-2 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-medium text-sm text-gray-700 dark:text-gray-300 transition hover:border-primary-500 hover:text-primary-600 shadow-sm">
+                                    {{ $categoryName }}
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="space-y-12">
                     
                     @forelse($groupedMenu as $categoryName => $items)
                         <div id="category-{{ Str::slug($categoryName) }}" class="scroll-mt-24">
@@ -81,6 +97,7 @@
                             <p class="text-gray-500 mt-2">There are currently no items available to order.</p>
                         </div>
                     @endforelse
+                    </div>
                 </div>
 
                 <!-- Right Column: Cart & Checkout -->
@@ -140,6 +157,14 @@
                                         {{ $this->form }}
                                     </div>
 
+                                    @if($setting->qr_payment_image)
+                                        <div class="mb-6 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-2xl border border-gray-100 dark:border-gray-700 text-center">
+                                            <p class="font-bold text-gray-900 dark:text-white mb-1">Scan to Pay</p>
+                                            <p class="text-sm text-gray-500 mb-4">Please scan the QR code to make your payment of <strong>RM {{ number_format($total, 2) }}</strong> before placing the order.</p>
+                                            <img src="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($setting->qr_payment_image) }}" alt="Payment QR Code" class="w-full max-w-[200px] mx-auto rounded-xl border border-gray-200 shadow-sm">
+                                        </div>
+                                    @endif
+
                                     <x-filament::button
                                         type="submit"
                                         color="primary"
@@ -180,6 +205,13 @@
     @endif
     
     <style>
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
         .custom-scrollbar::-webkit-scrollbar {
             width: 4px;
         }

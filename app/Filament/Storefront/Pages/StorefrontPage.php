@@ -9,8 +9,9 @@ use Illuminate\Support\Str;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Schemas\Schema;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\FileUpload;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Http;
 
@@ -61,23 +62,35 @@ class StorefrontPage extends Page implements HasForms
     
     public function form(Schema $form): Schema
     {
+        $components = [
+            TextInput::make('name')
+                ->required()
+                ->maxLength(120),
+            TextInput::make('phone')
+                ->required()
+                ->tel()
+                ->maxLength(40),
+            TextInput::make('email')
+                ->email()
+                ->maxLength(255),
+            Textarea::make('remarks')
+                ->label('Notes')
+                ->placeholder('Allergies, pickup note, etc.')
+                ->maxLength(500),
+        ];
+
+        if ($this->setting && $this->setting->qr_payment_image) {
+            $components[] = FileUpload::make('payment_receipt')
+                ->label('Payment Receipt (Optional)')
+                ->image()
+                ->directory(fn () => $this->setting->outlet->company_id . '/online-ordering-receipts')
+                ->disk('public')
+                ->maxSize(5120)
+                ->helperText('Upload a screenshot of your payment receipt if you paid via QR code.');
+        }
+
         return $form
-            ->components([
-                TextInput::make('name')
-                    ->required()
-                    ->maxLength(120),
-                TextInput::make('phone')
-                    ->required()
-                    ->tel()
-                    ->maxLength(40),
-                TextInput::make('email')
-                    ->email()
-                    ->maxLength(255),
-                Textarea::make('remarks')
-                    ->label('Notes')
-                    ->placeholder('Allergies, pickup note, etc.')
-                    ->maxLength(500),
-            ])
+            ->components($components)
             ->statePath('data');
     }
 
@@ -155,6 +168,7 @@ class StorefrontPage extends Page implements HasForms
                 'email' => $payload['email'] ?? null,
             ],
             'remarks' => $payload['remarks'] ?? null,
+            'payment_receipt' => $payload['payment_receipt'] ?? null,
             'items' => $this->cart,
         ];
         

@@ -42,6 +42,7 @@ class OnlineOrderService
                 'customer_phone' => $payload['customer']['phone'],
                 'customer_email' => $payload['customer']['email'] ?? null,
                 'remarks' => $payload['remarks'] ?? null,
+                'payment_receipt' => $payload['payment_receipt'] ?? null,
                 'scheduled_for' => $payload['scheduled_for'] ?? null,
                 'subtotal' => $quote['subtotal'],
                 'tax_amount' => $quote['tax_amount'],

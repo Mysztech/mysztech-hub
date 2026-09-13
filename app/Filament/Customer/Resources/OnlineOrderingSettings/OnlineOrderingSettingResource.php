@@ -12,6 +12,7 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
@@ -72,6 +73,25 @@ class OnlineOrderingSettingResource extends Resource
                     ->options(fn () => Item::all()->pluck('name', 'id'))
                     ->searchable()
                     ->helperText('Select specific items to show.'),
+            ]),
+            Section::make('Payment Information')->schema([
+                FileUpload::make('qr_payment_image')
+                    ->image()
+                    ->downloadable()
+                    ->panelLayout('grid')
+                    ->openable()
+                    ->imageEditor()
+                    ->visibility('public')
+                    ->directory(fn () => auth()->user()->staff->company_id . '/online-ordering-qr')
+                    ->imageResizeMode('cover')
+                    ->imageEditorViewportWidth('1080')
+                    ->imageEditorViewportHeight('1080')
+                    ->imageResizeTargetWidth('1080')
+                    ->imageResizeTargetHeight('1080')
+                    ->imageCropAspectRatio('1:1')
+                    ->disk('public')
+                    ->label('Payment QR Code Image')
+                    ->helperText('Upload a QR code (e.g. DuitNow) for customers to scan and pay before placing their order.'),
             ]),
         ]);
     }
