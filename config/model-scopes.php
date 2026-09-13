@@ -86,6 +86,12 @@ return [
         \App\Models\PredefinedOrder::class => [
             \App\Models\Scopes\OutletScope::class,
         ],
+        \App\Models\OnlineOrderingSetting::class => [
+            \App\Models\Scopes\OutletScope::class,
+        ],
+        \App\Models\OnlineOrder::class => [
+            \App\Models\Scopes\OutletScope::class,
+        ],
 
          \App\Models\InventoryOutlet::class => [
             \App\Models\Scopes\OutletScope::class,

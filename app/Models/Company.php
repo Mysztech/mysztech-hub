@@ -43,6 +43,11 @@ class Company extends Model
         return $this->hasMany(Outlet::class);
     }
 
+    public function onlineOrders(): HasMany
+    {
+        return $this->hasMany(OnlineOrder::class);
+    }
+
     public function staffs(): HasMany
     {
         return $this->hasMany(Staff::class);

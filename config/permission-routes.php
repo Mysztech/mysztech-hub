@@ -77,6 +77,9 @@ return [
             'filament.customer.resources.features.index',
             'filament.customer.resources.open-orders.index',
             'filament.customer.resources.open-orders.list',
+            'filament.customer.resources.online-ordering-settings.index',
+            'filament.customer.resources.online-ordering-settings.create',
+            'filament.customer.resources.online-ordering-settings.edit',
         ],
 
         PermissionEnum::ManageDepartmentPrinter()->value => [
@@ -93,6 +96,7 @@ return [
             'filament.customer.resources.modifiers.index',
             'filament.customer.resources.modifiers.create',
             'filament.customer.resources.modifiers.edit',
+            'filament.customer.resources.online-orders.index',
         ],
         PermissionEnum::ManagePaymentType()->value => [
             'filament.customer.resources.payment-types.index',
@@ -133,6 +137,10 @@ return [
             'filament.customer.resources.role-groups.index',
             'filament.customer.resources.role-groups.create',
             'filament.customer.resources.role-groups.edit',
+            'filament.customer.resources.online-orders.index',
+            'filament.customer.resources.online-ordering-settings.index',
+            'filament.customer.resources.online-ordering-settings.create',
+            'filament.customer.resources.online-ordering-settings.edit',
         ],
     ],
 ];

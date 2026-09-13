@@ -78,8 +78,9 @@
     74 => 'App\\Providers\\AppServiceProvider',
     75 => 'App\\Providers\\Filament\\AdminPanelProvider',
     76 => 'App\\Providers\\Filament\\CustomerPanelProvider',
-    77 => 'App\\Providers\\PendingChangesServiceProvider',
-    78 => 'App\\Providers\\ObserverServiceProvider',
+    77 => 'App\\Providers\\Filament\\StorefrontPanelProvider',
+    78 => 'App\\Providers\\PendingChangesServiceProvider',
+    79 => 'App\\Providers\\ObserverServiceProvider',
   ),
   'eager' => 
   array (
@@ -144,8 +145,9 @@
     58 => 'App\\Providers\\AppServiceProvider',
     59 => 'App\\Providers\\Filament\\AdminPanelProvider',
     60 => 'App\\Providers\\Filament\\CustomerPanelProvider',
-    61 => 'App\\Providers\\PendingChangesServiceProvider',
-    62 => 'App\\Providers\\ObserverServiceProvider',
+    61 => 'App\\Providers\\Filament\\StorefrontPanelProvider',
+    62 => 'App\\Providers\\PendingChangesServiceProvider',
+    63 => 'App\\Providers\\ObserverServiceProvider',
   ),
   'deferred' => 
   array (

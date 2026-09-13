@@ -98,6 +98,16 @@ class Outlet extends Model
         return $this->hasMany(Receipt::class);
     }
 
+    public function onlineOrderingSetting(): HasOne
+    {
+        return $this->hasOne(OnlineOrderingSetting::class);
+    }
+
+    public function onlineOrders(): HasMany
+    {
+        return $this->hasMany(OnlineOrder::class);
+    }
+
     public function sales(): HasMany
     {
         return $this->hasMany(Sale::class);

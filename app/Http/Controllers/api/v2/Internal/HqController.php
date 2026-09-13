@@ -35,6 +35,10 @@ class HqController extends Controller
     {
         $perPage = $this->directoryPerPage($request);
         $outlets = Outlet::query()
+            ->with([
+                'division:id,name',
+                'city:id,name',
+            ])
             ->when($request->query('updated_since'), fn (Builder $query, string $updatedSince) => $query->where('updated_at', '>', $updatedSince))
             ->orderBy('id')
             ->paginate($perPage);
@@ -46,7 +50,9 @@ class HqController extends Controller
             'address' => $outlet->address,
             'postcode' => $outlet->postcode,
             'world_division_id' => $outlet->world_division_id,
+            'world_division_name' => $outlet->division?->name,
             'world_city_id' => $outlet->world_city_id,
+            'world_city_name' => $outlet->city?->name,
             'is_active' => true,
             'updated_at' => $outlet->updated_at?->toIso8601String(),
         ]);

@@ -38,6 +38,11 @@ class Customer extends Model
         return $this->hasMany(Receipt::class);
     }
 
+    public function onlineOrders()
+    {
+        return $this->hasMany(OnlineOrder::class);
+    }
+
     public function city(): BelongsTo
     {
         return $this->belongsTo(City::class, 'world_city_id');
