@@ -68,7 +68,7 @@ class CustomerPanelProvider extends PanelProvider
             // ->registration(Register::class)
             ->databaseNotifications()
             ->sidebarCollapsibleOnDesktop()
-            ->favicon(asset('images/favicon.png'))
+            ->favicon(asset('images/mysztech-core-icon.png'))
             ->brandLogo(asset('images/logo_horizontal_dark.png'))
             ->darkModeBrandLogo(asset('images/logo_horizontal.png'))
             ->brandLogoHeight('2.8rem')
