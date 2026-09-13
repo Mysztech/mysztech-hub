@@ -6,7 +6,7 @@
             </div>
         </x-filament::section>
     @else
-        <div class="max-w-7xl mx-auto pb-12 w-full">
+        <div class="max-w-7xl mx-auto pb-32 lg:pb-12 w-full">
             
             <!-- Cover / Outlet Info -->
             <div class="mb-8 bg-white dark:bg-gray-900 rounded-3xl p-6 lg:p-10 shadow-sm border border-gray-100 dark:border-gray-800 relative overflow-hidden">
@@ -84,7 +84,7 @@
                 </div>
 
                 <!-- Right Column: Cart & Checkout -->
-                <div class="lg:col-span-4 xl:col-span-4 sticky top-24 z-10">
+                <div id="mobile-cart-section" class="lg:col-span-4 xl:col-span-4 sticky top-24 z-10 scroll-mt-24">
                     <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl shadow-sm overflow-hidden flex flex-col">
                         
                         <div class="p-6 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 flex items-center gap-3">
@@ -155,6 +155,27 @@
                     </div>
                 </div>
             </div>
+        </div>
+    @endif
+
+    <!-- Mobile Sticky Floating Cart Bar -->
+    @if(!empty($cart))
+        <div class="lg:hidden fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 p-4 shadow-[0_-10px_15px_-3px_rgba(0,0,0,0.1)] z-50 flex justify-between items-center pb-safe">
+            <div class="flex flex-col cursor-pointer" onclick="document.getElementById('mobile-cart-section').scrollIntoView({behavior: 'smooth'})">
+                <div class="flex items-center gap-2 text-primary-600 dark:text-primary-400">
+                    <x-filament::icon icon="heroicon-o-shopping-bag" class="w-6 h-6" />
+                    <span class="font-bold text-lg">{{ collect($cart)->sum('quantity') }} items</span>
+                </div>
+                <span class="text-sm font-extrabold text-gray-900 dark:text-white">RM {{ number_format($total, 2) }}</span>
+            </div>
+            <x-filament::button
+                color="primary"
+                size="lg"
+                class="shadow-md"
+                onclick="document.getElementById('mobile-cart-section').scrollIntoView({behavior: 'smooth'})"
+            >
+                Checkout
+            </x-filament::button>
         </div>
     @endif
     

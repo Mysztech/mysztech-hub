@@ -12,9 +12,27 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Khsing\World\Models\Country;
+use Khsing\World\Models\Division;
 
 class HqController extends Controller
 {
+    public function divisions(Request $request): JsonResponse
+    {
+        $perPage = $this->directoryPerPage($request);
+        $countryIds = Country::query()->where('code', 'MY')->pluck('id');
+        $divisions = Division::query()
+            ->whereIn('country_id', $countryIds)
+            ->orderBy('name')
+            ->paginate($perPage);
+
+        return $this->paginated($divisions, fn (Division $division) => [
+            'id' => $division->id,
+            'name' => $division->name,
+            'code' => $division->code,
+        ]);
+    }
+
     public function companies(Request $request): JsonResponse
     {
         $perPage = $this->directoryPerPage($request);

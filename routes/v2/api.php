@@ -75,6 +75,7 @@ use Illuminate\Support\Facades\Route;
 // middleware('auth.apikey')->
 Route::prefix('v2')->name('v2.')->group(function () {
     Route::prefix('internal/hq')->middleware('hq.service-key')->group(function () {
+        Route::get('directory/divisions', [HqController::class, 'divisions']);
         Route::get('directory/companies', [HqController::class, 'companies']);
         Route::get('directory/outlets', [HqController::class, 'outlets']);
         Route::get('reports/overview', [HqController::class, 'overview']);
