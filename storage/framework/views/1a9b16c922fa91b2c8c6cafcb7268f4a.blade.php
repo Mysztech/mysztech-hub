@@ -1,0 +1,1 @@
+<div data-user-id="{{ auth()->id() }}" data-route-name="{{ Route::currentRouteName() }}"</div>
