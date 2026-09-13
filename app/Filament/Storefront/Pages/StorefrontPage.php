@@ -34,6 +34,7 @@ class StorefrontPage extends Page implements HasForms
     
     public $setting;
     public $menu;
+    public $groupedMenu = [];
     public $total = 0;
 
     public function mount($slug)
@@ -45,6 +46,11 @@ class StorefrontPage extends Page implements HasForms
         
         if ($this->setting) {
             $this->menu = collect($catalog->menu($this->setting));
+            
+            // Group the menu by category
+            $this->groupedMenu = $this->menu->groupBy(function ($item) {
+                return $item['category'] ? $item['category']['name'] : 'Uncategorized';
+            })->toArray();
             
             // Set page title to outlet name
             static::$title = 'Order from ' . $this->setting->outlet->name;

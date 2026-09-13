@@ -6,120 +6,171 @@
             </div>
         </x-filament::section>
     @else
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <!-- Left Column: Menu -->
-            <div class="lg:col-span-2 space-y-6">
-                
-                @if(!$setting->accepting_orders)
-                    <div class="bg-warning-50 border border-warning-200 text-warning-800 px-4 py-3 rounded-xl shadow-sm flex items-center gap-3">
-                        <x-filament::icon icon="heroicon-o-exclamation-triangle" class="w-5 h-5 text-warning-500" />
-                        <span>Sorry, we are currently not accepting new orders.</span>
-                    </div>
-                @else
-                    <div class="bg-info-50 border border-info-200 text-info-800 px-4 py-3 rounded-xl shadow-sm flex items-center gap-3">
-                        <x-filament::icon icon="heroicon-o-information-circle" class="w-5 h-5 text-info-500" />
-                        <span>Payment is collected at pickup.</span>
-                    </div>
-                @endif
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    @foreach($menu as $item)
-                        <x-filament::section>
-                            <div class="flex justify-between items-start gap-4 h-full">
-                                <div class="flex-1">
-                                    <h3 class="font-bold text-lg leading-tight mb-1">{{ $item['name'] }}</h3>
-                                    <p class="text-primary-600 font-semibold mb-2">RM {{ number_format($item['price'], 2) }}</p>
-                                    @if($item['description'])
-                                        <p class="text-sm text-gray-500 line-clamp-2">{{ $item['description'] }}</p>
-                                    @endif
-                                </div>
-                                <div class="flex-shrink-0 flex flex-col items-end gap-2">
-                                    @if($item['image_url'])
-                                        <img src="{{ $item['image_url'] }}" alt="{{ $item['name'] }}" class="w-20 h-20 object-cover rounded-lg shadow-sm border border-gray-100">
-                                    @endif
-                                    
-                                    <x-filament::button
-                                        size="sm"
-                                        color="primary"
-                                        icon="heroicon-m-plus"
-                                        wire:click="addToCart('{{ $item['id'] }}')"
-                                        :disabled="!$setting->accepting_orders"
-                                    >
-                                        Add
-                                    </x-filament::button>
-                                </div>
-                            </div>
-                        </x-filament::section>
-                    @endforeach
+        <div class="max-w-7xl mx-auto pb-12 w-full">
+            
+            <!-- Cover / Outlet Info -->
+            <div class="mb-8 bg-white dark:bg-gray-900 rounded-3xl p-6 lg:p-10 shadow-sm border border-gray-100 dark:border-gray-800 relative overflow-hidden">
+                <div class="relative z-10">
+                    <h1 class="text-3xl lg:text-5xl font-extrabold tracking-tight mb-2">{{ $setting->outlet->name }}</h1>
+                    <p class="text-gray-500 dark:text-gray-400 text-lg max-w-2xl">{{ $setting->outlet->description ?? $setting->outlet->full_address }}</p>
+                    
+                    @if(!$setting->accepting_orders)
+                        <div class="mt-4 inline-flex bg-warning-50 border border-warning-200 text-warning-800 px-4 py-2 rounded-lg shadow-sm items-center gap-2">
+                            <x-filament::icon icon="heroicon-o-exclamation-triangle" class="w-5 h-5 text-warning-500" />
+                            <span class="font-medium">Not accepting orders at the moment.</span>
+                        </div>
+                    @else
+                        <div class="mt-4 inline-flex bg-info-50 border border-info-200 text-info-800 px-4 py-2 rounded-lg shadow-sm items-center gap-2">
+                            <x-filament::icon icon="heroicon-o-information-circle" class="w-5 h-5 text-info-500" />
+                            <span class="font-medium">Payment collected at pickup.</span>
+                        </div>
+                    @endif
                 </div>
             </div>
 
-            <!-- Right Column: Cart & Checkout -->
-            <div class="space-y-6">
-                <x-filament::section>
-                    <x-slot name="heading">
-                        <div class="flex items-center gap-2">
-                            <x-filament::icon icon="heroicon-o-shopping-bag" class="w-5 h-5" />
-                            <span>Your Order</span>
-                        </div>
-                    </x-slot>
-
-                    @if(empty($cart))
-                        <div class="text-center py-8 text-gray-400 flex flex-col items-center">
-                            <x-filament::icon icon="heroicon-o-shopping-cart" class="w-12 h-12 mb-3 opacity-20" />
-                            <p>Your cart is empty</p>
-                        </div>
-                    @else
-                        <div class="space-y-4 mb-6">
-                            @foreach($cart as $index => $cartItem)
-                                @php
-                                    $menuItem = $menu->firstWhere('id', $cartItem['item_id']);
-                                @endphp
-                                @if($menuItem)
-                                    <div class="flex justify-between items-center bg-gray-50 dark:bg-gray-900 rounded-lg p-3">
-                                        <div class="flex-1">
-                                            <p class="font-medium text-sm">{{ $menuItem['name'] }}</p>
-                                            <p class="text-xs text-gray-500">RM {{ number_format($menuItem['price'], 2) }}</p>
-                                        </div>
-                                        <div class="flex items-center gap-3">
-                                            <button type="button" wire:click="updateQuantity({{ $index }}, -1)" class="w-7 h-7 rounded-full bg-white dark:bg-gray-800 border shadow-sm flex items-center justify-center text-gray-600 hover:bg-gray-100 transition">
-                                                <x-filament::icon icon="heroicon-m-minus" class="w-4 h-4" />
-                                            </button>
-                                            <span class="font-semibold w-4 text-center text-sm">{{ $cartItem['quantity'] }}</span>
-                                            <button type="button" wire:click="updateQuantity({{ $index }}, 1)" class="w-7 h-7 rounded-full bg-white dark:bg-gray-800 border shadow-sm flex items-center justify-center text-gray-600 hover:bg-gray-100 transition">
-                                                <x-filament::icon icon="heroicon-m-plus" class="w-4 h-4" />
-                                            </button>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                
+                <!-- Left Column: Menu -->
+                <div class="lg:col-span-8 xl:col-span-8 space-y-12">
+                    
+                    @forelse($groupedMenu as $categoryName => $items)
+                        <div id="category-{{ Str::slug($categoryName) }}" class="scroll-mt-24">
+                            <h2 class="text-2xl font-bold mb-6 text-gray-900 dark:text-white border-b border-gray-200 dark:border-gray-800 pb-2">
+                                {{ $categoryName }}
+                            </h2>
+                            
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:gap-6">
+                                @foreach($items as $item)
+                                    <!-- Product Card -->
+                                    <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl overflow-hidden hover:shadow-lg hover:-translate-y-1 transition duration-300 flex flex-col h-full group">
+                                        @if($item['image_url'])
+                                            <div class="relative w-full h-48 bg-gray-100 dark:bg-gray-800 overflow-hidden">
+                                                <img src="{{ $item['image_url'] }}" alt="{{ $item['name'] }}" class="w-full h-full object-cover transition duration-500 group-hover:scale-105">
+                                            </div>
+                                        @endif
+                                        
+                                        <div class="p-5 flex flex-col flex-grow">
+                                            <div class="flex justify-between items-start gap-3 mb-2">
+                                                <h3 class="font-bold text-lg leading-snug text-gray-900 dark:text-white">{{ $item['name'] }}</h3>
+                                                <span class="font-semibold text-primary-600 bg-primary-50 dark:bg-primary-500/10 dark:text-primary-400 px-2 py-1 rounded-md text-sm whitespace-nowrap">RM {{ number_format($item['price'], 2) }}</span>
+                                            </div>
+                                            
+                                            @if($item['description'])
+                                                <p class="text-sm text-gray-500 dark:text-gray-400 line-clamp-2 mb-4">{{ $item['description'] }}</p>
+                                            @endif
+                                            
+                                            <div class="mt-auto pt-4">
+                                                <x-filament::button
+                                                    class="w-full"
+                                                    color="primary"
+                                                    wire:click="addToCart('{{ $item['id'] }}')"
+                                                    :disabled="!$setting->accepting_orders"
+                                                >
+                                                    Add
+                                                </x-filament::button>
+                                            </div>
                                         </div>
                                     </div>
-                                @endif
-                            @endforeach
+                                @endforeach
+                            </div>
                         </div>
+                    @empty
+                        <div class="text-center py-20 bg-white dark:bg-gray-900 rounded-3xl border border-gray-200 dark:border-gray-800">
+                            <x-filament::icon icon="heroicon-o-archive-box-x-mark" class="w-16 h-16 mx-auto text-gray-300 mb-4" />
+                            <h3 class="text-xl font-bold text-gray-900 dark:text-white">No items available</h3>
+                            <p class="text-gray-500 mt-2">There are currently no items available to order.</p>
+                        </div>
+                    @endforelse
+                </div>
+
+                <!-- Right Column: Cart & Checkout -->
+                <div class="lg:col-span-4 xl:col-span-4 sticky top-24 z-10">
+                    <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl shadow-sm overflow-hidden flex flex-col">
                         
-                        <div class="border-t border-gray-200 dark:border-gray-700 pt-4 mb-6">
-                            <div class="flex justify-between items-center text-lg font-bold">
-                                <span>Total</span>
-                                <span>RM {{ number_format($total, 2) }}</span>
+                        <div class="p-6 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 flex items-center gap-3">
+                            <div class="bg-primary-100 text-primary-600 p-2 rounded-xl">
+                                <x-filament::icon icon="heroicon-o-shopping-bag" class="w-6 h-6" />
                             </div>
+                            <h3 class="text-xl font-bold">Your Order</h3>
                         </div>
 
-                        <form wire:submit.prevent="checkout">
-                            {{ $this->form }}
+                        <div class="p-6">
+                            @if(empty($cart))
+                                <div class="text-center py-10 flex flex-col items-center">
+                                    <div class="bg-gray-100 dark:bg-gray-800 p-4 rounded-full mb-4">
+                                        <x-filament::icon icon="heroicon-o-shopping-cart" class="w-8 h-8 text-gray-400" />
+                                    </div>
+                                    <p class="text-gray-500 font-medium">Your cart is empty</p>
+                                </div>
+                            @else
+                                <div class="space-y-4 mb-6 max-h-[40vh] overflow-y-auto pr-2 custom-scrollbar">
+                                    @foreach($cart as $index => $cartItem)
+                                        @php
+                                            $menuItem = $menu->firstWhere('id', $cartItem['item_id']);
+                                        @endphp
+                                        @if($menuItem)
+                                            <div class="flex justify-between items-start group">
+                                                <div class="flex-1 pr-4">
+                                                    <p class="font-bold text-sm text-gray-900 dark:text-gray-100">{{ $menuItem['name'] }}</p>
+                                                    <p class="text-xs text-gray-500 font-medium mt-0.5">RM {{ number_format($menuItem['price'], 2) }}</p>
+                                                </div>
+                                                <div class="flex items-center gap-2 bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
+                                                    <button type="button" wire:click="updateQuantity({{ $index }}, -1)" class="w-7 h-7 rounded-md bg-white dark:bg-gray-700 shadow-sm flex items-center justify-center text-gray-600 dark:text-gray-200 hover:text-primary-600 transition">
+                                                        <x-filament::icon icon="heroicon-m-minus" class="w-4 h-4" />
+                                                    </button>
+                                                    <span class="font-bold w-4 text-center text-sm">{{ $cartItem['quantity'] }}</span>
+                                                    <button type="button" wire:click="updateQuantity({{ $index }}, 1)" class="w-7 h-7 rounded-md bg-white dark:bg-gray-700 shadow-sm flex items-center justify-center text-gray-600 dark:text-gray-200 hover:text-primary-600 transition">
+                                                        <x-filament::icon icon="heroicon-m-plus" class="w-4 h-4" />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        @endif
+                                    @endforeach
+                                </div>
+                                
+                                <div class="border-t border-dashed border-gray-200 dark:border-gray-700 pt-4 mb-6">
+                                    <div class="flex justify-between items-end">
+                                        <span class="text-gray-500 font-medium text-sm">Subtotal</span>
+                                        <span class="text-2xl font-extrabold text-gray-900 dark:text-white">RM {{ number_format($total, 2) }}</span>
+                                    </div>
+                                </div>
 
-                            <div class="mt-6">
-                                <x-filament::button
-                                    type="submit"
-                                    color="primary"
-                                    size="lg"
-                                    class="w-full"
-                                    :disabled="!$setting->accepting_orders"
-                                >
-                                    Place Order
-                                </x-filament::button>
-                            </div>
-                        </form>
-                    @endif
-                </x-filament::section>
+                                <form wire:submit.prevent="checkout">
+                                    <div class="mb-6">
+                                        {{ $this->form }}
+                                    </div>
+
+                                    <x-filament::button
+                                        type="submit"
+                                        color="primary"
+                                        size="xl"
+                                        class="w-full text-lg font-bold shadow-md"
+                                        :disabled="!$setting->accepting_orders"
+                                    >
+                                        Place Order
+                                    </x-filament::button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     @endif
+    
+    <style>
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #cbd5e1;
+            border-radius: 20px;
+        }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb {
+            background-color: #334155;
+        }
+    </style>
 </x-filament-panels::page>
