@@ -16,7 +16,6 @@ class PredefinedOrderController extends Controller
     public function list()
     {
         $take = request()->get('take', 10);
-        $search = request()->get('search', '');
         $lastSyncAt = request()->header('last-sync-at');
 
         try {
@@ -25,10 +24,6 @@ class PredefinedOrderController extends Controller
 
             if ($lastSyncAt) {
                 $query->where('updated_at', '>', $lastSyncAt);
-            }
-
-            if ($search !== '') {
-                $query->where('remarks', 'LIKE', '%'.$search.'%');
             }
 
             // Paginate the results
