@@ -24,9 +24,9 @@ class StorefrontPanelProvider extends PanelProvider
             ->id('storefront')
             ->path('order')
             ->topNavigation()
-            ->favicon(asset('images/favicon.png'))
-            ->brandLogo(asset('images/logo_horizontal_dark.png'))
-            ->darkModeBrandLogo(asset('images/logo_horizontal.png'))
+            ->favicon('/images/favicon.png')
+            ->brandLogo('/images/logo_horizontal_dark.png')
+            ->darkModeBrandLogo('/images/logo_horizontal.png')
             ->brandLogoHeight('2.8rem')
             ->maxContentWidth(Width::Full)
             ->colors([
