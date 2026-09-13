@@ -81,7 +81,8 @@ class StorefrontPage extends Page implements HasForms
 
         if ($this->setting && $this->setting->qr_payment_image) {
             $components[] = FileUpload::make('payment_receipt')
-                ->label('Payment Receipt (Optional)')
+                ->label('Payment Receipt (Required)')
+                ->required()
                 ->image()
                 ->directory(fn () => $this->setting->outlet->company_id . '/online-ordering-receipts')
                 ->disk('online_ordering')
