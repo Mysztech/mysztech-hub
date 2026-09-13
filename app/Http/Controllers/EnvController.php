@@ -17,7 +17,7 @@ class EnvController extends Controller
      * Show login form or environment variables based on authentication
      *
      * @param Request $request
-     * @return Response
+     * @return \Illuminate\Http\Response|\Illuminate\Http\RedirectResponse
      */
     public function showEnvVariables(Request $request)
     {
