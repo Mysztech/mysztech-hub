@@ -6,6 +6,7 @@ use App\Http\Controllers\DigitalReceiptController;
 use App\Http\Controllers\EmailTestController;
 use App\Http\Controllers\EnvController;
 use App\Http\Controllers\FileAccessController;
+use App\Http\Controllers\OnlineOrdering\OnlineOrderTrackingController;
 use App\Http\Controllers\PusherTestController;
 use App\Http\Controllers\QueueTestController;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +20,11 @@ Route::get('/privacy-policy', function () {
 })->name('privacy-policy');
 
 Route::redirect('laravel/login', '/login')->name('login');
+
+Route::get('/track-order/{publicToken}', [OnlineOrderTrackingController::class, 'show'])
+    ->where('publicToken', '[A-Za-z0-9]{48}')
+    ->middleware('throttle:online-order-tracking')
+    ->name('online-orders.track');
 
 Route::post('/contact', [ContactController::class, 'submit'])->name('contact.submit');
 

@@ -8,6 +8,34 @@ use Illuminate\Validation\ValidationException;
 
 class OnlineOrderWorkflow
 {
+    public function recordPayment(OnlineOrder $order, string $paymentStatus): OnlineOrder
+    {
+        if (! in_array($paymentStatus, [OnlineOrder::PAYMENT_PAID, OnlineOrder::PAYMENT_REJECTED], true)) {
+            throw ValidationException::withMessages(['payment_status' => 'The payment status is invalid.']);
+        }
+
+        return DB::transaction(function () use ($order, $paymentStatus) {
+            $locked = OnlineOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($locked->payment_status === $paymentStatus) {
+                return $locked->fresh(['items', 'events']);
+            }
+
+            $fromPaymentStatus = $locked->payment_status;
+            $locked->update(['payment_status' => $paymentStatus]);
+            $locked->events()->create([
+                'event' => 'payment_status_changed',
+                'actor_type' => auth()->check() ? 'staff' : 'system',
+                'actor_id' => auth()->id(),
+                'metadata' => [
+                    'from_payment_status' => $fromPaymentStatus,
+                    'to_payment_status' => $paymentStatus,
+                ],
+            ]);
+
+            return $locked->fresh(['items', 'events']);
+        });
+    }
+
     public function transition(OnlineOrder $order, string $toStatus, ?string $reason = null): OnlineOrder
     {
         return DB::transaction(function () use ($order, $toStatus, $reason) {

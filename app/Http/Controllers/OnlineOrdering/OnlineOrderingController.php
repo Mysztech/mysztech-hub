@@ -8,6 +8,7 @@ use App\Http\Requests\OnlineOrdering\QuoteOnlineOrderRequest;
 use App\Models\OnlineOrder;
 use App\Services\OnlineOrdering\OnlineCatalogService;
 use App\Services\OnlineOrdering\OnlineOrderService;
+use App\Support\OnlineOrdering\PublicOnlineOrderData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -61,29 +62,24 @@ class OnlineOrderingController extends Controller
 
     public function show(Request $request, string $publicToken): JsonResponse
     {
-        $order = OnlineOrder::query()->where('public_token', $publicToken)->with('items')->firstOrFail();
+        $order = OnlineOrder::query()
+            ->where('public_token', $publicToken)
+            ->with([
+                'outlet:id,name,address,phone_no',
+                'items:id,online_order_id,item_name,quantity,line_total',
+                'events:id,online_order_id,to_status,created_at',
+            ])
+            ->firstOrFail();
 
-        return response()->json(['data' => $this->orderData($order)]);
+        return response()
+            ->json(['data' => $this->orderData($order)])
+            ->header('Cache-Control', 'private, no-store')
+            ->header('Referrer-Policy', 'no-referrer')
+            ->header('X-Robots-Tag', 'noindex, nofollow');
     }
 
     private function orderData(OnlineOrder $order): array
     {
-        return [
-            'order_number' => $order->order_number,
-            'tracking_token' => $order->public_token,
-            'status' => $order->status,
-            'payment_status' => $order->payment_status,
-            'payment_method' => $order->payment_method,
-            'fulfillment_type' => $order->fulfillment_type,
-            'scheduled_for' => $order->scheduled_for?->toIso8601String(),
-            'subtotal' => (float) $order->subtotal,
-            'tax_amount' => (float) $order->tax_amount,
-            'total_amount' => (float) $order->total_amount,
-            'items' => $order->items->map(fn ($item) => [
-                'name' => $item->item_name, 'quantity' => (float) $item->quantity,
-                'line_total' => (float) $item->line_total, 'variant' => $item->variant_snapshot,
-                'modifiers' => $item->modifier_snapshot,
-            ])->values(),
-        ];
+        return (new PublicOnlineOrderData($order))->toArray();
     }
 }

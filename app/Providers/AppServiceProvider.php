@@ -58,6 +58,15 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->ip());
         });
 
+        RateLimiter::for('online-order-tracking', function (Request $request) {
+            $token = (string) $request->route('publicToken');
+
+            return [
+                Limit::perMinute(30)->by('online-order-tracking:token:'.$token),
+                Limit::perMinute(120)->by('online-order-tracking:ip:'.$request->ip()),
+            ];
+        });
+
         Gate::define('viewApiDocs', function (User $user) {
             return true;
         });

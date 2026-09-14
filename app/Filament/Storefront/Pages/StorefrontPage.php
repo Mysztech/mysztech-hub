@@ -183,16 +183,8 @@ class StorefrontPage extends Page implements HasForms
         try {
             $order = $orders->place($setting, $orderData, Str::uuid()->toString());
             
-            $this->cart = [];
-            $this->total = 0;
-            $this->form->fill();
-            
-            Notification::make()
-                ->title("Order {$order->order_number} confirmed")
-                ->body('Please collect your order at the store.')
-                ->success()
-                ->persistent()
-                ->send();
+            $this->redirectRoute('online-orders.track', ['publicToken' => $order->public_token], navigate: false);
+            return;
                 
         } catch (\Exception $e) {
             Notification::make()

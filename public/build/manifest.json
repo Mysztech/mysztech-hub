@@ -26,5 +26,11 @@
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true
+  },
+  "resources/js/online-order-tracking.js": {
+    "file": "assets/online-order-tracking-DVRRZeCi.js",
+    "name": "online-order-tracking",
+    "src": "resources/js/online-order-tracking.js",
+    "isEntry": true
   }
 }

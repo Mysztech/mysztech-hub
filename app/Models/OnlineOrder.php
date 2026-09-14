@@ -28,6 +28,12 @@ class OnlineOrder extends Model
 
     public const CANCELLED = 'cancelled';
 
+    public const PAYMENT_UNPAID = 'unpaid';
+
+    public const PAYMENT_PAID = 'paid';
+
+    public const PAYMENT_REJECTED = 'rejected';
+
     protected $fillable = [
         'id', 'company_id', 'outlet_id', 'customer_id', 'sale_id', 'receipt_id', 'order_number',
         'public_token', 'idempotency_key', 'source', 'status', 'payment_status', 'payment_method', 'payment_receipt',
