@@ -80,7 +80,19 @@ class CustomerPanelProvider extends PanelProvider
             ->resourceEditPageRedirect('index')
             ->spa(hasPrefetching: true)
             ->colors([
-                'primary' => Color::Blue,
+                'primary' => [
+                    50 => '#fff0e5',
+                    100 => '#ffddc5',
+                    200 => '#ffc19c',
+                    300 => '#ffa06a',
+                    400 => '#fe7933',
+                    500 => '#fc671e',
+                    600 => '#e05a18', // darker for light mode text
+                    700 => '#c4370a',
+                    800 => '#9b2b0e',
+                    900 => '#7c2510',
+                    950 => '#431005',
+                ],
                 'white' => '#FFFFFF',
                 'orange' => '#ff7c05',
                 'cyan' => Color::Cyan,
