@@ -7,32 +7,56 @@
         </x-filament::section>
     @else
         <div class="max-w-7xl mx-auto pb-32 lg:pb-12 w-full">
-            
-            <!-- Cover / Outlet Info -->
-            <div class="mb-8 bg-white dark:bg-gray-900 rounded-3xl p-6 lg:p-10 shadow-sm border border-gray-100 dark:border-gray-800 relative overflow-hidden">
-                <div class="relative z-10">
-                    <h1 class="text-3xl lg:text-5xl font-extrabold tracking-tight mb-2">{{ $setting->outlet->name }}</h1>
-                    <p class="text-gray-500 dark:text-gray-400 text-lg max-w-2xl">{{ $setting->outlet->description ?? $setting->outlet->full_address }}</p>
-                    
+
+            <!-- Storefront header -->
+            <header class="mb-6 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm sm:rounded-3xl dark:border-gray-800 dark:bg-gray-900">
+                <div class="relative overflow-hidden bg-primary-600 px-5 py-5 text-white sm:px-6 sm:py-7 lg:px-10 lg:py-9">
+                    <div class="absolute -right-12 -top-20 h-56 w-56 rounded-full bg-white/10"></div>
+                    <div class="absolute -bottom-28 right-24 h-56 w-56 rounded-full bg-black/5"></div>
+
+                    <div class="relative">
+                        <div class="min-w-0">
+                            <p class="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-white/75 sm:mb-2 sm:text-sm">Order online</p>
+                            <h1 class="text-2xl font-extrabold tracking-tight sm:text-3xl lg:text-4xl">{{ $setting->outlet->name }}</h1>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid gap-4 px-5 py-4 sm:px-6 sm:py-5 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:px-10">
+                    <div class="flex items-start gap-3 text-gray-600 dark:text-gray-300">
+                        <x-filament::icon icon="heroicon-o-map-pin" class="mt-0.5 h-5 w-5 shrink-0 text-primary-600 dark:text-primary-400" />
+                        <p class="text-sm leading-6 lg:text-base">{{ $setting->outlet->description ?? $setting->outlet->full_address }}</p>
+                    </div>
+
                     @if(!$setting->accepting_orders)
-                        <div class="mt-4 inline-flex bg-warning-50 border border-warning-200 text-warning-800 px-4 py-2 rounded-lg shadow-sm items-center gap-2">
-                            <x-filament::icon icon="heroicon-o-exclamation-triangle" class="w-5 h-5 text-warning-500" />
-                            <span class="font-medium">Not accepting orders at the moment.</span>
+                        <div class="inline-flex items-center gap-2 rounded-xl bg-warning-50 px-3 py-2 text-sm font-medium text-warning-800 ring-1 ring-inset ring-warning-200 dark:bg-warning-500/10 dark:text-warning-300 dark:ring-warning-500/20">
+                            <x-filament::icon icon="heroicon-o-exclamation-triangle" class="h-5 w-5" />
+                            Ordering is unavailable right now.
                         </div>
                     @else
-                        <div class="mt-4 inline-flex bg-info-50 border border-info-200 text-info-800 px-4 py-2 rounded-lg shadow-sm items-center gap-2">
-                            <x-filament::icon icon="heroicon-o-information-circle" class="w-5 h-5 text-info-500" />
-                            <span class="font-medium">Payment collected at pickup.</span>
+                        <div class="grid grid-cols-3 divide-x divide-primary-100 dark:divide-primary-500/20">
+                            <div class="flex flex-col items-center px-2 text-center">
+                                <x-filament::icon icon="heroicon-o-shopping-bag" class="h-5 w-5 text-primary-600 dark:text-primary-400" />
+                                <span class="mt-1 text-xs font-semibold text-gray-900 dark:text-white">Add to cart</span>
+                            </div>
+                            <div class="flex flex-col items-center px-2 text-center">
+                                <x-filament::icon icon="heroicon-o-credit-card" class="h-5 w-5 text-primary-600 dark:text-primary-400" />
+                                <span class="mt-1 text-xs font-semibold text-gray-900 dark:text-white">Pay</span>
+                            </div>
+                            <div class="flex flex-col items-center px-2 text-center">
+                                <x-filament::icon icon="heroicon-o-building-storefront" class="h-5 w-5 text-primary-600 dark:text-primary-400" />
+                                <span class="mt-1 text-xs font-semibold text-gray-900 dark:text-white">Collect order</span>
+                            </div>
                         </div>
                     @endif
                 </div>
-            </div>
+            </header>
 
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                
+
                 <!-- Left Column: Menu -->
                 <div class="lg:col-span-8 xl:col-span-8">
-                    
+
                     <!-- Category Tabs -->
                     <div class="sticky top-0 z-30 bg-gray-50/90 dark:bg-gray-950/90 backdrop-blur-md py-4 border-b border-gray-200 dark:border-gray-800 -mx-4 px-4 sm:mx-0 sm:px-0 sm:-mx-0 sm:rounded-t-2xl mb-8 overflow-x-auto whitespace-nowrap hide-scrollbar shadow-sm">
                         <div class="flex gap-2">
@@ -48,13 +72,13 @@
                     </div>
 
                     <div class="space-y-12">
-                    
+
                     @forelse($groupedMenu as $categoryName => $items)
                         <div id="category-{{ Str::slug($categoryName) }}" class="scroll-mt-24">
                             <h2 class="text-2xl font-bold mb-6 text-gray-900 dark:text-white border-b border-gray-200 dark:border-gray-800 pb-2">
                                 {{ $categoryName }}
                             </h2>
-                            
+
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:gap-6">
                                 @foreach($items as $item)
                                     <!-- Product Card -->
@@ -64,17 +88,17 @@
                                                 <img src="{{ $item['image_url'] }}" alt="{{ $item['name'] }}" class="w-full h-full object-cover transition duration-500 group-hover:scale-105">
                                             </div>
                                         @endif
-                                        
+
                                         <div class="p-5 flex flex-col flex-grow">
                                             <div class="flex justify-between items-start gap-3 mb-2">
                                                 <h3 class="font-bold text-lg leading-snug text-gray-900 dark:text-white">{{ $item['name'] }}</h3>
                                                 <span class="font-semibold text-primary-600 bg-primary-50 dark:bg-primary-500/10 dark:text-primary-400 px-2 py-1 rounded-md text-sm whitespace-nowrap">RM {{ number_format($item['price'], 2) }}</span>
                                             </div>
-                                            
+
                                             @if($item['description'])
                                                 <p class="text-sm text-gray-500 dark:text-gray-400 line-clamp-2 mb-4">{{ $item['description'] }}</p>
                                             @endif
-                                            
+
                                             <div class="mt-auto pt-4">
                                                 <x-filament::button
                                                     class="w-full"
@@ -103,7 +127,7 @@
                 <!-- Right Column: Cart & Checkout -->
                 <div id="mobile-cart-section" class="lg:col-span-4 xl:col-span-4 sticky top-24 z-10 scroll-mt-24">
                     <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-3xl shadow-sm overflow-hidden flex flex-col">
-                        
+
                         <div class="p-6 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 flex items-center gap-3">
                             <div class="bg-primary-100 text-primary-600 p-2 rounded-xl">
                                 <x-filament::icon icon="heroicon-o-shopping-bag" class="w-6 h-6" />
@@ -144,7 +168,7 @@
                                         @endif
                                     @endforeach
                                 </div>
-                                
+
                                 <div class="border-t border-dashed border-gray-200 dark:border-gray-700 pt-4 mb-6">
                                     <div class="flex justify-between items-end">
                                         <span class="text-gray-500 font-medium text-sm">Subtotal</span>
@@ -207,7 +231,7 @@
             </x-filament::button>
         </div>
     @endif
-    
+
     <style>
         .hide-scrollbar::-webkit-scrollbar {
             display: none;

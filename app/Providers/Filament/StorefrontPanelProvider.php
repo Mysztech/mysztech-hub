@@ -15,6 +15,8 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Support\Facades\Blade;
 
 class StorefrontPanelProvider extends PanelProvider
 {
@@ -29,6 +31,19 @@ class StorefrontPanelProvider extends PanelProvider
             ->darkModeBrandLogo(asset('images/logo_horizontal.png'))
             ->brandLogoHeight('2.8rem')
             ->maxContentWidth(Width::Full)
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_START,
+                fn (): string => Blade::render('
+                    <style>
+                        .fi-topbar-open-sidebar-btn,
+                        .fi-topbar-close-sidebar-btn { display: none !important; }
+                    </style>
+                    <div class="lg:hidden flex items-center">
+                        <img src="{{ asset(\'images/logo_horizontal_dark.png\') }}" class="dark:hidden h-8" />
+                        <img src="{{ asset(\'images/logo_horizontal.png\') }}" class="hidden dark:block h-8" />
+                    </div>
+                ')
+            )
             ->colors([
                 'primary' => [
                     50 => '#fff0e5',

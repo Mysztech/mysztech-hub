@@ -29,6 +29,13 @@ class StorefrontPage extends Page implements HasForms
         return [];
     }
 
+    public function getHeading(): string|\Illuminate\Contracts\Support\Htmlable|null
+    {
+        // The storefront banner provides the visible page heading. Keeping
+        // Filament's default heading would duplicate it, especially on mobile.
+        return null;
+    }
+
     public $storefrontSlug;
     public $cart = [];
     public ?array $data = [];

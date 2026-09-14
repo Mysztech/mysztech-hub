@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-CB4-4J9m.css",
+    "file": "assets/app-Dp2RRNFB.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -13,7 +13,7 @@
     "src": "resources/css/filament/admin/theme.css"
   },
   "resources/css/filament/customer/theme.css": {
-    "file": "assets/theme-HSEICbM8.css",
+    "file": "assets/theme-BmJL8NoI.css",
     "src": "resources/css/filament/customer/theme.css",
     "isEntry": true,
     "name": "theme",
