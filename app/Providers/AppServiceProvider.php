@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Database\PostgresConnection;
 use App\Http\Responses\LogoutResponse;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as ContractsLogoutResponse;
 use Filament\Forms\Components\FileUpload;
@@ -14,6 +15,7 @@ use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -25,6 +27,14 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(ContractsLogoutResponse::class, LogoutResponse::class);
+
+        // Use a custom pgsql connection that keeps real PHP bool bindings as
+        // 'true'/'false' strings instead of Laravel's default (int) 0/1 --
+        // see App\Database\PostgresConnection for why this is needed once
+        // PDO::ATTR_EMULATE_PREPARES is enabled for Postgres.
+        Connection::resolverFor('pgsql', function ($connection, $database, $prefix, $config) {
+            return new PostgresConnection($connection, $database, $prefix, $config);
+        });
 
         // Register the DataSyncServiceProvider
         // This provider handles model events (created, updated, deleted) for all models
