@@ -55,16 +55,55 @@
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
                 <!-- Left Column: Menu -->
-                <div class="lg:col-span-8 xl:col-span-8">
+                <div
+                    class="lg:col-span-8 xl:col-span-8"
+                    x-data="{
+                        activeCategory: 'all-items',
+                        observer: null,
+                        init() {
+                            this.observer = new IntersectionObserver((entries) => {
+                                const visibleSections = entries
+                                    .filter((entry) => entry.isIntersecting)
+                                    .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+
+                                if (visibleSections.length) {
+                                    this.activeCategory = visibleSections[0].target.dataset.categoryId
+                                }
+                            }, {
+                                rootMargin: '-20% 0px -65% 0px',
+                                threshold: 0,
+                            })
+
+                            this.$root.querySelectorAll('[data-category-id]').forEach((section) => this.observer.observe(section))
+                        },
+                        destroy() {
+                            this.observer?.disconnect()
+                        },
+                    }"
+                >
 
                     <!-- Category Tabs -->
                     <div class="sticky top-0 z-30 bg-gray-50/90 dark:bg-gray-950/90 backdrop-blur-md py-4 border-b border-gray-200 dark:border-gray-800 -mx-4 px-4 sm:mx-0 sm:px-0 sm:-mx-0 sm:rounded-t-2xl mb-8 overflow-x-auto whitespace-nowrap hide-scrollbar shadow-sm">
                         <div class="flex gap-2">
-                            <button type="button" onclick="window.scrollTo({top: 0, behavior: 'smooth'})" class="px-5 py-2 rounded-full bg-primary-600 text-white font-bold text-sm transition hover:bg-primary-700 shadow-sm">
+                            <button
+                                type="button"
+                                x-on:click="activeCategory = 'all-items'; window.scrollTo({ top: 0, behavior: 'smooth' })"
+                                class="rounded-full px-5 py-2 text-sm font-bold shadow-sm transition"
+                                :class="activeCategory === 'all-items'
+                                    ? 'bg-primary-600 text-white hover:bg-primary-700'
+                                    : 'bg-white text-gray-700 hover:border-primary-500 hover:text-primary-600 dark:bg-gray-800 dark:text-gray-300'"
+                            >
                                 All Items
                             </button>
                             @foreach($groupedMenu as $categoryName => $items)
-                                <button type="button" onclick="document.getElementById('category-{{ Str::slug($categoryName) }}').scrollIntoView({behavior: 'smooth'})" class="px-5 py-2 rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-medium text-sm text-gray-700 dark:text-gray-300 transition hover:border-primary-500 hover:text-primary-600 shadow-sm">
+                                <button
+                                    type="button"
+                                    x-on:click="activeCategory = '{{ Str::slug($categoryName) }}'; document.getElementById('category-{{ Str::slug($categoryName) }}').scrollIntoView({ behavior: 'smooth', block: 'start' })"
+                                    class="rounded-full border px-5 py-2 text-sm font-medium shadow-sm transition"
+                                    :class="activeCategory === '{{ Str::slug($categoryName) }}'
+                                        ? 'border-primary-600 bg-primary-600 text-white hover:bg-primary-700'
+                                        : 'border-gray-200 bg-white text-gray-700 hover:border-primary-500 hover:text-primary-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300'"
+                                >
                                     {{ $categoryName }}
                                 </button>
                             @endforeach
@@ -74,7 +113,11 @@
                     <div class="space-y-12">
 
                     @forelse($groupedMenu as $categoryName => $items)
-                        <div id="category-{{ Str::slug($categoryName) }}" class="scroll-mt-24">
+                        <div
+                            id="category-{{ Str::slug($categoryName) }}"
+                            data-category-id="{{ Str::slug($categoryName) }}"
+                            class="scroll-mt-40"
+                        >
                             <h2 class="text-2xl font-bold mb-6 text-gray-900 dark:text-white border-b border-gray-200 dark:border-gray-800 pb-2">
                                 {{ $categoryName }}
                             </h2>
