@@ -189,7 +189,7 @@ class StorefrontPage extends Page implements HasForms
             
             Notification::make()
                 ->title("Order {$order->order_number} confirmed")
-                ->body("Please pay RM " . number_format($order->total_amount, 2) . " when collecting it. \nTracking code: {$order->public_token}")
+                ->body('Please collect your order at the store.')
                 ->success()
                 ->persistent()
                 ->send();
