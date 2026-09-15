@@ -1,60 +1,59 @@
 services:
-  app:
-    build:
-      context: .
-      dockerfile: docker/app/Dockerfile
-    container_name: mts_app
-    restart: unless-stopped
-    volumes:
-      - .:/var/www/html
-      # Keep these off the Windows bind mount - stat()ing them across the
-      # WSL2 boundary on every request is what made pages take minutes.
-      - vendor_data:/var/www/html/vendor
-      - views_cache:/var/www/html/storage/framework/views
-    depends_on:
-      postgres:
-        condition: service_healthy
+    app:
+        build:
+            context: .
+            dockerfile: docker/app/Dockerfile
+        container_name: mts_app
+        working_dir: /var/www/html
+        volumes:
+            - .:/var/www/html
+            - vendor_data:/var/www/html/vendor
+            - views_cache:/var/www/html/storage/framework/views
 
-  web:
-    image: nginx:alpine
-    container_name: mts_web
-    restart: unless-stopped
-    ports:
-      - "80:80"
-    volumes:
-      - .:/var/www/html
-      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-    depends_on:
-      - app
+    web:
+        image: nginx:alpine
+        container_name: mts_web
+        ports:
+            - "80:80"
+        volumes:
+            - .:/var/www/html
+            - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+        depends_on:
+            - app
 
-  postgres:
-    image: postgres:16
-    container_name: mts_postgres
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:5433:5432"
-    environment:
-      POSTGRES_DB: mts_pos
-      POSTGRES_USER: mts
-      POSTGRES_PASSWORD: secret
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mts -d mts_pos"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
+    postgres:
+        image: postgres:16
+        container_name: mts_postgres
+        environment:
+            POSTGRES_USER: mts
+            POSTGRES_PASSWORD: secret
+            POSTGRES_DB: mts_pos
+        ports:
+            - "127.0.0.1:5433:5432"
+        volumes:
+            - postgres_data:/var/lib/postgresql/data
 
-  adminer:
-    image: adminer:latest
-    container_name: mts_adminer
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:8081:8080"
-    depends_on:
-      - postgres
+    mysql:
+        image: mysql:8
+        container_name: mts_mysql
+        environment:
+            MYSQL_ROOT_PASSWORD: secret
+            MYSQL_DATABASE: mts_pos
+            MYSQL_USER: mts
+            MYSQL_PASSWORD: secret
+        ports:
+            - "127.0.0.1:3307:3306"
+        volumes:
+            - mysql_data:/var/lib/mysql
+
+    adminer:
+        image: adminer:latest
+        container_name: mts_adminer
+        ports:
+            - "127.0.0.1:8081:8080"
 
 volumes:
-  postgres_data:
-  vendor_data:
-  views_cache:
+    postgres_data:
+    mysql_data:
+    vendor_data:
+    views_cache:

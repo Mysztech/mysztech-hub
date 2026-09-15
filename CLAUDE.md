@@ -1,3 +1,95 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+**MTS POS System** — a multi-tenant, offline-first Point-of-Sale backend built on Laravel 12 + Filament 5. It serves two audiences:
+
+- **POS devices** (outlet terminals, likely offline-capable) via versioned REST APIs (`routes/v1/api.php`, `routes/v2/api.php`), authenticated with Sanctum, syncing sales, inventory, shifts, receipts, etc.
+- **Back-office admins/merchants** via two Filament panels: `admin` (platform-level: companies, admins, error/debug logs — `app/Filament/Admin`) and `customer` (per-company: outlets, items, staff, discounts, taxes, etc. — `app/Filament/Customer`).
+
+## Commands
+
+```bash
+# Full local dev stack (server + queue worker + vite), from composer.json "dev" script
+composer run dev
+
+# Individually
+php artisan serve
+php artisan queue:listen --tries=1
+npm run dev        # vite dev server
+npm run build       # vite production build
+
+# Tests (Pest, run via artisan)
+php artisan test --compact
+php artisan test --compact tests/Feature/ExampleTest.php   # single file
+php artisan test --compact --filter=testName                 # single test/name filter
+
+# Code style — must be run before finalizing PHP changes
+vendor/bin/pint --dirty --format agent
+
+# Filament / Livewire scaffolding
+php artisan make:filament-resource ModelName --panel=customer
+php artisan make:livewire Namespace\\ComponentName
+```
+
+Tests run against SQLite in-memory (`.env.testing`, `QUEUE_CONNECTION=sync`, `BROADCAST_CONNECTION=log`).
+
+## Architecture
+
+### Multi-tenancy via global scopes, not a tenancy package
+
+Tenant isolation is implemented with a config-driven registry of Eloquent global scopes rather than a package like `spatie/laravel-multitenancy`:
+
+- `config/model-scopes.php` maps model classes to one or more scope classes (`App\Models\Scopes\{AdminCompanyScope,CompanyScope,OutletScope,ShiftScope,StaffScope}`).
+- `App\Providers\ModelScopeServiceProvider` reads that config at boot and calls `Model::addGlobalScope()` for every entry — so scoping is centrally declared, not scattered across model classes with `use` traits.
+- Scoping chains: e.g. `Receipt` is scoped by `StaffScope` + `OutletScope`; `Timecard` by `OutletScope` + `ShiftScope`; `CashManagement` by `ShiftScope`. Adding a new tenant-scoped model means adding an entry here, not editing the model.
+- When debugging "why is this record missing/visible", check `config/model-scopes.php` first before assuming a query bug.
+
+Tenancy hierarchy: `Company` → `Outlet` → `Staff`/`Shift` → transactional records (`Sale`, `Receipt`, `Timecard`, `CashManagement`, ...).
+
+### Data-change sync pipeline (offline POS sync)
+
+POS terminals sync by pushing/pulling changes rather than always being online, so several pieces exist purely to track and broadcast mutations:
+
+- `config/data-sync.php` lists which models are "tracked". `App\Providers\DataSyncServiceProvider` registers Eloquent model events (created/updated/deleted) for each tracked model and coalesces multiple saves of the same model within one DB transaction into a single post-commit broadcast (keyed by `modelClass:id:event`).
+- `App\Providers\FilamentDataSyncProvider` does the equivalent for changes made through the Filament admin UI (hooks into `DeleteAction`/`DeleteBulkAction`/Filament's serving lifecycle), so admin-panel edits also flow into the same sync/broadcast pipeline as API-driven changes.
+- `App\Services\DataChangeEventService` is the shared emitter both providers call into.
+- `App\Services\PendingChangesService` (extends `Controller`) processes a device's `PendingChangeSyncRequest` batch — a fluent API (`setSuccessMessage`, `setHaltMessage`, `beforeProcess`/`afterProcess` callbacks) wraps applying a batch of pending local changes from a POS device against the server, used by `PendingChangesController`.
+- Deletions are tracked explicitly via `DeletedPivot` / `DeletedSaleItem` models (and corresponding `DeletedModelController`/`DeletedPivotController`) so deletes propagate through sync the same way creates/updates do — a plain soft-delete isn't enough here.
+- `SyncCheckController` / `routes/v1/api.php` exposes a sync-status check endpoint for devices to know if they need to pull.
+- Real-time push uses Laravel Reverb/Pusher (see `laravel/reverb`, `laravel-echo`, `pusher-js` in composer/package.json, and `routes/channels.php`).
+
+When changing a model that participates in sync or tenancy, check both `config/data-sync.php` and `config/model-scopes.php` — a model can be tracked, scoped, both, or neither, and that's not obvious from the model class alone.
+
+### API versioning
+
+`routes/v1/api.php` and `routes/v2/api.php` are separate, fully-listed route files (not automatically diffed) with controllers under `App\Http\Controllers\api\v1` / `api\v2`. v1 is large and covers nearly every domain entity (items, sales, inventory, discounts, taxes, staff, shifts, printing, receipts, sync). Check which version a change targets — don't assume v2 mirrors v1's controller set.
+
+### Filament panels
+
+- `app/Providers/Filament/AdminPanelProvider.php` — panel id `admin`, path `/admin`, platform-wide (companies, platform admins, error/debug logs, app versions).
+- `app/Providers/Filament/CustomerPanelProvider.php` — panel id `customer`, per-company back office (outlets, items, categories, modifiers, discounts, taxes, staff, role groups, printers, receipts, timecards, POS devices, etc.).
+- Resources for each panel live under `app/Filament/Admin/Resources` and `app/Filament/Customer/Resources` respectively — mirror the existing resource's structure (Form/Table/Pages subclasses) when adding new ones rather than inventing a new pattern.
+
+### Other structural notes
+
+- `app/Models` is large (~75 models) and mostly maps 1:1 to Filament resources and API controllers of the same name; pivot-like join models (e.g. `ItemOutlet`, `OutletStaff`, `CategoryTax`) represent scoped many-to-many relationships used heavily by the tenancy/sync scopes above.
+- `app/Observers` + `app/Policies` hold model lifecycle hooks and authorization; check for an existing observer/policy for a model before adding ad-hoc logic in a controller.
+- `app/Services/Webhooks` holds outbound webhook integrations, separate from the internal data-sync pipeline.
+- This project follows Laravel 12's streamlined structure: middleware, exception handling, and route file registration live in `bootstrap/app.php` (no `app/Http/Kernel.php`); service providers are listed in `bootstrap/providers.php`; console commands in `app/Console/Commands` auto-register.
+
+## Conventions (from `.cursor/rules/laravel-boost.mdc`)
+
+- PHP 8 constructor property promotion; explicit return types on all methods/functions.
+- Prefer `Model::query()` / Eloquent relationships over raw `DB::`; eager-load to avoid N+1s.
+- Form Request classes for validation, not inline controller validation.
+- Config values via `config()`, never `env()` outside config files.
+- All tests are Pest, live in `tests/Feature` and `tests/Unit` (browser tests would go in `tests/Browser`); use factories, not manual model setup.
+- Tailwind v4 (CSS-first `@theme`, no `tailwind.config.js` needed for new theme values) — this repo still has a `tailwind.config.js`, check it before assuming pure CSS-first config.
+- Run `vendor/bin/pint --dirty --format agent` before finishing a change; don't use `--test` mode, just let it fix.
+
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
