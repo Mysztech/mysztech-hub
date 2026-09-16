@@ -63,21 +63,25 @@ class CloseShiftService
         ]);
         $refunded = $receipts->where('receipt_status', ReceiptStatusEnum::Refunded()->value);
 
+        // Cast to string: payment_type_category is varchar on Postgres
+        // (enum() migrates to varchar + check constraint there), which has
+        // no `= integer` operator.
         $cashPaymentTypeNames = PaymentType::query()
-            ->where('payment_type_category', PaymentTypeCategoryEnum::Cash()->value)
+            ->where('payment_type_category', (string) PaymentTypeCategoryEnum::Cash()->value)
             ->pluck('name')
             ->all();
 
         [$paymentTypeTotals, $cashPayments, $cashRefunds] = $this->summarizePayments($receipts, $cashPaymentTypeNames);
 
+        // Cast to string: cash_managements.type is varchar on Postgres.
         $paidIn = (float) CashManagement::query()
             ->where('shift_id', $shift->id)
-            ->where('type', CashManagementTypeEnum::PayIn()->value)
+            ->where('type', (string) CashManagementTypeEnum::PayIn()->value)
             ->sum('amount');
 
         $paidOut = (float) CashManagement::query()
             ->where('shift_id', $shift->id)
-            ->where('type', CashManagementTypeEnum::PayOut()->value)
+            ->where('type', (string) CashManagementTypeEnum::PayOut()->value)
             ->sum('amount');
 
         return [
