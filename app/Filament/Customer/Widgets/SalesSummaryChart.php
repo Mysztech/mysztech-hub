@@ -14,10 +14,15 @@ use Livewire\Attributes\On;
 class SalesSummaryChart extends ChartWidget
 {
     use InteractsWithPageFilters;
+
     protected ?string $heading = 'Sales Summary';
+
     protected int|string|array $columnSpan = 'full';
+
     protected ?string $maxHeight = '400px';
-    public ?string $filter = 'gross_sales'; //default filter
+
+    public ?string $filter = 'gross_sales'; // default filter
+
     protected ?string $pollingInterval = null; // Disabled polling - was '2s'
 
     protected function getFilters(): ?array
@@ -31,7 +36,7 @@ class SalesSummaryChart extends ChartWidget
             'gross_profit' => 'Gross Profit',
             'adjustments' => 'Adjustments',
             'total_collected' => 'Total Collected',
-            'total_cost' => 'Total Cost'
+            'total_cost' => 'Total Cost',
         ];
     }
 
@@ -45,7 +50,7 @@ class SalesSummaryChart extends ChartWidget
     {
         $activeFilter = $this->filter;
 
-        return $this->getFilters()[$activeFilter] . ' Summary';
+        return $this->getFilters()[$activeFilter].' Summary';
     }
 
     private function queryData()
@@ -53,7 +58,7 @@ class SalesSummaryChart extends ChartWidget
         $year = $this->pageFilters['filterYear'] ?? Carbon::now()->year;
         $activeFilter = $this->filter;
 
-        //correct column name
+        // correct column name
         $column = match ($activeFilter) {
             'gross_sales' => 'gross_sale',
             'refunds' => 'payable_amount',
@@ -66,9 +71,16 @@ class SalesSummaryChart extends ChartWidget
             'total_cost' => 'cost'
         };
 
-        $status = ReceiptStatusEnum::Normal()->value;
+        // Cast to string: receipt_status is varchar on Postgres (enum()
+        // migrates to varchar + check constraint there), which has no
+        // `= integer` operator.
+        $normalStatus = (string) ReceiptStatusEnum::Normal()->value;
+        $refundedStatus = (string) ReceiptStatusEnum::Refunded()->value;
+        $cancelledStatus = (string) ReceiptStatusEnum::Cancelled()->value;
+
+        $status = $normalStatus;
         if ($activeFilter == 'refunds') {
-            $status = ReceiptStatusEnum::Refunded()->value;
+            $status = $refundedStatus;
         }
 
         if (isset($this->pageFilters['filterPeriod'])) {
@@ -100,7 +112,7 @@ class SalesSummaryChart extends ChartWidget
 
                 $query = Receipt::query()
                     ->whereDate('created_at', $cStart)
-                    ->selectRaw('EXTRACT(HOUR FROM created_at)::int as hour, SUM(' . $column . ') as total')
+                    ->selectRaw('EXTRACT(HOUR FROM created_at)::int as hour, SUM('.$column.') as total')
                     // PostgreSQL requires GROUP BY to reference the same
                     // expression as the SELECT list, not its alias.
                     ->groupByRaw('EXTRACT(HOUR FROM created_at)');
@@ -108,10 +120,10 @@ class SalesSummaryChart extends ChartWidget
                 // Apply other filters but not hour filters
                 $query = $this->applyFiltersExceptHours($query);
 
-                if ($status == ReceiptStatusEnum::Normal()->value) {
+                if ($status == $normalStatus) {
                     $query->whereNotIn('receipt_status', [
-                        ReceiptStatusEnum::Cancelled()->value,
-                        ReceiptStatusEnum::Refunded()->value
+                        $cancelledStatus,
+                        $refundedStatus,
                     ]);
                 } else {
                     $query->where('receipt_status', $status);
@@ -135,7 +147,7 @@ class SalesSummaryChart extends ChartWidget
                 $chartData = [];
                 $hourLabels = [];
                 for ($hour = $displayStartHour; $hour <= $displayEndHour; $hour++) {
-                    $chartData[] = $results->has($hour) ? (float)$results[$hour]->total : 0;
+                    $chartData[] = $results->has($hour) ? (float) $results[$hour]->total : 0;
                     $hourLabels[] = sprintf('%02d:00', $hour);
                 }
 
@@ -147,17 +159,17 @@ class SalesSummaryChart extends ChartWidget
                 // OPTIMIZED: Single query with GROUP BY DATE instead of N queries
                 $query = Receipt::query()
                     ->whereBetween('created_at', [$cStart, $cEnd])
-                    ->selectRaw('DATE(created_at) as date, SUM(' . $column . ') as total')
+                    ->selectRaw('DATE(created_at) as date, SUM('.$column.') as total')
                     // DATE() is valid on PostgreSQL too; only the alias-based
                     // GROUP BY needs to become the raw expression.
                     ->groupByRaw('DATE(created_at)');
 
                 $query = $this->applyFilters($query);
 
-                if ($status == ReceiptStatusEnum::Normal()->value) {
+                if ($status == $normalStatus) {
                     $query->whereNotIn('receipt_status', [
-                        ReceiptStatusEnum::Cancelled()->value,
-                        ReceiptStatusEnum::Refunded()->value
+                        $cancelledStatus,
+                        $refundedStatus,
                     ]);
                 } else {
                     $query->where('receipt_status', $status);
@@ -170,7 +182,7 @@ class SalesSummaryChart extends ChartWidget
                 $dateLabels = [];
                 foreach ($dates as $date) {
                     $dateStr = $date->format('Y-m-d');
-                    $chartData[] = $results->has($dateStr) ? (float)$results[$dateStr]->total : 0;
+                    $chartData[] = $results->has($dateStr) ? (float) $results[$dateStr]->total : 0;
                     $dateLabels[] = $date->format('d/m/Y');
                 }
 
@@ -180,21 +192,21 @@ class SalesSummaryChart extends ChartWidget
                 ];
             } else {
                 // OPTIMIZED: Single query with GROUP BY YEAR-MONTH instead of N queries
-                //get months
-                $months = array_unique(array_map(fn($d) => ['M' => $d->format('F'), 'Y' => $d->format('Y'), 'm' => $d->format('m')], $dates), SORT_REGULAR);
+                // get months
+                $months = array_unique(array_map(fn ($d) => ['M' => $d->format('F'), 'Y' => $d->format('Y'), 'm' => $d->format('m')], $dates), SORT_REGULAR);
                 $months = array_values($months);
 
                 $query = Receipt::query()
                     ->whereBetween('created_at', [$cStart, $cEnd])
-                    ->selectRaw('EXTRACT(YEAR FROM created_at)::int as year, EXTRACT(MONTH FROM created_at)::int as month, SUM(' . $column . ') as total')
+                    ->selectRaw('EXTRACT(YEAR FROM created_at)::int as year, EXTRACT(MONTH FROM created_at)::int as month, SUM('.$column.') as total')
                     ->groupByRaw('EXTRACT(YEAR FROM created_at), EXTRACT(MONTH FROM created_at)');
 
                 $query = $this->applyFilters($query);
 
-                if ($status == ReceiptStatusEnum::Normal()->value) {
+                if ($status == $normalStatus) {
                     $query->whereNotIn('receipt_status', [
-                        ReceiptStatusEnum::Cancelled()->value,
-                        ReceiptStatusEnum::Refunded()->value
+                        $cancelledStatus,
+                        $refundedStatus,
                     ]);
                 } else {
                     $query->where('receipt_status', $status);
@@ -205,35 +217,35 @@ class SalesSummaryChart extends ChartWidget
                 // Create lookup map for results
                 $resultMap = [];
                 foreach ($results as $result) {
-                    $key = $result->year . '-' . str_pad($result->month, 2, '0', STR_PAD_LEFT);
-                    $resultMap[$key] = (float)$result->total;
+                    $key = $result->year.'-'.str_pad($result->month, 2, '0', STR_PAD_LEFT);
+                    $resultMap[$key] = (float) $result->total;
                 }
 
                 // Fill in all months with data
                 $chartData = [];
                 foreach ($months as $monthData) {
-                    $key = $monthData['Y'] . '-' . str_pad($monthData['m'], 2, '0', STR_PAD_LEFT);
+                    $key = $monthData['Y'].'-'.str_pad($monthData['m'], 2, '0', STR_PAD_LEFT);
                     $chartData[] = $resultMap[$key] ?? 0;
                 }
 
                 return [
-                    'labels' => array_map(fn($d) => $d['M'] . ' ' . $d['Y'], $months),
-                    'data' => $chartData
+                    'labels' => array_map(fn ($d) => $d['M'].' '.$d['Y'], $months),
+                    'data' => $chartData,
                 ];
             }
         } else {
             // OPTIMIZED: Single query with GROUP BY MONTH instead of 12 queries
             $query = Receipt::query()
                 ->whereYear('created_at', $year)
-                ->selectRaw('EXTRACT(MONTH FROM created_at)::int as month, SUM(' . $column . ') as total')
+                ->selectRaw('EXTRACT(MONTH FROM created_at)::int as month, SUM('.$column.') as total')
                 ->groupByRaw('EXTRACT(MONTH FROM created_at)');
 
             $query = $this->applyFilters($query);
 
-            if ($status == ReceiptStatusEnum::Normal()->value) {
+            if ($status == $normalStatus) {
                 $query->whereNotIn('receipt_status', [
-                    ReceiptStatusEnum::Cancelled()->value,
-                    ReceiptStatusEnum::Refunded()->value
+                    $cancelledStatus,
+                    $refundedStatus,
                 ]);
             } else {
                 $query->where('receipt_status', $status);
@@ -244,12 +256,12 @@ class SalesSummaryChart extends ChartWidget
             // Fill in all 12 months with 0 for missing data
             $chartData = [];
             for ($month = 1; $month <= 12; $month++) {
-                $chartData[$month] = $results->has($month) ? (float)$results[$month]->total : 0;
+                $chartData[$month] = $results->has($month) ? (float) $results[$month]->total : 0;
             }
 
             return [
                 'labels' => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-                'data' => array_values($chartData)
+                'data' => array_values($chartData),
             ];
         }
     }
@@ -347,8 +359,8 @@ class SalesSummaryChart extends ChartWidget
             default => Color::Blue[100],
         };
 
-        $color = 'rgb(' . $color . ')';
-        $fillColor = 'rgb(' . $fillColor . ')';
+        $color = 'rgb('.$color.')';
+        $fillColor = 'rgb('.$fillColor.')';
 
         // OPTIMIZATION: Call queryData() once instead of twice
         $chartData = $this->queryData();

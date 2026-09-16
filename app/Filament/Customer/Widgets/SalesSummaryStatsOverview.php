@@ -34,12 +34,12 @@ class SalesSummaryStatsOverview extends BaseWidget
 
         if ($difference > 0) {
             return [
-                'trend' => 'RM ' . number_format($difference, 2) . ' increase from yesterday',
+                'trend' => 'RM '.number_format($difference, 2).' increase from yesterday',
                 'trendIcon' => 'heroicon-m-arrow-trending-up',
             ];
         } elseif ($difference < 0) {
             return [
-                'trend' => 'RM ' . number_format(abs($difference), 2) . ' decrease from yesterday',
+                'trend' => 'RM '.number_format(abs($difference), 2).' decrease from yesterday',
                 'trendIcon' => 'heroicon-m-arrow-trending-down',
             ];
         } else {
@@ -58,7 +58,7 @@ class SalesSummaryStatsOverview extends BaseWidget
         $filters = $this->pageFilters ?? [];
 
         if ($includeDateFilters) {
-            if (!empty($filters['filterPeriod'])) {
+            if (! empty($filters['filterPeriod'])) {
                 $period = explode(' - ', $filters['filterPeriod']);
                 if (count($period) >= 2) {
                     $periodStart = str_replace('/', '-', $period[0]);
@@ -67,33 +67,33 @@ class SalesSummaryStatsOverview extends BaseWidget
                 }
             }
 
-            if (!empty($filters['filterYear'])) {
+            if (! empty($filters['filterYear'])) {
                 $query = $query->whereYear('created_at', $filters['filterYear']);
             }
         }
 
         if ($includeHourFilters) {
-            if (!empty($filters['filterFromHour'])) {
+            if (! empty($filters['filterFromHour'])) {
                 $query = $query->whereTime('created_at', '>=', $filters['filterFromHour']);
             }
-            if (!empty($filters['filterToHour'])) {
+            if (! empty($filters['filterToHour'])) {
                 $query = $query->whereTime('created_at', '<=', $filters['filterToHour']);
             }
         }
 
-        if (!empty($filters['filterOutlet']) && is_array($filters['filterOutlet'])) {
+        if (! empty($filters['filterOutlet']) && is_array($filters['filterOutlet'])) {
             $query = $query->whereIn('outlet_id', $filters['filterOutlet']);
         }
 
-        if (!empty($filters['filterStaff']) && is_array($filters['filterStaff'])) {
+        if (! empty($filters['filterStaff']) && is_array($filters['filterStaff'])) {
             $query = $query->whereIn('staff_id', $filters['filterStaff']);
         }
 
-        if (!empty($filters['filterOrderOption']) && is_array($filters['filterOrderOption'])) {
+        if (! empty($filters['filterOrderOption']) && is_array($filters['filterOrderOption'])) {
             $query = $query->whereIn('order_option_id', $filters['filterOrderOption']);
         }
 
-        if (!empty($filters['filterPosDevice']) && is_array($filters['filterPosDevice'])) {
+        if (! empty($filters['filterPosDevice']) && is_array($filters['filterPosDevice'])) {
             $query = $query->whereIn('pos_device_id', $filters['filterPosDevice']);
         }
 
@@ -108,6 +108,12 @@ class SalesSummaryStatsOverview extends BaseWidget
     {
         $filters = $this->pageFilters ?? [];
 
+        // Cast to string: receipt_status is varchar on Postgres (enum()
+        // migrates to varchar + check constraint there), which has no
+        // `= integer` operator.
+        $cancelledStatus = (string) ReceiptStatusEnum::Cancelled()->value;
+        $refundedStatus = (string) ReceiptStatusEnum::Refunded()->value;
+
         // Build the query for current period with all SUMs at once
         $query = Receipt::query();
         $query = $this->applyCommonFilters($query, true, true);
@@ -115,8 +121,8 @@ class SalesSummaryStatsOverview extends BaseWidget
         // Get all normal (non-refunded/cancelled) sums in ONE query
         $normalData = (clone $query)
             ->whereNotIn('receipt_status', [
-                ReceiptStatusEnum::Cancelled()->value,
-                ReceiptStatusEnum::Refunded()->value,
+                $cancelledStatus,
+                $refundedStatus,
             ])
             ->selectRaw('
                 SUM(gross_sale) as gross_sale,
@@ -132,7 +138,7 @@ class SalesSummaryStatsOverview extends BaseWidget
 
         // Get refunded data in ONE query
         $refundedData = (clone $query)
-            ->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
+            ->where('receipt_status', $refundedStatus)
             ->selectRaw('
                 SUM(payable_amount) as payable_amount,
                 SUM(net_sale) as net_sale,
@@ -142,7 +148,7 @@ class SalesSummaryStatsOverview extends BaseWidget
 
         // Check if we need yesterday's data
         $isToday = false;
-        if (!empty($filters['filterPeriod'])) {
+        if (! empty($filters['filterPeriod'])) {
             $today = Carbon::now()->startOfDay()->format('d/m/Y - d/m/Y');
             $isToday = $today == $filters['filterPeriod'];
         }
@@ -154,34 +160,34 @@ class SalesSummaryStatsOverview extends BaseWidget
             $yesterdayQuery = Receipt::query()
                 ->whereBetween('created_at', [
                     Carbon::now()->yesterday()->startOfDay(),
-                    Carbon::now()->yesterday()->endOfDay()
+                    Carbon::now()->yesterday()->endOfDay(),
                 ]);
 
             // Apply time and location filters
-            if (!empty($filters['filterFromHour'])) {
+            if (! empty($filters['filterFromHour'])) {
                 $yesterdayQuery = $yesterdayQuery->whereTime('created_at', '>=', $filters['filterFromHour']);
             }
-            if (!empty($filters['filterToHour'])) {
+            if (! empty($filters['filterToHour'])) {
                 $yesterdayQuery = $yesterdayQuery->whereTime('created_at', '<=', $filters['filterToHour']);
             }
-            if (!empty($filters['filterOutlet']) && is_array($filters['filterOutlet'])) {
+            if (! empty($filters['filterOutlet']) && is_array($filters['filterOutlet'])) {
                 $yesterdayQuery = $yesterdayQuery->whereIn('outlet_id', $filters['filterOutlet']);
             }
-            if (!empty($filters['filterStaff']) && is_array($filters['filterStaff'])) {
+            if (! empty($filters['filterStaff']) && is_array($filters['filterStaff'])) {
                 $yesterdayQuery = $yesterdayQuery->whereIn('staff_id', $filters['filterStaff']);
             }
-            if (!empty($filters['filterOrderOption']) && is_array($filters['filterOrderOption'])) {
+            if (! empty($filters['filterOrderOption']) && is_array($filters['filterOrderOption'])) {
                 $yesterdayQuery = $yesterdayQuery->whereIn('order_option_id', $filters['filterOrderOption']);
             }
-            if (!empty($filters['filterPosDevice']) && is_array($filters['filterPosDevice'])) {
+            if (! empty($filters['filterPosDevice']) && is_array($filters['filterPosDevice'])) {
                 $yesterdayQuery = $yesterdayQuery->whereIn('pos_device_id', $filters['filterPosDevice']);
             }
 
             // Get yesterday's normal data in ONE query
             $yesterdayNormal = (clone $yesterdayQuery)
                 ->whereNotIn('receipt_status', [
-                    ReceiptStatusEnum::Cancelled()->value,
-                    ReceiptStatusEnum::Refunded()->value,
+                    $cancelledStatus,
+                    $refundedStatus,
                 ])
                 ->selectRaw('
                     SUM(gross_sale) as gross_sale,
@@ -197,7 +203,7 @@ class SalesSummaryStatsOverview extends BaseWidget
 
             // Get yesterday's refunded data in ONE query
             $yesterdayRefunded = (clone $yesterdayQuery)
-                ->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
+                ->where('receipt_status', $refundedStatus)
                 ->selectRaw('
                     SUM(payable_amount) as payable_amount,
                     SUM(net_sale) as net_sale,
@@ -237,8 +243,14 @@ class SalesSummaryStatsOverview extends BaseWidget
     {
         $filters = $this->pageFilters ?? [];
 
+        // Cast to string: receipt_status is varchar on Postgres (enum()
+        // migrates to varchar + check constraint there), which has no
+        // `= integer` operator.
+        $cancelledStatus = (string) ReceiptStatusEnum::Cancelled()->value;
+        $refundedStatus = (string) ReceiptStatusEnum::Refunded()->value;
+
         // Initialize empty arrays for all fields
-        $emptyTrend = fn() => [];
+        $emptyTrend = fn () => [];
         $normalTrends = [
             'gross_sale' => [],
             'total_cash_rounding' => [],
@@ -279,25 +291,25 @@ class SalesSummaryStatsOverview extends BaseWidget
             SUM(gross_profit) as gross_profit
         ';
 
-        if (!empty($filters['filterYear'])) {
+        if (! empty($filters['filterYear'])) {
             $year = $filters['filterYear'];
 
             // Normal receipts - ONE query for all fields
             $normalQuery = Receipt::query()
                 ->whereYear('created_at', $year)
                 ->whereNotIn('receipt_status', [
-                    ReceiptStatusEnum::Cancelled()->value,
-                    ReceiptStatusEnum::Refunded()->value,
+                    $cancelledStatus,
+                    $refundedStatus,
                 ])
-                ->selectRaw('EXTRACT(MONTH FROM created_at)::int as period, ' . $normalSelect);
+                ->selectRaw('EXTRACT(MONTH FROM created_at)::int as period, '.$normalSelect);
             $normalQuery = $this->applyCommonFilters($normalQuery, false, false);
             $normalResults = $normalQuery->groupByRaw('EXTRACT(MONTH FROM created_at)')->get()->keyBy('period');
 
             // Refunded receipts - ONE query for all fields
             $refundedQuery = Receipt::query()
                 ->whereYear('created_at', $year)
-                ->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
-                ->selectRaw('EXTRACT(MONTH FROM created_at)::int as period, ' . $refundedSelect);
+                ->where('receipt_status', $refundedStatus)
+                ->selectRaw('EXTRACT(MONTH FROM created_at)::int as period, '.$refundedSelect);
             $refundedQuery = $this->applyCommonFilters($refundedQuery, false, false);
             $refundedResults = $refundedQuery->groupByRaw('EXTRACT(MONTH FROM created_at)')->get()->keyBy('period');
 
@@ -307,13 +319,13 @@ class SalesSummaryStatsOverview extends BaseWidget
                 $refundedRow = $refundedResults->get($month);
 
                 foreach (array_keys($normalTrends) as $field) {
-                    $normalTrends[$field][$month] = $normalRow ? (float)($normalRow->$field ?? 0) : 0;
+                    $normalTrends[$field][$month] = $normalRow ? (float) ($normalRow->$field ?? 0) : 0;
                 }
                 foreach (array_keys($refundedTrends) as $field) {
-                    $refundedTrends[$field][$month] = $refundedRow ? (float)($refundedRow->$field ?? 0) : 0;
+                    $refundedTrends[$field][$month] = $refundedRow ? (float) ($refundedRow->$field ?? 0) : 0;
                 }
             }
-        } elseif (!empty($filters['filterPeriod'])) {
+        } elseif (! empty($filters['filterPeriod'])) {
             $period = explode(' - ', $filters['filterPeriod']);
             if (count($period) < 2) {
                 return ['normal' => $normalTrends, 'refunded' => $refundedTrends];
@@ -329,29 +341,29 @@ class SalesSummaryStatsOverview extends BaseWidget
                 $startHour = 0;
                 $endHour = 23;
 
-                if (!empty($filters['filterFromHour'])) {
-                    $startHour = (int)Carbon::parse($filters['filterFromHour'])->format('H');
+                if (! empty($filters['filterFromHour'])) {
+                    $startHour = (int) Carbon::parse($filters['filterFromHour'])->format('H');
                 }
-                if (!empty($filters['filterToHour'])) {
-                    $endHour = (int)Carbon::parse($filters['filterToHour'])->format('H');
+                if (! empty($filters['filterToHour'])) {
+                    $endHour = (int) Carbon::parse($filters['filterToHour'])->format('H');
                 }
 
                 // Normal receipts - ONE query
                 $normalQuery = Receipt::query()
                     ->whereDate('created_at', $cStart)
                     ->whereNotIn('receipt_status', [
-                        ReceiptStatusEnum::Cancelled()->value,
-                        ReceiptStatusEnum::Refunded()->value,
+                        $cancelledStatus,
+                        $refundedStatus,
                     ])
-                    ->selectRaw('EXTRACT(HOUR FROM created_at)::int as period, ' . $normalSelect);
+                    ->selectRaw('EXTRACT(HOUR FROM created_at)::int as period, '.$normalSelect);
                 $normalQuery = $this->applyCommonFilters($normalQuery, false, false);
                 $normalResults = $normalQuery->groupByRaw('EXTRACT(HOUR FROM created_at)')->get()->keyBy('period');
 
                 // Refunded receipts - ONE query
                 $refundedQuery = Receipt::query()
                     ->whereDate('created_at', $cStart)
-                    ->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
-                    ->selectRaw('EXTRACT(HOUR FROM created_at)::int as period, ' . $refundedSelect);
+                    ->where('receipt_status', $refundedStatus)
+                    ->selectRaw('EXTRACT(HOUR FROM created_at)::int as period, '.$refundedSelect);
                 $refundedQuery = $this->applyCommonFilters($refundedQuery, false, false);
                 $refundedResults = $refundedQuery->groupByRaw('EXTRACT(HOUR FROM created_at)')->get()->keyBy('period');
 
@@ -361,10 +373,10 @@ class SalesSummaryStatsOverview extends BaseWidget
                     $refundedRow = $refundedResults->get($hour);
 
                     foreach (array_keys($normalTrends) as $field) {
-                        $normalTrends[$field][] = $normalRow ? (float)($normalRow->$field ?? 0) : 0;
+                        $normalTrends[$field][] = $normalRow ? (float) ($normalRow->$field ?? 0) : 0;
                     }
                     foreach (array_keys($refundedTrends) as $field) {
-                        $refundedTrends[$field][] = $refundedRow ? (float)($refundedRow->$field ?? 0) : 0;
+                        $refundedTrends[$field][] = $refundedRow ? (float) ($refundedRow->$field ?? 0) : 0;
                     }
                 }
             } else {
@@ -373,18 +385,18 @@ class SalesSummaryStatsOverview extends BaseWidget
                 $normalQuery = Receipt::query()
                     ->whereBetween('created_at', [$cStart, $cEnd])
                     ->whereNotIn('receipt_status', [
-                        ReceiptStatusEnum::Cancelled()->value,
-                        ReceiptStatusEnum::Refunded()->value,
+                        $cancelledStatus,
+                        $refundedStatus,
                     ])
-                    ->selectRaw('DATE(created_at) as period, ' . $normalSelect);
+                    ->selectRaw('DATE(created_at) as period, '.$normalSelect);
                 $normalQuery = $this->applyCommonFilters($normalQuery, false, false);
                 $normalResults = $normalQuery->groupByRaw('DATE(created_at)')->get()->keyBy('period');
 
                 // Refunded receipts - ONE query
                 $refundedQuery = Receipt::query()
                     ->whereBetween('created_at', [$cStart, $cEnd])
-                    ->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
-                    ->selectRaw('DATE(created_at) as period, ' . $refundedSelect);
+                    ->where('receipt_status', $refundedStatus)
+                    ->selectRaw('DATE(created_at) as period, '.$refundedSelect);
                 $refundedQuery = $this->applyCommonFilters($refundedQuery, false, false);
                 $refundedResults = $refundedQuery->groupByRaw('DATE(created_at)')->get()->keyBy('period');
 
@@ -396,10 +408,10 @@ class SalesSummaryStatsOverview extends BaseWidget
                     $refundedRow = $refundedResults->get($dateKey);
 
                     foreach (array_keys($normalTrends) as $field) {
-                        $normalTrends[$field][] = $normalRow ? (float)($normalRow->$field ?? 0) : 0;
+                        $normalTrends[$field][] = $normalRow ? (float) ($normalRow->$field ?? 0) : 0;
                     }
                     foreach (array_keys($refundedTrends) as $field) {
-                        $refundedTrends[$field][] = $refundedRow ? (float)($refundedRow->$field ?? 0) : 0;
+                        $refundedTrends[$field][] = $refundedRow ? (float) ($refundedRow->$field ?? 0) : 0;
                     }
                 }
             }
@@ -503,7 +515,7 @@ class SalesSummaryStatsOverview extends BaseWidget
 
         return [
             // 1. Gross Sales (Total sales before deduction)
-            Stat::make('Gross Sales', 'RM ' . number_format($grossSale['currVal'], 2))
+            Stat::make('Gross Sales', 'RM '.number_format($grossSale['currVal'], 2))
                 ->chart($grossSale['trendChart'])
                 ->descriptionIcon($grossSale['trendIcon'])
                 ->description($grossSale['trend'])
@@ -513,7 +525,7 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'gross_sales' })",
                 ]),
             // 3. Discounts
-            Stat::make('Discounts', 'RM ' . number_format($totalDiscount['currVal'], 2))
+            Stat::make('Discounts', 'RM '.number_format($totalDiscount['currVal'], 2))
                 ->chart($totalDiscount['trendChart'])
                 ->descriptionIcon($totalDiscount['trendIcon'])
                 ->description($totalDiscount['trend'])
@@ -524,7 +536,7 @@ class SalesSummaryStatsOverview extends BaseWidget
                 ]),
 
             // 4. Adjustments
-            Stat::make('Adjustments', 'RM ' . number_format($adjustments['currVal'], 2))
+            Stat::make('Adjustments', 'RM '.number_format($adjustments['currVal'], 2))
                 ->descriptionIcon($adjustments['trendIcon'])
                 ->description($adjustments['trend'])
                 ->chart($adjustments['trendChart'])
@@ -535,7 +547,7 @@ class SalesSummaryStatsOverview extends BaseWidget
                 ]),
 
             // 2. Refunds
-            Stat::make('Refunds', 'RM ' . number_format($refunds['currVal'], 2))
+            Stat::make('Refunds', 'RM '.number_format($refunds['currVal'], 2))
                 ->chart($refunds['trendChart'])
                 ->description($refunds['trend'])
                 ->descriptionIcon($refunds['trendIcon'])
@@ -545,7 +557,7 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'refunds' })",
                 ]),
             // Rounding
-            Stat::make('Rounding', 'RM ' . number_format($rounding['currVal'], 2))
+            Stat::make('Rounding', 'RM '.number_format($rounding['currVal'], 2))
                 ->chart($rounding['trendChart'])
                 ->description($rounding['trend'])
                 ->descriptionIcon($rounding['trendIcon'])
@@ -555,7 +567,7 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'rounding' })",
                 ]),
             // 5. Net Sales (After discounts, refunds & adjustment)
-            Stat::make('Net Sales', 'RM ' . number_format($netSale['currVal'], 2))
+            Stat::make('Net Sales', 'RM '.number_format($netSale['currVal'], 2))
                 ->descriptionIcon($netSale['trendIcon'])
                 ->description($netSale['trend'])
                 ->chart($netSale['trendChart'])
@@ -565,7 +577,7 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'net_sales' })",
                 ]),
             // 6. Total Collected (Total amount received from customers)
-            Stat::make('Total Collected', 'RM ' . number_format($totalCollected['currVal'], 2))
+            Stat::make('Total Collected', 'RM '.number_format($totalCollected['currVal'], 2))
                 ->descriptionIcon($totalCollected['trendIcon'])
                 ->description($totalCollected['trend'])
                 ->chart($totalCollected['trendChart'])
@@ -575,7 +587,7 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'total_collected' })",
                 ]),
             // 7. Total Cost (Cost of goods sold - COGS)
-            Stat::make('Total Cost', 'RM ' . number_format($totalCost['currVal'], 2))
+            Stat::make('Total Cost', 'RM '.number_format($totalCost['currVal'], 2))
                 ->descriptionIcon($totalCost['trendIcon'])
                 ->description($totalCost['trend'])
                 ->chart($totalCost['trendChart'])
@@ -585,7 +597,7 @@ class SalesSummaryStatsOverview extends BaseWidget
                     'wire:click' => "\$dispatch('changeFilter', { filter: 'total_cost' })",
                 ]),
             // 8. Gross Profit (Profit before expenses)
-            Stat::make('Gross Profit', 'RM ' . number_format($grossProfit['currVal'], 2))
+            Stat::make('Gross Profit', 'RM '.number_format($grossProfit['currVal'], 2))
                 ->descriptionIcon($grossProfit['trendIcon'])
                 ->description($grossProfit['trend'])
                 ->chart($grossProfit['trendChart'])

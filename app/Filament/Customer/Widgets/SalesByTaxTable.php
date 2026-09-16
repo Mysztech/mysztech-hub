@@ -37,6 +37,12 @@ class SalesByTaxTable extends BaseWidget
             ->where('taxes', '!=', '')
             ->whereRaw('jsonb_array_length(taxes::jsonb) > 0');
 
+        // Cast to string: receipt_status is varchar on Postgres (enum()
+        // migrates to varchar + check constraint there), which has no
+        // `= integer` operator.
+        $normalStatus = (string) ReceiptStatusEnum::Normal()->value;
+        $refundedStatus = (string) ReceiptStatusEnum::Refunded()->value;
+
         // Main query using the subquery
         return Receipt::query()
             ->joinSub($taxSubquery, 'tax_data', function ($join) {
@@ -47,12 +53,12 @@ class SalesByTaxTable extends BaseWidget
             // trailing chain of addBinding()s that has to stay in positional
             // lockstep with six separate raw fragments above it — the same
             // values, just no longer fragile to reordering.
-            ->selectRaw('COUNT(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.id END) as payment_transactions', [ReceiptStatusEnum::Normal()->value])
-            ->selectRaw('COALESCE(SUM(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.payable_amount END), 0) as payment_amount', [ReceiptStatusEnum::Normal()->value])
-            ->selectRaw('COUNT(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.id END) as refund_transactions', [ReceiptStatusEnum::Refunded()->value])
-            ->selectRaw('COALESCE(SUM(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.payable_amount END), 0) as refund_amount', [ReceiptStatusEnum::Refunded()->value])
-            ->selectRaw('COALESCE(SUM(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.net_sale END), 0) as net_amount', [ReceiptStatusEnum::Normal()->value])
-            ->selectRaw('COALESCE(SUM(CASE WHEN receipts.receipt_status = ? THEN tax_data.item_tax_amount ELSE 0 END), 0) as total_tax_amount', [ReceiptStatusEnum::Normal()->value])
+            ->selectRaw('COUNT(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.id END) as payment_transactions', [$normalStatus])
+            ->selectRaw('COALESCE(SUM(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.payable_amount END), 0) as payment_amount', [$normalStatus])
+            ->selectRaw('COUNT(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.id END) as refund_transactions', [$refundedStatus])
+            ->selectRaw('COALESCE(SUM(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.payable_amount END), 0) as refund_amount', [$refundedStatus])
+            ->selectRaw('COALESCE(SUM(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.net_sale END), 0) as net_amount', [$normalStatus])
+            ->selectRaw('COALESCE(SUM(CASE WHEN receipts.receipt_status = ? THEN tax_data.item_tax_amount ELSE 0 END), 0) as total_tax_amount', [$normalStatus])
             ->when(isset($filterData['filterYear']) && ! empty($filterData['filterYear']), function ($query) use ($filterData) {
                 $year = (int) $filterData['filterYear'];
                 $startDate = Carbon::createFromDate($year, 1, 1)->startOfDay();

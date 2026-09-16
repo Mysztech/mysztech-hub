@@ -118,8 +118,15 @@ class SalesByOutlet extends Page implements HasForms, HasTable
             $receiptTotals->whereIn('customer_id', $ids);
         }
 
-        $normalStatus = ReceiptStatusEnum::Normal()->value;
-        $refundedStatus = ReceiptStatusEnum::Refunded()->value;
+        // receipt_status is a varchar column on Postgres (enum() migrates to
+        // varchar + check constraint there, unlike MySQL's native ENUM type).
+        // Postgres has no `character varying = integer` operator, and under
+        // this connection's emulated prepares an int binding is embedded as
+        // an unquoted numeric literal, so the raw SQL below needs a string
+        // to compare against -- MySQL's enum coerced the int silently, which
+        // is why this only surfaced after the move to Postgres.
+        $normalStatus = (string) ReceiptStatusEnum::Normal()->value;
+        $refundedStatus = (string) ReceiptStatusEnum::Refunded()->value;
 
         $receiptTotals
             ->select('outlet_id')

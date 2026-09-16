@@ -145,53 +145,59 @@ class SalesByEmployee extends Page implements HasForms, HasTable
             return $query;
         };
 
+        // Cast to string: receipt_status is varchar on Postgres (enum()
+        // migrates to varchar + check constraint there), which has no
+        // `= integer` operator.
+        $normalStatus = (string) ReceiptStatusEnum::Normal()->value;
+        $refundedStatus = (string) ReceiptStatusEnum::Refunded()->value;
+
         // gross sale amount
         $query->withSum([
-            'receipts as gross_sale_amount' => function (Builder $query) use ($baseReceiptQuery) {
-                $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Normal()->value);
+            'receipts as gross_sale_amount' => function (Builder $query) use ($baseReceiptQuery, $normalStatus) {
+                $baseReceiptQuery($query)->where('receipt_status', $normalStatus);
             },
         ], 'gross_sale');
 
         // refund amount
         $query->withSum([
-            'receipts as refund_amount' => function (Builder $query) use ($baseReceiptQuery) {
-                $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Refunded()->value);
+            'receipts as refund_amount' => function (Builder $query) use ($baseReceiptQuery, $refundedStatus) {
+                $baseReceiptQuery($query)->where('receipt_status', $refundedStatus);
             },
         ], 'payable_amount');
 
         // discount amount
         $query->withSum([
-            'receipts as discount_amount' => function (Builder $query) use ($baseReceiptQuery) {
-                $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Normal()->value);
+            'receipts as discount_amount' => function (Builder $query) use ($baseReceiptQuery, $normalStatus) {
+                $baseReceiptQuery($query)->where('receipt_status', $normalStatus);
             },
         ], 'total_discount');
 
         // tax amount
         $query->withSum([
-            'receipts as tax_amount' => function (Builder $query) use ($baseReceiptQuery) {
-                $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Normal()->value);
+            'receipts as tax_amount' => function (Builder $query) use ($baseReceiptQuery, $normalStatus) {
+                $baseReceiptQuery($query)->where('receipt_status', $normalStatus);
             },
         ], 'total_taxes');
 
         // net_sale_amount
         $query->withSum([
-            'receipts as net_sale_amount' => function (Builder $query) use ($baseReceiptQuery) {
-                $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Normal()->value);
+            'receipts as net_sale_amount' => function (Builder $query) use ($baseReceiptQuery, $normalStatus) {
+                $baseReceiptQuery($query)->where('receipt_status', $normalStatus);
             },
         ], 'net_sale');
 
         // payable_amount
         $query->withSum([
-            'receipts as payable_amount' => function (Builder $query) use ($baseReceiptQuery) {
-                $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Normal()->value);
+            'receipts as payable_amount' => function (Builder $query) use ($baseReceiptQuery, $normalStatus) {
+                $baseReceiptQuery($query)->where('receipt_status', $normalStatus);
             },
         ], 'payable_amount');
 
         // receipt count
         $query->withCount([
-            'receipts as receipts_count' => function (Builder $query) use ($baseReceiptQuery) {
-                $baseReceiptQuery($query)->where('receipt_status', ReceiptStatusEnum::Normal()->value)
-                    ->orWhere('receipt_status', ReceiptStatusEnum::Refunded()->value);
+            'receipts as receipts_count' => function (Builder $query) use ($baseReceiptQuery, $normalStatus, $refundedStatus) {
+                $baseReceiptQuery($query)->where('receipt_status', $normalStatus)
+                    ->orWhere('receipt_status', $refundedStatus);
             },
         ]);
 

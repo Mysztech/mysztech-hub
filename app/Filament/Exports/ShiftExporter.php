@@ -19,6 +19,7 @@ class ShiftExporter extends Exporter
     public static function modifyQuery(Builder $query): Builder
     {
         $filterData = session()->get(Shifts::getSharedFiltersSessionKey());
+
         return ShiftsListTable::generateQuery($filterData);
     }
 
@@ -35,11 +36,11 @@ class ShiftExporter extends Exporter
                 ->label('Opened By'),
 
             ExportColumn::make('created_at')
-                ->formatStateUsing(fn($state) => Carbon::parse($state)->format('d/m/Y H:i A'))
+                ->formatStateUsing(fn ($state) => Carbon::parse($state)->format('d/m/Y H:i A'))
                 ->label('Opening Time'),
 
             ExportColumn::make('closed_at')
-                ->formatStateUsing(fn($state) => Carbon::parse($state)->format('d/m/Y H:i A'))
+                ->formatStateUsing(fn ($state) => Carbon::parse($state)->format('d/m/Y H:i A'))
                 ->label('Closing Time'),
 
             ExportColumn::make('closedBy.user.name')
@@ -58,8 +59,9 @@ class ShiftExporter extends Exporter
                 ->sum(
                     [
                         'cashManagements' => function ($query) {
-                            return $query->where('type', CashManagementTypeEnum::PayIn()->value);
-                        }
+                            // Cast to string: cash_managements.type is varchar on Postgres.
+                            return $query->where('type', (string) CashManagementTypeEnum::PayIn()->value);
+                        },
                     ],
                     'amount'
                 )
@@ -69,8 +71,9 @@ class ShiftExporter extends Exporter
                 ->sum(
                     [
                         'cashManagements' => function ($query) {
-                            return $query->where('type', CashManagementTypeEnum::PayOut()->value);
-                        }
+                            // Cast to string: cash_managements.type is varchar on Postgres.
+                            return $query->where('type', (string) CashManagementTypeEnum::PayOut()->value);
+                        },
                     ],
                     'amount'
                 )
@@ -80,7 +83,7 @@ class ShiftExporter extends Exporter
                 ->label('Expected Cash Amount'),
 
             ExportColumn::make('actual_cash')
-                ->label("Actual Cash Amount"),
+                ->label('Actual Cash Amount'),
 
             ExportColumn::make('short_cash')
                 ->label('Difference'),
@@ -89,10 +92,10 @@ class ShiftExporter extends Exporter
 
     public static function getCompletedNotificationBody(Export $export): string
     {
-        $body = 'Your shift export has completed and ' . number_format($export->successful_rows) . ' ' . str('row')->plural($export->successful_rows) . ' exported.';
+        $body = 'Your shift export has completed and '.number_format($export->successful_rows).' '.str('row')->plural($export->successful_rows).' exported.';
 
         if ($failedRowsCount = $export->getFailedRowsCount()) {
-            $body .= ' ' . number_format($failedRowsCount) . ' ' . str('row')->plural($failedRowsCount) . ' failed to export.';
+            $body .= ' '.number_format($failedRowsCount).' '.str('row')->plural($failedRowsCount).' failed to export.';
         }
 
         return $body;

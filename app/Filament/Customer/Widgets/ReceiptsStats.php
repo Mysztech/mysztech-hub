@@ -15,29 +15,29 @@ class ReceiptsStats extends BaseWidget
 
     protected function getColumns(): int
     {
-        return 3; //4 is the max
+        return 3; // 4 is the max
     }
 
     private function getTrendValue($lastValue, $currentValue)
     {
         // Calculate the difference
         $difference = $currentValue - $lastValue;
-        $difference =  round($difference, 2);
+        $difference = round($difference, 2);
 
         if ($difference > 0) {
             return [
-                'trend' => "RM " . number_format($difference, 2) . ' increase',
-                'trendIcon' => 'heroicon-m-arrow-trending-up'
+                'trend' => 'RM '.number_format($difference, 2).' increase',
+                'trendIcon' => 'heroicon-m-arrow-trending-up',
             ];
         } elseif ($difference < 0) {
             return [
-                'trend' => "RM " . number_format(abs($difference), 2) . ' decrease',
-                'trendIcon' => 'heroicon-m-arrow-trending-down'
+                'trend' => 'RM '.number_format(abs($difference), 2).' decrease',
+                'trendIcon' => 'heroicon-m-arrow-trending-down',
             ];
         } else {
             return [
-                'trend' => "No change",
-                'trendIcon' => null
+                'trend' => 'No change',
+                'trendIcon' => null,
             ];
         }
     }
@@ -62,7 +62,8 @@ class ReceiptsStats extends BaseWidget
     private function getData($sumField, $receiptStatus = null)
     {
         if ($receiptStatus == null) {
-            $receiptStatus = [ReceiptStatusEnum::Normal()->value];
+            // Cast to string: receipt_status is varchar on Postgres.
+            $receiptStatus = [(string) ReceiptStatusEnum::Normal()->value];
         }
 
         $year = $this->pageFilters['filterYear'] ?? Carbon::now()->year;
@@ -123,29 +124,33 @@ class ReceiptsStats extends BaseWidget
             'currVal' => $currVal,
             'prevVal' => $prevVal,
             ...$trend,
-            'trendChart' => $trendChart
+            'trendChart' => $trendChart,
         ];
     }
 
     protected function getStats(): array
     {
 
+        // Cast to string: receipt_status is varchar on Postgres.
+        $normalStatus = (string) ReceiptStatusEnum::Normal()->value;
+        $refundedStatus = (string) ReceiptStatusEnum::Refunded()->value;
+
         $grossSale = $this->getData('payable_amount');
-        $allReceipts = $this->getData('payable_amount', [ReceiptStatusEnum::Normal()->value, ReceiptStatusEnum::Refunded()->value]);
-        $refunds = $this->getData('payable_amount', [ReceiptStatusEnum::Refunded()->value]);
+        $allReceipts = $this->getData('payable_amount', [$normalStatus, $refundedStatus]);
+        $refunds = $this->getData('payable_amount', [$refundedStatus]);
 
         return [
-            Stat::make('All Receipts', 'RM ' . number_format($allReceipts['currVal'], 2))
+            Stat::make('All Receipts', 'RM '.number_format($allReceipts['currVal'], 2))
                 ->chart($allReceipts['trendChart'])
                 ->descriptionIcon($allReceipts['trendIcon'])
                 ->description($allReceipts['trend'])
                 ->color('warning'),
-            Stat::make('Sales', 'RM ' . number_format($grossSale['currVal'], 2))
+            Stat::make('Sales', 'RM '.number_format($grossSale['currVal'], 2))
                 ->chart($grossSale['trendChart'])
                 ->descriptionIcon($grossSale['trendIcon'])
                 ->description($grossSale['trend'])
                 ->color('info'),
-            Stat::make('Refunds', 'RM ' . number_format($refunds['currVal'], 2))
+            Stat::make('Refunds', 'RM '.number_format($refunds['currVal'], 2))
                 ->chart($refunds['trendChart'])
                 ->description($refunds['trend'])
                 ->descriptionIcon($refunds['trendIcon'])

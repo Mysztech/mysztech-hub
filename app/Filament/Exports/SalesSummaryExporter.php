@@ -24,9 +24,12 @@ class SalesSummaryExporter extends Exporter
     {
         $year = $filterData['filterYear'] ?? Carbon::now()->year;
 
+        // Cast to string: receipt_status is varchar on Postgres (enum()
+        // migrates to varchar + check constraint there), which has no
+        // `= integer` operator.
         $query = $query->whereNotIn('receipt_status', [
-            ReceiptStatusEnum::Cancelled()->value,
-            ReceiptStatusEnum::Refunded()->value,
+            (string) ReceiptStatusEnum::Cancelled()->value,
+            (string) ReceiptStatusEnum::Refunded()->value,
         ]);
 
         if (isset($filterData['filterPeriod']) && $filterData['filterPeriod'] != $year) {
@@ -182,10 +185,10 @@ class SalesSummaryExporter extends Exporter
 
     public static function getCompletedNotificationBody(Export $export): string
     {
-        $body = 'Your sales summary export has completed and ' . number_format($export->successful_rows) . ' ' . str('row')->plural($export->successful_rows) . ' exported.';
+        $body = 'Your sales summary export has completed and '.number_format($export->successful_rows).' '.str('row')->plural($export->successful_rows).' exported.';
 
         if ($failedRowsCount = $export->getFailedRowsCount()) {
-            $body .= ' ' . number_format($failedRowsCount) . ' ' . str('row')->plural($failedRowsCount) . ' failed to export.';
+            $body .= ' '.number_format($failedRowsCount).' '.str('row')->plural($failedRowsCount).' failed to export.';
         }
 
         return $body;

@@ -16,11 +16,11 @@ final class PrintReceiptCacheStatusEnum extends Enum
     protected static function values(): array
     {
         return [
-            'Success' => '1',
-            'Pending' => '2',
-            'Failed'  => '3',
-            'Canceled' => '4',
-            'Processing' => '5',
+            'Success' => 1,
+            'Pending' => 2,
+            'Failed' => 3,
+            'Canceled' => 4,
+            'Processing' => 5,
         ];
     }
 
@@ -29,7 +29,7 @@ final class PrintReceiptCacheStatusEnum extends Enum
         return [
             'Success' => 'Success',
             'Pending' => 'Pending',
-            'Failed'  => 'Failed',
+            'Failed' => 'Failed',
             'Canceled' => 'Canceled',
             'Processing' => 'Processing',
         ];
