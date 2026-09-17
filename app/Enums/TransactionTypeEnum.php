@@ -13,10 +13,19 @@ final class TransactionTypeEnum extends Enum
 {
     protected static function values(): array
     {
+        // Values are strings (not ints): inventory_transactions.type is a
+        // Postgres varchar (Blueprint::enum() compiles to varchar there --
+        // see PostgresGrammar::typeEnum; MySQL's native ENUM has no
+        // equivalent). Binding a PHP int against that varchar column makes
+        // PostgreSQL throw "operator does not exist: character varying =
+        // integer" under this connection's emulated prepares; MySQL
+        // silently coerces the same comparison. Keep these as strings so
+        // every ->value used in query bindings or written to the column
+        // matches its actual type on both drivers.
         return [
-            'In' => 1,
-            'Out' => 2,
-            'Adjustment' => 3,
+            'In' => '1',
+            'Out' => '2',
+            'Adjustment' => '3',
         ];
     }
 

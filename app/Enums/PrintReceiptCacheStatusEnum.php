@@ -15,12 +15,20 @@ final class PrintReceiptCacheStatusEnum extends Enum
 {
     protected static function values(): array
     {
+        // Values are strings (not ints) because Laravel's enum() column type
+        // compiles to varchar on PostgreSQL (MySQL's native ENUM has no
+        // equivalent there -- see PostgresGrammar::typeEnum). Binding an int
+        // against that varchar column makes PostgreSQL throw "operator does
+        // not exist: character varying = integer"; MySQL silently coerces
+        // the same comparison, which is why this only surfaced after moving
+        // to PostgreSQL. Keep these as strings so every ->value used in
+        // query bindings matches the column's actual type on both drivers.
         return [
-            'Success' => 1,
-            'Pending' => 2,
-            'Failed' => 3,
-            'Canceled' => 4,
-            'Processing' => 5,
+            'Success' => '1',
+            'Pending' => '2',
+            'Failed' => '3',
+            'Canceled' => '4',
+            'Processing' => '5',
         ];
     }
 
