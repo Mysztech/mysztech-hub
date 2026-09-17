@@ -30,9 +30,15 @@ class CleanupClosedShiftPrintReceiptCache extends Command
     {
         $dryRun = $this->option('dry-run');
 
+        // See PrintReceiptCache::deleteForClosedShift() for why this must be
+        // a string: `status` is a Postgres varchar (no native enum type in
+        // Laravel's cross-driver schema builder), and the enum's plain int
+        // value binds as an unquoted numeric literal under this connection's
+        // emulated prepares, which Postgres refuses to compare against a
+        // varchar column (SQLSTATE[42883]).
         $query = PrintReceiptCache::query()
             ->whereNotNull('shift_id')
-            ->where('status', PrintReceiptCacheStatusEnum::Failed()->value)
+            ->where('status', (string) PrintReceiptCacheStatusEnum::Failed()->value)
             ->whereHas('shift', function ($shiftQuery) {
                 $shiftQuery->whereNotNull('closed_at');
             });

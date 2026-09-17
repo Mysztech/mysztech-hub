@@ -81,8 +81,18 @@ class PrintReceiptCache extends Model
      */
     public static function deleteForClosedShift(string $shiftId): int
     {
+        // The `status` column's cast is commented out above, so Eloquent
+        // never coerces this comparison value -- it goes to the driver
+        // exactly as given. The migration creates `status` as a Postgres
+        // varchar with a CHECK constraint (Laravel has no native enum type
+        // there), but PrintReceiptCacheStatusEnum::Failed()->value is a
+        // plain PHP int. Under this connection's emulated prepares (see
+        // App\Database\PostgresConnection), an int binds as a bare,
+        // unquoted numeric literal, and Postgres has no integer -> varchar
+        // comparison operator, failing with SQLSTATE[42883]. Cast to string
+        // so it binds as a quoted literal instead.
         return static::where('shift_id', $shiftId)
-            ->where('status', PrintReceiptCacheStatusEnum::Failed()->value)
+            ->where('status', (string) PrintReceiptCacheStatusEnum::Failed()->value)
             ->delete();
     }
 }
