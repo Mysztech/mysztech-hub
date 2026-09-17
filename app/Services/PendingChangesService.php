@@ -340,7 +340,7 @@ class PendingChangesService extends Controller
                                 case 'updated':
                                     return $this->handleUpdate($modelClass, $modelId, $data);
                                 case 'deleted':
-                                    return $this->handleDelete($modelClass, $modelId);
+                                    return $this->handleDelete($modelClass, $modelId, $data);
                             }
                         });
 
@@ -551,49 +551,10 @@ class PendingChangesService extends Controller
             $data = $this->normalizeBooleanColumns($modelClass, $data);
 
             if ($this->isPivotModel($modelClass)) {
-                // For pivot models, we need to check if a record with the same composite keys already exists
-                $query = $modelClass::withoutGlobalScopes();
-
-                // Check if we have a model_id that contains composite keys
-                $keys = null;
-                if ($modelId !== null) {
-                    if (is_string($modelId)) {
-                        $decoded = json_decode($modelId, true);
-                        if (json_last_error() === JSON_ERROR_NONE) {
-                            $keys = $decoded;
-                        }
-                    } else {
-                        $keys = $modelId;
-                    }
-                }
-
-                if (is_array($keys) && $this->isValidCompositeKeyMap($keys)) {
-                    // Use the composite keys from model_id to find an existing record
-                    foreach ($keys as $key => $value) {
-                        $query->where($key, $value);
-                    }
-                } else {
-                    if (is_array($keys)) {
-                        Log::warning('Malformed composite pivot key on create, falling back to foreign-key matching', [
-                            'modelClass' => $modelClass,
-                            'modelId' => $modelId,
-                            'keys' => $keys,
-                        ]);
-                    }
-
-                    // Fallback to using foreign keys in the data
-                    $foreignKeyPattern = '/_id$/';
-
-                    if (is_array($data)) {
-                        foreach (array_keys($data) as $key) {
-                            if (preg_match($foreignKeyPattern, $key) && isset($data[$key])) {
-                                $query->where($key, $data[$key]);
-                            }
-                        }
-                    }
-                }
-
-                $existingModel = $query->first();
+                // Pivot models have no natural single-column id, so model_id is
+                // not used here -- match the existing record by the foreign key
+                // columns present in the payload instead (see findPivotModel()).
+                $existingModel = $this->findPivotModel($modelClass, $data);
 
                 if ($existingModel) {
                     if ($this->isStaleChange($existingModel, $data)) {
@@ -692,26 +653,33 @@ class PendingChangesService extends Controller
     }
 
     /**
-     * A composite key map (decoded from model_id) is only usable to build a
-     * where() clause per key if every key is a real, non-empty column name.
-     * A blank/empty key compiles to a literal `""` identifier in Postgres --
-     * a syntax error, not a graceful "not found" -- so treat that as invalid
-     * and let the caller fall back to matching by foreign keys in the data
-     * instead of handing it to the query builder.
+     * Locate a pivot record by the foreign key columns present in the
+     * payload. Pivot models (item_tax, category_discount, etc.) have no
+     * natural single-column id -- the mobile app's model_id for them is just
+     * an opaque composite-key string used to correlate a row's own create
+     * and delete on the client, never a lookup key the server understands --
+     * so the server always identifies the row from the `_id`-suffixed columns
+     * in `data` instead.
      */
-    protected function isValidCompositeKeyMap($keys): bool
+    protected function findPivotModel($modelClass, array $data, bool $lockForUpdate = false)
     {
-        if (empty($keys)) {
-            return false;
+        $query = $modelClass::withoutGlobalScopes();
+
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
         }
 
-        foreach ($keys as $key => $value) {
-            if (! is_string($key) || $key === '' || is_array($value)) {
-                return false;
+        $foreignKeyPattern = '/_id$/';
+        $matched = false;
+
+        foreach (array_keys($data) as $key) {
+            if (preg_match($foreignKeyPattern, $key) && isset($data[$key])) {
+                $query->where($key, $data[$key]);
+                $matched = true;
             }
         }
 
-        return true;
+        return $matched ? $query->first() : null;
     }
 
     /**
@@ -762,107 +730,35 @@ class PendingChangesService extends Controller
             // ]);
 
             if ($this->isPivotModel($modelClass)) {
-                // For pivot models, we need to find the record using the composite keys
-                // The model_id might be a JSON string containing the composite keys
-                $keys = null;
-                if (is_string($modelId)) {
-                    $decoded = json_decode($modelId, true);
-                    if (json_last_error() === JSON_ERROR_NONE) {
-                        $keys = $decoded;
-                    }
-                } else {
-                    $keys = $modelId;
-                }
+                // Pivot models have no natural single-column id, so model_id is
+                // not used here -- match the record by the foreign key columns
+                // present in the payload instead (see findPivotModel()).
+                $model = $this->findPivotModel($modelClass, $data);
 
-                if (is_array($keys) && $this->isValidCompositeKeyMap($keys)) {
-                    // Use where clauses for each key in the composite key
-                    $query = $modelClass::withoutGlobalScopes();
-                    foreach ($keys as $key => $value) {
-                        $query->where($key, $value);
-                    }
-
-                    $model = $query->first();
-
-                    if ($model) {
-                        if ($this->isStaleChange($model, $data)) {
-                            Log::info('Ignoring stale pending change; touching record to notify devices of the newer data', [
-                                'modelClass' => $modelClass,
-                                'keys' => $keys,
-                            ]);
-
-                            $model->touch();
-
-                            return $model;
-                        }
-
-                        $model->update($data);
-
-                        return $model;
-                    } else {
-                        // Model not found, just ignore it
-                        Log::warning('Pivot model not found with the given keys, ignoring update', [
-                            'modelClass' => $modelClass,
-                            'keys' => $keys,
-                        ]);
-
-                        return null;
-                    }
-                } else {
-                    if (is_array($keys)) {
-                        // A blank/invalid key would compile to a literal `""` column
-                        // identifier and blow up with a SQL syntax error -- fall back
-                        // to matching by foreign keys in the data instead.
-                        Log::warning('Malformed composite pivot key on update, falling back to foreign-key matching', [
-                            'modelClass' => $modelClass,
-                            'modelId' => $modelId,
-                            'keys' => $keys,
-                        ]);
-                    }
-
-                    // model_id wasn't a JSON-encoded composite key (e.g. it's a plain
-                    // delimited string like "{inventory_id}_{outlet_id}"). Fall back to
-                    // locating the row using the foreign keys present in the payload,
-                    // same as handleCreate() does.
-                    $query = $modelClass::withoutGlobalScopes();
-                    $foreignKeyPattern = '/_id$/';
-                    $matchedKeys = false;
-
-                    if (is_array($data)) {
-                        foreach (array_keys($data) as $key) {
-                            if (preg_match($foreignKeyPattern, $key) && isset($data[$key])) {
-                                $query->where($key, $data[$key]);
-                                $matchedKeys = true;
-                            }
-                        }
-                    }
-
-                    $model = $matchedKeys ? $query->first() : null;
-
-                    if ($model) {
-                        if ($this->isStaleChange($model, $data)) {
-                            Log::info('Ignoring stale pending change; touching record to notify devices of the newer data', [
-                                'modelClass' => $modelClass,
-                                'modelId' => $modelId,
-                            ]);
-
-                            $model->touch();
-
-                            return $model;
-                        }
-
-                        $model->update($data);
-
-                        return $model;
-                    }
-
-                    // Still couldn't resolve the record, just ignore it
-                    Log::warning('Invalid model_id format for pivot model, ignoring update', [
+                if (! $model) {
+                    // Model not found, just ignore it
+                    Log::warning('Pivot model not found via foreign keys in data, ignoring update', [
                         'modelClass' => $modelClass,
-                        'modelId' => $modelId,
+                        'data' => $data,
                     ]);
 
                     return null;
                 }
+
+                if ($this->isStaleChange($model, $data)) {
+                    Log::info('Ignoring stale pending change; touching record to notify devices of the newer data', [
+                        'modelClass' => $modelClass,
+                        'modelId' => $modelId,
+                    ]);
+
+                    $model->touch();
+
+                    return $model;
+                }
+
+                $model->update($data);
+
+                return $model;
             } else {
                 // For regular models, use hook method to find existing model
                 $model = $this->findExistingModelForUpdate($modelClass, $modelId, $data);
@@ -913,54 +809,25 @@ class PendingChangesService extends Controller
         }
     }
 
-    protected function handleDelete($modelClass, $modelId)
+    protected function handleDelete($modelClass, $modelId, $data = [])
     {
         try {
             if ($this->isPivotModel($modelClass)) {
-                // For pivot models, we need to find the record using the composite keys
-                // The model_id might be a JSON string containing the composite keys
-                $keys = null;
-                if (is_string($modelId)) {
-                    $decoded = json_decode($modelId, true);
-                    if (json_last_error() === JSON_ERROR_NONE) {
-                        $keys = $decoded;
-                    }
-                } else {
-                    $keys = $modelId;
-                }
+                // Pivot models have no natural single-column id, so model_id is
+                // not used here -- match the row by the foreign key columns
+                // present in the payload instead (see findPivotModel()).
+                // lockForUpdate() serializes concurrent deletes of the same row: a
+                // second request blocks here until the first commits, then finds no
+                // row and returns early -- instead of both racing into ->delete() and
+                // colliding on the deleted_models unique constraint.
+                $model = $this->findPivotModel($modelClass, is_array($data) ? $data : [], lockForUpdate: true);
 
-                if (is_array($keys) && $this->isValidCompositeKeyMap($keys)) {
-                    // Use where clauses for each key in the composite key
-                    // lockForUpdate() serializes concurrent deletes of the same row: a
-                    // second request blocks here until the first commits, then finds no
-                    // row and returns early -- instead of both racing into ->delete() and
-                    // colliding on the deleted_models unique constraint.
-                    $query = $modelClass::withoutGlobalScopes()->lockForUpdate();
-                    foreach ($keys as $key => $value) {
-                        $query->where($key, $value);
-                    }
-
-                    $model = $query->first();
-
-                    // If the model doesn't exist, consider the delete operation successful
-                    if (! $model) {
-                        return true;
-                    }
-
-                    return $model->delete();
-                } else {
-                    if (is_array($keys)) {
-                        Log::warning('Malformed composite pivot key on delete, treating as already-deleted', [
-                            'modelClass' => $modelClass,
-                            'modelId' => $modelId,
-                            'keys' => $keys,
-                        ]);
-                    }
-
-                    // If the model_id format is invalid, still consider it a success
-                    // since we can't find a model to delete anyway
+                // If the model doesn't exist, consider the delete operation successful
+                if (! $model) {
                     return true;
                 }
+
+                return $model->delete();
             } else {
                 // For regular models, find by primary key. See the pivot branch above
                 // for why lockForUpdate() is needed here.
