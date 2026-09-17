@@ -39,6 +39,36 @@ class PendingChangesService extends Controller
     protected array $booleanColumnsCache = [];
 
     /**
+     * Cache of all column names per table, populated once per table for the
+     * lifetime of this request/service instance (see sanitizeData()).
+     */
+    protected array $tableColumnsCache = [];
+
+    /**
+     * Cache of isPivotModel() results per model class for the lifetime of
+     * this request/service instance.
+     */
+    protected array $pivotModelCache = [];
+
+    /**
+     * The authenticated device's own company_id, resolved once per request
+     * (see callerCompanyId()). False means "not resolved yet"; null means
+     * "resolved, but there is no company" (e.g. an admin/console context).
+     */
+    protected string|false|null $cachedCallerCompanyId = false;
+
+    /**
+     * A device can send a timestamp that looks implausibly far in the
+     * future relative to the server's clock if its own OS clock/timezone is
+     * misconfigured -- comparing that against a genuinely recent server-side
+     * edit would make isStaleChange() wrongly call the incoming change
+     * "stale" and silently drop real data. Bound how much clock skew we're
+     * willing to trust for a "stale" verdict; beyond this, fail open
+     * (apply the change) rather than risk discarding it.
+     */
+    protected const MAX_TRUSTED_FUTURE_SKEW_MINUTES = 15;
+
+    /**
      * Set a custom success message
      */
     public function setSuccessMessage(?string $message): self
@@ -151,8 +181,14 @@ class PendingChangesService extends Controller
                 // Get table name
                 $tableName = $modelInstance->getTable();
 
-                // Get all columns from the table
-                $columns = DB::getSchemaBuilder()->getColumnListing($tableName);
+                // Get all columns from the table, cached per table for the
+                // lifetime of this batch instead of re-querying the schema
+                // for every change against the same model.
+                if (! array_key_exists($tableName, $this->tableColumnsCache)) {
+                    $this->tableColumnsCache[$tableName] = DB::getSchemaBuilder()->getColumnListing($tableName);
+                }
+
+                $columns = $this->tableColumnsCache[$tableName];
 
                 // If using guarded, filter out guarded columns
                 if ($guarded !== ['*']) {
@@ -275,7 +311,7 @@ class PendingChangesService extends Controller
         $this->changes = $changes;
 
         try {
-            return DB::transaction(function () use ($changes) {
+            [$processedChanges, $errors] = DB::transaction(function () use ($changes) {
                 $this->runCallbacks($this->beforeProcessCallbacks);
 
                 $processedChanges = [];
@@ -311,6 +347,24 @@ class PendingChangesService extends Controller
                                 'model_id' => $modelId,
                                 'operation' => $operation,
                                 'error' => "Model {$modelName} not found",
+                            ];
+
+                            continue;
+                        }
+
+                        if (! $this->isSyncableModel($modelClass)) {
+                            Log::warning('Rejected pending change for non-syncable model', [
+                                'modelName' => $modelName,
+                                'modelClass' => $modelClass,
+                                'operation' => $operation,
+                            ]);
+
+                            $errors[] = [
+                                'id' => $id,
+                                'model_name' => $modelName,
+                                'model_id' => $modelId,
+                                'operation' => $operation,
+                                'error' => "Model {$modelName} is not allowed to be synced",
                             ];
 
                             continue;
@@ -384,23 +438,38 @@ class PendingChangesService extends Controller
                     }
                 }
 
-                $this->runCallbacks($this->afterProcessCallbacks);
-
-                $message = empty($errors)
-                    ? ($this->successMessage ?? 'Successfully processed '.count($processedChanges).' changes')
-                    : 'Processed with some errors';
-
-                return $this->return_api(
-                    empty($errors),
-                    empty($errors) ? Response::HTTP_OK : Response::HTTP_PARTIAL_CONTENT,
-                    $message,
-                    [
-                        'processed' => $processedChanges,
-                        'errors' => $errors,
-                    ],
-                    null
-                );
+                return [$processedChanges, $errors];
             });
+
+            // Run after-process hooks outside the transaction: they fire once
+            // real work has already succeeded and committed, so a failure in
+            // one (e.g. a notification side effect) must not be able to roll
+            // back changes that already persisted. Only the per-change
+            // SAVEPOINTs protected individual changes from each other before
+            // this; nothing protected the whole batch's commit from a hook
+            // that throws after the loop.
+            try {
+                $this->runCallbacks($this->afterProcessCallbacks);
+            } catch (Throwable $e) {
+                Log::error('afterProcess callback failed after pending changes were already committed: '.$e->getMessage(), [
+                    'exception' => $e,
+                ]);
+            }
+
+            $message = empty($errors)
+                ? ($this->successMessage ?? 'Successfully processed '.count($processedChanges).' changes')
+                : 'Processed with some errors';
+
+            return $this->return_api(
+                empty($errors),
+                empty($errors) ? Response::HTTP_OK : Response::HTTP_PARTIAL_CONTENT,
+                $message,
+                [
+                    'processed' => $processedChanges,
+                    'errors' => $errors,
+                ],
+                null
+            );
         } catch (Halt $halt) {
             // Create a generic error entry with consistent structure
             $errorEntry = [
@@ -465,6 +534,103 @@ class PendingChangesService extends Controller
     }
 
     /**
+     * model_name is client-supplied, and getModelClass() will resolve any
+     * fully-qualified class name verbatim if it contains a backslash --
+     * without this check, an authenticated device could target any Eloquent
+     * model (not just ones meant for POS sync) limited only by that model's
+     * own $fillable. Only models explicitly listed in
+     * config('data-sync.syncable_models') may be created/updated/deleted
+     * through this endpoint.
+     */
+    protected function isSyncableModel(string $modelClass): bool
+    {
+        return in_array($modelClass, config('data-sync.syncable_models', []), true);
+    }
+
+    /**
+     * The authenticated device's own company_id, resolved once and cached
+     * for the lifetime of this batch. Mirrors how App\Models\Scopes\
+     * CompanyScope derives tenant context, since every lookup in this
+     * service runs withoutGlobalScopes() and so doesn't get that scope's
+     * protection for free.
+     */
+    protected function callerCompanyId(): ?string
+    {
+        if ($this->cachedCallerCompanyId === false) {
+            $user = auth()->user();
+            $staff = $user?->staff()->withoutGlobalScopes()->first();
+            $this->cachedCallerCompanyId = $staff?->company_id;
+        }
+
+        return $this->cachedCallerCompanyId;
+    }
+
+    /**
+     * Verify a resolved model belongs to the authenticated device's own
+     * company before a create/update/delete is allowed to touch it.
+     *
+     * Every lookup in this service (findExistingModelForUpdate,
+     * findExistingModelForCreate, findPivotModel, and handleDelete's direct
+     * find()) runs withoutGlobalScopes(), which intentionally bypasses
+     * CompanyScope -- so without this check, a valid Sanctum token from any
+     * company could resolve, and then mutate, a record belonging to a
+     * different company as long as it guessed/observed that record's id.
+     *
+     * Only covers models with a direct `company_id` column/attribute --
+     * models scoped only through an outlet/staff/shift relationship (e.g.
+     * Receipt) aren't covered by this particular guard.
+     */
+    protected function assertOwnedByCallerCompany(Model $model): void
+    {
+        if (! array_key_exists('company_id', $model->getAttributes())) {
+            return;
+        }
+
+        $user = auth()->user();
+
+        if (! $user || $user->isAdmin()) {
+            return;
+        }
+
+        $callerCompanyId = $this->callerCompanyId();
+
+        if ($callerCompanyId === null || (string) $model->company_id !== (string) $callerCompanyId) {
+            throw new \RuntimeException(sprintf(
+                'Refusing to sync %s (id: %s): does not belong to the authenticated company',
+                get_class($model),
+                $model->getKey() ?? 'n/a'
+            ));
+        }
+    }
+
+    /**
+     * If the payload is setting company_id, force it to the authenticated
+     * device's own company rather than trusting the client -- otherwise a
+     * device could create a new record under, or move an existing one to, a
+     * company other than its own.
+     */
+    protected function enforceCallerCompanyId(array $data): array
+    {
+        if (! array_key_exists('company_id', $data)) {
+            return $data;
+        }
+
+        $user = auth()->user();
+
+        if (! $user || $user->isAdmin()) {
+            return $data;
+        }
+
+        $callerCompanyId = $this->callerCompanyId();
+
+        if ($callerCompanyId !== null) {
+            $data['company_id'] = $callerCompanyId;
+        }
+
+        return $data;
+    }
+
+    /**
      * Hook method to find existing model for create operation
      * Checks if the model has a custom findExistingForCreate method
      *
@@ -515,8 +681,6 @@ class PendingChangesService extends Controller
      */
     protected function isStaleChange(Model $model, array $data): bool
     {
-        return false;
-
         if (! $model->exists || ! $model->usesTimestamps()) {
             return false;
         }
@@ -531,6 +695,38 @@ class PendingChangesService extends Controller
         try {
             $incomingUpdatedAt = Carbon::parse($data[$updatedAtColumn]);
         } catch (Exception $e) {
+            return false;
+        }
+
+        // The mobile app sends updated_at as a naive "yyyy-MM-dd HH:mm:ss"
+        // string with no timezone offset (DateTimeUtils.getDateTimeFormat()),
+        // so Carbon::parse() interprets it using the app's configured
+        // timezone -- correct only if the device's own OS clock/timezone
+        // agrees with that. A device with a wrong clock/timezone can write a
+        // timestamp that looks like it's from the future. That's dangerous
+        // on both sides of this comparison: an implausible *incoming* value
+        // would make a genuinely-newer edit look older than it is, and an
+        // implausible value already sitting in `$currentUpdatedAt` from an
+        // earlier bad write would make every future legitimate edit compare
+        // as "older" than it forever, permanently blocking updates to that
+        // record. Refuse to trust the comparison once either side looks
+        // implausibly ahead of the server's own clock -- applying the
+        // change (fail open) is safer than discarding it, or getting stuck
+        // never applying anything, on the strength of an untrustworthy clock.
+        $now = Carbon::now();
+        $incomingSkewMinutes = $now->diffInMinutes($incomingUpdatedAt, false);
+        $currentSkewMinutes = $now->diffInMinutes($currentUpdatedAt, false);
+
+        if ($incomingSkewMinutes > self::MAX_TRUSTED_FUTURE_SKEW_MINUTES
+            || $currentSkewMinutes > self::MAX_TRUSTED_FUTURE_SKEW_MINUTES) {
+            Log::warning('Ignoring implausible future updated_at while checking staleness, applying change', [
+                'modelClass' => get_class($model),
+                'currentUpdatedAt' => $currentUpdatedAt->toDateTimeString(),
+                'incomingUpdatedAt' => $incomingUpdatedAt->toDateTimeString(),
+                'incomingSkewMinutes' => $incomingSkewMinutes,
+                'currentSkewMinutes' => $currentSkewMinutes,
+            ]);
+
             return false;
         }
 
@@ -550,6 +746,11 @@ class PendingChangesService extends Controller
             // DB driver can store (see normalizeBooleanColumns() docblock)
             $data = $this->normalizeBooleanColumns($modelClass, $data);
 
+            // Don't trust a client-supplied company_id -- pin it to the
+            // authenticated device's own company so a create can't be used
+            // to plant a record under (or move one to) another tenant.
+            $data = $this->enforceCallerCompanyId($data);
+
             if ($this->isPivotModel($modelClass)) {
                 // Pivot models have no natural single-column id, so model_id is
                 // not used here -- match the existing record by the foreign key
@@ -557,6 +758,8 @@ class PendingChangesService extends Controller
                 $existingModel = $this->findPivotModel($modelClass, $data);
 
                 if ($existingModel) {
+                    $this->assertOwnedByCallerCompany($existingModel);
+
                     if ($this->isStaleChange($existingModel, $data)) {
                         Log::info('Ignoring stale pending create; touching record to notify devices of the newer data', [
                             'modelClass' => $modelClass,
@@ -585,6 +788,8 @@ class PendingChangesService extends Controller
                 $existingModel = $this->findExistingModelForCreate($modelClass, $data, $modelId);
 
                 if ($existingModel) {
+                    $this->assertOwnedByCallerCompany($existingModel);
+
                     if ($this->isStaleChange($existingModel, $data)) {
                         Log::info('Ignoring stale pending create; touching record to notify devices of the newer data', [
                             'modelClass' => $modelClass,
@@ -602,6 +807,12 @@ class PendingChangesService extends Controller
 
                     return $existingModel;
                 } else {
+                    // A missing/empty model_id would otherwise silently insert
+                    // a row with id = '' on ULID-keyed tables instead of
+                    // failing with a clear, attributable error.
+                    if ($modelId === null || $modelId === '') {
+                        throw new \RuntimeException(sprintf('Cannot create %s: model_id is missing or empty', $modelClass));
+                    }
 
                     // Create new model with explicit data
                     // Use array_merge with $data first so $modelId takes precedence
@@ -635,21 +846,28 @@ class PendingChangesService extends Controller
 
     protected function isPivotModel($modelClass)
     {
+        // Instantiating the model class is cheap in isolation, but this is
+        // called multiple times per change across handleCreate/Update/Delete
+        // -- cache the verdict per class for the lifetime of the batch.
+        if (array_key_exists($modelClass, $this->pivotModelCache)) {
+            return $this->pivotModelCache[$modelClass];
+        }
+
         // Check if the model is a pivot model by checking if it extends the Pivot class
         // or has specific pivot model characteristics
         $model = new $modelClass;
 
         // Check if it's a direct instance of Pivot
         if ($model instanceof Pivot) {
-            return true;
+            return $this->pivotModelCache[$modelClass] = true;
         }
 
         // Check if it has the isPivot property set to true
         if (property_exists($model, 'isPivot') && $model->isPivot) {
-            return true;
+            return $this->pivotModelCache[$modelClass] = true;
         }
 
-        return false;
+        return $this->pivotModelCache[$modelClass] = false;
     }
 
     /**
@@ -747,6 +965,11 @@ class PendingChangesService extends Controller
             // DB driver can store (see normalizeBooleanColumns() docblock)
             $data = $this->normalizeBooleanColumns($modelClass, $data);
 
+            // Don't trust a client-supplied company_id -- pin it to the
+            // authenticated device's own company so an update can't be used
+            // to move a record to another tenant.
+            $data = $this->enforceCallerCompanyId($data);
+
             // Log sanitized data
             // Log::debug('handleUpdate after sanitization:', [
             //     'data' => $data,
@@ -767,6 +990,8 @@ class PendingChangesService extends Controller
 
                     return null;
                 }
+
+                $this->assertOwnedByCallerCompany($model);
 
                 if ($this->isStaleChange($model, $data)) {
                     Log::info('Ignoring stale pending change; touching record to notify devices of the newer data', [
@@ -795,6 +1020,8 @@ class PendingChangesService extends Controller
 
                     return null;
                 }
+
+                $this->assertOwnedByCallerCompany($model);
 
                 if ($this->isStaleChange($model, $data)) {
                     Log::info('Ignoring stale pending change; touching record to notify devices of the newer data', [
@@ -850,6 +1077,8 @@ class PendingChangesService extends Controller
                     return true;
                 }
 
+                $this->assertOwnedByCallerCompany($model);
+
                 return $model->delete();
             } else {
                 // For regular models, find by primary key. See the pivot branch above
@@ -860,6 +1089,8 @@ class PendingChangesService extends Controller
                     // If the model doesn't exist, consider the delete operation successful
                     return true;
                 }
+
+                $this->assertOwnedByCallerCompany($model);
 
                 return $model->delete();
             }
