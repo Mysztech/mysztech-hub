@@ -54,6 +54,14 @@ test('the syncable-models allowlist allows models known to be legitimately synce
         // is_active toggling has real, expected side effects
         // (PosDeviceObserver::updated()) and isn't a security gate.
         'App\\Models\\PosDevice',
+        // Plain audit/activity logs the client writes automatically during
+        // normal shift/print/void flows (isInsertToPending: true in the
+        // mobile app) -- found missing from the allowlist via live retest
+        // (CashDrawerLog got stuck retrying forever after a shift close).
+        'App\\Models\\CashDrawerLog',
+        'App\\Models\\ErrorLog',
+        'App\\Models\\PrintingLog',
+        'App\\Models\\DeletedSaleItem',
     ];
 
     foreach ($allowed as $modelClass) {

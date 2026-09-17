@@ -2,17 +2,20 @@
 
 use App\Models\AccessControl;
 use App\Models\AppVersion;
+use App\Models\CashDrawerLog;
 use App\Models\CashManagement;
 use App\Models\Category;
 use App\Models\CategoryDiscount;
 use App\Models\CategoryTax;
 use App\Models\CompanyFeature;
 use App\Models\Customer;
+use App\Models\DeletedSaleItem;
 use App\Models\DepartmentPrinter;
 use App\Models\Discount;
 use App\Models\DiscountItem;
 use App\Models\DiscountOutlet;
 use App\Models\DiscountSaleItem;
+use App\Models\ErrorLog;
 use App\Models\Feature;
 use App\Models\Inventory;
 use App\Models\InventoryOutlet;
@@ -34,6 +37,7 @@ use App\Models\PaymentType;
 use App\Models\PosDevice;
 use App\Models\PredefinedOrder;
 use App\Models\PrinterSetting;
+use App\Models\PrintingLog;
 use App\Models\PrintReceiptCache;
 use App\Models\Receipt;
 use App\Models\ReceiptItem;
@@ -166,17 +170,27 @@ return [
     | wired up (PosDeviceObserver::updated() clears a staff's current shift
     | when a device deactivates), and nothing in the app enforces is_active
     | as a security gate on a device's own access.
+    | CashDrawerLog, ErrorLog, PrintingLog and DeletedSaleItem are plain
+    | audit/activity logs the client writes automatically during normal
+    | shift/print/void flows (confirmed via isInsertToPending: true call
+    | sites in the mobile app) -- none carry a field with the same class of
+    | risk as the exclusions above, so they're included even though they
+    | were commented out of tracked_models (that list is about the
+    | separate outbound-broadcast concern, not inbound acceptance).
     | Add a model here only once its fillable attributes have been checked
     | for the same class of risk.
     |
     */
     'syncable_models' => [
         // Regular Models
+        CashDrawerLog::class,
         CashManagement::class,
         Category::class,
         Customer::class,
+        DeletedSaleItem::class,
         DepartmentPrinter::class,
         Discount::class,
+        ErrorLog::class,
         Inventory::class,
         InventoryTransaction::class,
         Item::class,
@@ -191,6 +205,7 @@ return [
         PosDevice::class,
         PredefinedOrder::class,
         PrinterSetting::class,
+        PrintingLog::class,
         PrintReceiptCache::class,
         Receipt::class,
         ReceiptItem::class,
