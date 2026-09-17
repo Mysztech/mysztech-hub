@@ -670,16 +670,39 @@ class PendingChangesService extends Controller
         }
 
         $foreignKeyPattern = '/_id$/';
-        $matched = false;
+        $matchedColumns = [];
 
         foreach (array_keys($data) as $key) {
             if (preg_match($foreignKeyPattern, $key) && isset($data[$key])) {
                 $query->where($key, $data[$key]);
-                $matched = true;
+                $matchedColumns[] = $key;
             }
         }
 
-        return $matched ? $query->first() : null;
+        if (empty($matchedColumns)) {
+            return null;
+        }
+
+        $model = $query->first();
+
+        // Pivot::delete()/save() build their own WHERE clause from the
+        // model's internal $foreignKey/$relatedKey properties whenever the
+        // table has no `id` attribute loaded -- which is always, now that
+        // the id column was dropped from every pivot table (see the
+        // remove_id_from_pivot_tables migration). Those properties are only
+        // ever populated by setPivotKeys(), which Laravel calls when a pivot
+        // is hydrated through its owning BelongsToMany relationship. A pivot
+        // fetched directly via a plain query, as above, never goes through
+        // that path, so both properties stay null and Pivot::getDeleteQuery()
+        // builds `where([null => ..., null => ...])` -- collapsing to a
+        // single `"" = ?` clause that Postgres rejects as a zero-length
+        // quoted identifier. Set them explicitly from the columns we just
+        // matched so delete()/update() target the real composite key.
+        if ($model instanceof Pivot && count($matchedColumns) >= 2) {
+            $model->setPivotKeys($matchedColumns[0], $matchedColumns[1]);
+        }
+
+        return $model;
     }
 
     /**
