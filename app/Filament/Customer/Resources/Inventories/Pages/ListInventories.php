@@ -2,14 +2,12 @@
 
 namespace App\Filament\Customer\Resources\Inventories\Pages;
 
-use Filament\Schemas\Components\Section;
-use Filament\Notifications\Notification;
-use Throwable;
 use App\Enums\ItemSoldByEnum;
 use App\Enums\TransactionTypeEnum;
 use App\Filament\Customer\Resources\Inventories\Concerns\HasInventoryAdjustmentSubmitGuard;
-use App\Filament\Customer\Resources\Inventories\InventoryResource;
 use App\Filament\Customer\Resources\Inventories\Exports\InventoryExporter;
+use App\Filament\Customer\Resources\Inventories\InventoryResource;
+use App\Jobs\RecalculateInventoryStockJob;
 use App\Models\Inventory;
 use App\Models\Item;
 use App\Models\Supplier;
@@ -19,8 +17,11 @@ use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Schemas\Components\Section;
 use Illuminate\Support\Facades\Auth;
+use Throwable;
 
 class ListInventories extends ListRecords
 {
@@ -34,10 +35,37 @@ class ListInventories extends ListRecords
             ExportAction::make()
                 ->exporter(InventoryExporter::class),
 
+            Action::make('recalculateStock')
+                ->label('Recalculate Stock')
+                ->icon('heroicon-o-arrow-path')
+                ->color('gray')
+                ->requiresConfirmation()
+                ->modalHeading('Recalculate Stock')
+                ->modalDescription('This recalculates inventory quantities from the transaction history and fixes any incorrect transaction records for your outlets. It may take a while for large datasets.')
+                ->action(function () {
+                    try {
+                        RecalculateInventoryStockJob::dispatch(Auth::id());
+
+                        Notification::make()
+                            ->title('Stock recalculation queued')
+                            ->body('Recalculating inventory quantities in the background. You\'ll get a notification here once it\'s done.')
+                            ->success()
+                            ->send();
+                    } catch (Throwable $exception) {
+                        report($exception);
+
+                        Notification::make()
+                            ->title('Stock recalculation failed')
+                            ->body($exception->getMessage())
+                            ->danger()
+                            ->send();
+                    }
+                }),
+
             Action::make('stockAdjustment')
                 ->label('Adjust Stock')
                 ->icon('heroicon-o-arrow-path-rounded-square')
-                ->modalHeading(fn() => 'Make a Stock Adjustment')
+                ->modalHeading(fn () => 'Make a Stock Adjustment')
                 ->modalWidth('7xl')
                 ->fillForm([
                     'company_id' => Auth::user()->staff->company_id,
@@ -54,14 +82,14 @@ class ListInventories extends ListRecords
 
                             Select::make('inventory_id')
                                 ->label('Item')
-                                ->options(fn() => Inventory::all()->pluck('name', 'id'))
+                                ->options(fn () => Inventory::all()->pluck('name', 'id'))
                                 ->searchable()
                                 ->preload()
                                 ->live()
                                 ->afterStateUpdated(function ($set, $state) {
                                     $item = Item::where('inventory_id', $state)
-                                        ->orWhere('variant_option_json', 'like', '%' . $state . '%')->first();
-                                    $variant = array_filter($item->variant_option_json ?? [], fn($u) => $u['inventory_id'] == $state);
+                                        ->orWhere('variant_option_json', 'like', '%'.$state.'%')->first();
+                                    $variant = array_filter($item->variant_option_json ?? [], fn ($u) => $u['inventory_id'] == $state);
 
                                     // dd($item);
                                     if ($item) {
@@ -86,6 +114,7 @@ class ListInventories extends ListRecords
                                             return $inventory->outlets()->get()->pluck('name', 'id');
                                         }
                                     }
+
                                     return [];
                                 })
                                 ->label('Outlet')
@@ -94,7 +123,7 @@ class ListInventories extends ListRecords
                                 ->native(false)
                                 ->afterStateUpdated(function ($set, $state, $get) {
                                     $record = Inventory::find($get('inventory_id'));
-                                    $outlet =  $record->outlets()->where('outlet_id', $state)->first();
+                                    $outlet = $record->outlets()->where('outlet_id', $state)->first();
                                     $set('quantity', $outlet ? $outlet->pivot->current_quantity : 0.000);
                                     $set('stock_after', $outlet ? $outlet->pivot->current_quantity : 0.000);
                                     $set('counted_quantity', 0.000);
@@ -136,7 +165,7 @@ class ListInventories extends ListRecords
                                 ->columnSpanFull()
                                 ->label('Notes')
                                 ->rows(3)
-                                ->autosize()
+                                ->autosize(),
 
                         ]),
 
@@ -195,6 +224,7 @@ class ListInventories extends ListRecords
                                     if ($type == TransactionTypeEnum::Out()->value) {
                                         return $get('quantity');
                                     }
+
                                     return null;
                                 })
                                 ->afterStateUpdated(function (callable $set, callable $get, $state) {
@@ -236,7 +266,7 @@ class ListInventories extends ListRecords
                                     $type = $get('type');
                                     $current = $get('quantity') ?? 0;
                                     $countedQty = $get('counted_quantity') ?? 0;
-                                    
+
                                     // Calculate total cost based on the quantity being added/removed
                                     if ($type == TransactionTypeEnum::In()->value) {
                                         $totalCost = $state * $countedQty;
