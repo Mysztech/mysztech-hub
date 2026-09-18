@@ -15,6 +15,9 @@ Schedule::call(function () {
 // Prune deleted pivot records older than 1 months (daily at 1:00 AM)
 Schedule::command('deleted-pivots:prune')->daily()->at('01:00');
 
+// Prune pusher trigger logs older than 2 days (daily at 1:15 AM)
+Schedule::command('pusher-trigger-logs:prune')->daily()->at('01:15');
+
 // Cleanup orphaned predefined order data
 Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('02:00');
 

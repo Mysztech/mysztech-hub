@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Providers;
+
+use App\Jobs\RecordPusherTriggerLog;
+use Illuminate\Broadcasting\Channel;
+use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\ServiceProvider;
+use Throwable;
+
+/**
+ * Captures every event the app fires that implements ShouldBroadcast
+ * (ShouldBroadcastNow extends ShouldBroadcast, so both are covered) via a
+ * wildcard listener, so any Pusher/Reverb trigger — not just the
+ * DataChangeOnServer sync pipeline — is logged for the admin panel without
+ * having to instrument each broadcast event individually.
+ */
+class PusherTriggerLogServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        //
+    }
+
+    public function boot(): void
+    {
+        Event::listen('*', function (string $eventName, array $data): void {
+            $event = $data[0] ?? null;
+
+            if (! $event instanceof ShouldBroadcast) {
+                return;
+            }
+
+            try {
+                $this->capture($event);
+            } catch (Throwable $e) {
+                // Never let logging a trigger break the trigger itself.
+                Log::warning('Failed to capture pusher trigger log', [
+                    'event' => get_class($event),
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        });
+    }
+
+    private function capture(ShouldBroadcast $event): void
+    {
+        $channels = collect($event->broadcastOn())
+            ->map(fn ($channel) => $channel instanceof Channel ? $channel->name : (string) $channel)
+            ->values()
+            ->all();
+
+        $broadcastName = method_exists($event, 'broadcastAs')
+            ? $event->broadcastAs()
+            : class_basename($event);
+
+        $payload = method_exists($event, 'broadcastWith') ? $event->broadcastWith() : [];
+
+        // Data-sync broadcasts (DataChangeOnServer) already carry the
+        // changed model's name in their payload — reuse it as the category
+        // so e.g. Sale/Receipt/Item updates group naturally. Other broadcast
+        // events fall back to their class name.
+        $category = is_array($payload) && array_key_exists('modelName', $payload)
+            ? (string) $payload['modelName']
+            : class_basename($event);
+
+        RecordPusherTriggerLog::dispatch(
+            get_class($event),
+            $broadcastName,
+            $category,
+            $channels,
+            is_array($payload) ? $payload : [],
+        );
+    }
+}

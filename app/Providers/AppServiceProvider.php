@@ -54,6 +54,11 @@ class AppServiceProvider extends ServiceProvider
         // This provider applies global scopes to models based on the configuration
         // in config/model-scopes.php, centralizing the model scoping logic.
         $this->app->register(ModelScopeServiceProvider::class);
+
+        // Register the PusherTriggerLogServiceProvider
+        // This provider listens for every broadcast (Pusher/Reverb) trigger
+        // the app fires and records it for auditing in the admin panel.
+        $this->app->register(PusherTriggerLogServiceProvider::class);
     }
 
     /**
