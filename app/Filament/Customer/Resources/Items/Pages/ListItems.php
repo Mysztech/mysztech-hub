@@ -41,6 +41,7 @@ class ListItems extends ListRecords
                             </a>
                         </div>
                         <p style="color: #9ca3af; font-size: 13px;">Upload an Excel file (.xlsx) with items to import.</p>
+                        <p style="color: #b45309; font-size: 13px; margin-top: 8px;">Note: imported items do not sync to POS devices in real time. After importing, tap "Sync" on each POS device to pull the changes.</p>
                     ')),
                     FileUpload::make('file')
                         ->label('')
@@ -162,6 +163,7 @@ class ListItems extends ListRecords
                 if ($updatedCount > 0) {
                     $body .= "- Updated: {$updatedCount} items\n";
                 }
+                $body .= "\nImported items are not pushed to POS devices in real time — tap \"Sync\" on each device to pull them.";
 
                 Notification::make()
                     ->title('Import Completed')
@@ -181,6 +183,7 @@ class ListItems extends ListRecords
                 if ($ignoredCount > 0) {
                     $body .= "- Unchanged: {$ignoredCount} items (skipped)\n";
                 }
+                $body .= "\nImported items are not pushed to POS devices in real time — tap \"Sync\" on each device to pull them.";
 
                 Notification::make()
                     ->title('Import Completed')
@@ -203,6 +206,7 @@ class ListItems extends ListRecords
                 if ($errorCount > 0) {
                     $body .= "- Failed: {$errorCount} items\n";
                 }
+                $body .= "\nImported items are not pushed to POS devices in real time — tap \"Sync\" on each device to pull them.";
                 $body .= "\nView Import History for error details.";
 
                 Notification::make()

@@ -10,6 +10,7 @@ use App\Models\Modifier;
 use App\Models\Outlet;
 use App\Models\Tax;
 use App\Rules\UniqueBarcodeInCompany;
+use App\Services\DataChangeEventService;
 use Filament\Actions\Imports\Models\FailedImportRow;
 use Filament\Actions\Imports\Models\Import;
 use Illuminate\Support\Facades\Auth;
@@ -56,45 +57,51 @@ class ItemImporter
         // Group by item name for variant handling
         $grouped = $this->groupByItemName($rows);
 
-        foreach ($grouped as $itemName => $itemRows) {
-            try {
-                DB::beginTransaction();
-                $result = $this->processItem($itemName, $itemRows);
-                DB::commit();
+        // A bulk import can create/update hundreds of items; broadcasting a
+        // Pusher event per row would flood POS devices. Devices pick up the
+        // whole batch on their next manual sync instead (see the note shown
+        // to the user in ListItems::processImport()).
+        DataChangeEventService::withoutSync(function () use ($grouped) {
+            foreach ($grouped as $itemName => $itemRows) {
+                try {
+                    DB::beginTransaction();
+                    $result = $this->processItem($itemName, $itemRows);
+                    DB::commit();
 
-                $this->successfulRowCount += count($itemRows);
+                    $this->successfulRowCount += count($itemRows);
 
-                // Track result type
-                if ($result === 'created') {
-                    $this->createdCount++;
-                } elseif ($result === 'updated') {
-                    $this->updatedCount++;
-                } else {
-                    $this->ignoredCount++;
+                    // Track result type
+                    if ($result === 'created') {
+                        $this->createdCount++;
+                    } elseif ($result === 'updated') {
+                        $this->updatedCount++;
+                    } else {
+                        $this->ignoredCount++;
+                    }
+                } catch (\Exception $e) {
+                    DB::rollBack();
+                    $rowNumber = $itemRows[0]['row_number'] ?? 0;
+                    $errorMessage = $this->formatErrorMessage($e, $itemName, $rowNumber);
+
+                    $this->errors[] = [
+                        'row' => $rowNumber,
+                        'item' => $itemName,
+                        'error' => $errorMessage,
+                        'data' => array_merge($itemRows[0] ?? [], ['type' => 'error']),
+                    ];
+
+                    // Store in failed_import_rows table
+                    FailedImportRow::create([
+                        'import_id' => $this->importRecord->id,
+                        'data' => array_merge($itemRows[0] ?? [], [
+                            'type' => 'error',
+                            'item_name' => $itemName,
+                        ]),
+                        'validation_error' => "Row {$rowNumber}: {$errorMessage}",
+                    ]);
                 }
-            } catch (\Exception $e) {
-                DB::rollBack();
-                $rowNumber = $itemRows[0]['row_number'] ?? 0;
-                $errorMessage = $this->formatErrorMessage($e, $itemName, $rowNumber);
-
-                $this->errors[] = [
-                    'row' => $rowNumber,
-                    'item' => $itemName,
-                    'error' => $errorMessage,
-                    'data' => array_merge($itemRows[0] ?? [], ['type' => 'error']),
-                ];
-
-                // Store in failed_import_rows table
-                FailedImportRow::create([
-                    'import_id' => $this->importRecord->id,
-                    'data' => array_merge($itemRows[0] ?? [], [
-                        'type' => 'error',
-                        'item_name' => $itemName,
-                    ]),
-                    'validation_error' => "Row {$rowNumber}: {$errorMessage}",
-                ]);
             }
-        }
+        });
 
         $successCount = $this->createdCount + $this->updatedCount;
 

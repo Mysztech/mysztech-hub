@@ -3,9 +3,10 @@
 namespace App\Services;
 
 use App\Jobs\BroadcastDataChangeJob;
+use App\Models\Company;
 use App\Models\Outlet;
+use App\Models\PosDevice;
 use App\Models\Shift;
-use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +16,32 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class DataChangeEventService
 {
     /**
+     * Static, not per-instance: DataChangeEventService is resolved fresh via
+     * app(DataChangeEventService::class) at each call site, so per-instance
+     * state would never be seen by the closures that check it.
+     */
+    private static bool $suppressed = false;
+
+    /**
+     * Run a bulk operation without triggering a Pusher broadcast per row —
+     * e.g. the item importer, which would otherwise fire one broadcast per
+     * imported item. Devices will not see the change until they next sync
+     * manually; callers of a suppressed bulk operation are responsible for
+     * telling the user to do that.
+     */
+    public static function withoutSync(callable $callback): mixed
+    {
+        $previous = self::$suppressed;
+        self::$suppressed = true;
+
+        try {
+            return $callback();
+        } finally {
+            self::$suppressed = $previous;
+        }
+    }
+
+    /**
      * Dispatch data change event if user is authenticated.
      *
      * @param  Model  $model  The model that was changed
@@ -23,6 +50,10 @@ class DataChangeEventService
      */
     public function dispatchDataChangeEvent(Model $model, string $event, ?string $resourceClass = null): void
     {
+        if (self::$suppressed) {
+            return;
+        }
+
         // Determine the company from the model's relationships
         $company = $this->getCompanyFromModel($model);
 
@@ -35,6 +66,11 @@ class DataChangeEventService
             return;
         }
 
+        // Realtime sync can be disabled per company by a superadmin; skip broadcasting entirely
+        if (! $company->realtime_sync_enabled) {
+            return;
+        }
+
         // Collect all relevant shift IDs based on model relationships
         $shiftIds = $this->collectShiftIds($model, $company);
 
@@ -44,7 +80,7 @@ class DataChangeEventService
         $modelData = $this->prepareModelData($model, $resourceClass);
 
         // Filter out null or empty shift IDs
-        $shiftIds = array_filter($shiftIds, fn($id) => !empty($id));
+        $shiftIds = array_filter($shiftIds, fn ($id) => ! empty($id));
 
         // If no valid shift IDs, return early
         if (empty($shiftIds)) {
@@ -155,7 +191,7 @@ class DataChangeEventService
     {
         // Direct company relationship or ID
         if (isset($model->company_id)) {
-            return \App\Models\Company::find($model->company_id);
+            return Company::find($model->company_id);
         }
         if (method_exists($model, 'company') && $model->company) {
             return $model->company;
@@ -200,6 +236,7 @@ class DataChangeEventService
             foreach ($outlets as $outlet) {
                 $shiftIds = array_merge($shiftIds, $this->getActiveShiftsForOutlet($outlet));
             }
+
             return array_unique($shiftIds);
         }
 
@@ -209,6 +246,7 @@ class DataChangeEventService
             $company->outlets()->each(function ($outlet) use (&$shiftIds) {
                 $shiftIds = array_merge($shiftIds, $this->getActiveShiftsForOutlet($outlet));
             });
+
             return array_unique($shiftIds);
         }
 
@@ -255,7 +293,7 @@ class DataChangeEventService
         $shiftIds = [];
 
         // Get all active POS devices across all companies
-        $activePosDevices = \App\Models\PosDevice::withoutGlobalScopes()
+        $activePosDevices = PosDevice::withoutGlobalScopes()
             ->get();
 
         // For each active device, get only the latest unclosed shift

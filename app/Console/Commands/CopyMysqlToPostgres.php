@@ -139,7 +139,7 @@ class CopyMysqlToPostgres extends Command
                 $this->line('--skip-constraints: run "php artisan db:pg-constraints restore" yourself when ready.');
             }
 
-            $this->line('Then: php artisan db:verify-migration.');
+            $this->line('Then: php artisan db:verify-migration, then php artisan db:set-realtime-sync-defaults.');
         }
     }
 
@@ -409,7 +409,7 @@ class CopyMysqlToPostgres extends Command
 
         foreach ($rows as $row) {
             DB::connection($this->target)->statement(sprintf(
-                "SELECT setval(%s, COALESCE((SELECT MAX(%s) FROM %s), 1), (SELECT MAX(%s) FROM %s) IS NOT NULL)",
+                'SELECT setval(%s, COALESCE((SELECT MAX(%s) FROM %s), 1), (SELECT MAX(%s) FROM %s) IS NOT NULL)',
                 DB::connection($this->target)->getPdo()->quote($row->sequence_name),
                 $this->quote($row->column_name),
                 $this->quote($row->table_name),

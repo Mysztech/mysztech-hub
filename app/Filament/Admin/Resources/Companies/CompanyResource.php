@@ -11,10 +11,14 @@ use App\Filament\Admin\Resources\Companies\RelationManagers\StaffsRelationManage
 use App\Filament\Components\OtpInput;
 use App\Helper;
 use App\Models\Company;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Set;
@@ -27,10 +31,6 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
 use Picqer\Barcode\BarcodeGeneratorPNG;
-use Illuminate\Support\Facades\Response;
-use Barryvdh\DomPDF\Facade\Pdf;
-use Filament\Forms\Components\DatePicker;
-use Filament\Notifications\Notification;
 
 class CompanyResource extends Resource
 {
@@ -76,7 +76,7 @@ class CompanyResource extends Resource
                             //     $set('license_key', strtoupper((string) $state));
                             // })
                             ->extraInputAttributes(['class' => 'uppercase'])
-                            ->dehydrateStateUsing(fn(?string $state) => Helper::normalizeLicenseKey($state))
+                            ->dehydrateStateUsing(fn (?string $state) => Helper::normalizeLicenseKey($state))
                             ->rule('regex:/^[A-Za-z0-9]{5}(?:-[A-Za-z0-9]{5}){3}$/')
                             ->validationMessages([
                                 'regex' => 'License key must use four groups of five letters or numbers (for example, ABCDE-FGHIJ-KLMNO-PQRST).',
@@ -132,7 +132,7 @@ class CompanyResource extends Resource
                                             return;
                                         }
 
-                                        $generator = new BarcodeGeneratorPNG();
+                                        $generator = new BarcodeGeneratorPNG;
                                         $barcode = $generator->getBarcode($licenseKey, $generator::TYPE_CODE_128, 3, 80);
                                         $barcodeBase64 = base64_encode($barcode);
 
@@ -148,13 +148,20 @@ class CompanyResource extends Resource
                                         $companyName = preg_replace('/[^A-Za-z0-9\-\s]/', '', $companyName);
                                         $companyName = trim($companyName);
 
-                                        $filename = 'License Key - ' . $companyName . '.pdf';
+                                        $filename = 'License Key - '.$companyName.'.pdf';
 
                                         return response()->streamDownload(function () use ($pdf) {
                                             echo $pdf->output();
                                         }, $filename);
                                     }),
                             ]),
+
+                        Toggle::make('realtime_sync_enabled')
+                            ->label('Realtime Sync')
+                            ->helperText('When off, no Pusher/broadcast events are triggered for this company\'s POS devices.')
+                            ->default(true)
+                            ->visibleOn('edit')
+                            ->columnSpanFull(),
                     ]),
 
                 Section::make('Login Details')
@@ -176,8 +183,8 @@ class CompanyResource extends Resource
                             ->confirmed()
                             ->password()
                             ->placeholder('Ex: secret123')
-                            ->dehydrateStateUsing(fn(string $state): string => Hash::make($state))
-                            ->dehydrated(fn(?string $state): bool => filled($state))
+                            ->dehydrateStateUsing(fn (string $state): string => Hash::make($state))
+                            ->dehydrated(fn (?string $state): bool => filled($state))
                             ->revealable(),
 
                         TextInput::make('password_confirmation')
@@ -224,6 +231,7 @@ class CompanyResource extends Resource
                         if ($record->accessControl && $record->accessControl->is_active && $state) {
                             return $state->format('d M Y');
                         }
+
                         return 'N/A';
                     })
                     ->sortable(),
@@ -236,6 +244,7 @@ class CompanyResource extends Resource
                         if ($record->accessControl && $record->accessControl->is_active && $state) {
                             return $state->format('d M Y');
                         }
+
                         return 'N/A';
                     })
                     ->sortable(),
@@ -243,15 +252,27 @@ class CompanyResource extends Resource
                     ->label('Banned')
                     ->badge()
                     ->sortable()
-                    ->color(fn(bool $state): string => match ($state) {
+                    ->color(fn (bool $state): string => match ($state) {
                         true => 'danger',
                         false => 'success',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn(bool $state): string => match ($state) {
+                    ->formatStateUsing(fn (bool $state): string => match ($state) {
                         true => 'Yes',
                         false => 'No',
                         default => 'N/A',
+                    }),
+                TextColumn::make('realtime_sync_enabled')
+                    ->label('Realtime Sync')
+                    ->badge()
+                    ->sortable()
+                    ->color(fn (bool $state): string => match ($state) {
+                        true => 'success',
+                        false => 'gray',
+                    })
+                    ->formatStateUsing(fn (bool $state): string => match ($state) {
+                        true => 'On',
+                        false => 'Off',
                     }),
                 TextColumn::make('created_at')
                     ->date('d M Y'),
@@ -268,10 +289,10 @@ class CompanyResource extends Resource
                     ->query(function (Builder $query, array $data) {
                         return $query->when(
                             $data['value'] === 'yes',
-                            fn(Builder $query) => $query->whereHas('accessControl', fn($q) => $q->where('is_banned', true)),
+                            fn (Builder $query) => $query->whereHas('accessControl', fn ($q) => $q->where('is_banned', true)),
                         )->when(
                             $data['value'] === 'no',
-                            fn(Builder $query) => $query->whereHas('accessControl', fn($q) => $q->where('is_banned', false)),
+                            fn (Builder $query) => $query->whereHas('accessControl', fn ($q) => $q->where('is_banned', false)),
                         );
                     }),
                 SelectFilter::make('is_active')
@@ -283,10 +304,10 @@ class CompanyResource extends Resource
                     ->query(function (Builder $query, array $data) {
                         return $query->when(
                             $data['value'] === 'yes',
-                            fn(Builder $query) => $query->whereHas('accessControl', fn($q) => $q->where('is_active', true)),
+                            fn (Builder $query) => $query->whereHas('accessControl', fn ($q) => $q->where('is_active', true)),
                         )->when(
                             $data['value'] === 'no',
-                            fn(Builder $query) => $query->whereHas('accessControl', fn($q) => $q->where('is_active', false)),
+                            fn (Builder $query) => $query->whereHas('accessControl', fn ($q) => $q->where('is_active', false)),
                         );
                     }),
                 Filter::make('start_date')
@@ -300,11 +321,11 @@ class CompanyResource extends Resource
                         return $query
                             ->when(
                                 $data['start_from'],
-                                fn(Builder $query, $date): Builder => $query->whereHas('accessControl', fn($q) => $q->whereDate('start_date', '>=', $date)),
+                                fn (Builder $query, $date): Builder => $query->whereHas('accessControl', fn ($q) => $q->whereDate('start_date', '>=', $date)),
                             )
                             ->when(
                                 $data['start_until'],
-                                fn(Builder $query, $date): Builder => $query->whereHas('accessControl', fn($q) => $q->whereDate('start_date', '<=', $date)),
+                                fn (Builder $query, $date): Builder => $query->whereHas('accessControl', fn ($q) => $q->whereDate('start_date', '<=', $date)),
                             );
                     }),
                 Filter::make('end_date')
@@ -318,11 +339,11 @@ class CompanyResource extends Resource
                         return $query
                             ->when(
                                 $data['end_from'],
-                                fn(Builder $query, $date): Builder => $query->whereHas('accessControl', fn($q) => $q->whereDate('end_date', '>=', $date)),
+                                fn (Builder $query, $date): Builder => $query->whereHas('accessControl', fn ($q) => $q->whereDate('end_date', '>=', $date)),
                             )
                             ->when(
                                 $data['end_until'],
-                                fn(Builder $query, $date): Builder => $query->whereHas('accessControl', fn($q) => $q->whereDate('end_date', '<=', $date)),
+                                fn (Builder $query, $date): Builder => $query->whereHas('accessControl', fn ($q) => $q->whereDate('end_date', '<=', $date)),
                             );
                     }),
             ])
