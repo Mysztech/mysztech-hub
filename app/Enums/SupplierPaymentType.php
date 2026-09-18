@@ -2,6 +2,7 @@
 
 namespace App\Enums;
 
+use App\Enums\Concerns\AcceptsIntValues;
 use Spatie\Enum\Laravel\Enum;
 
 /**
@@ -11,6 +12,8 @@ use Spatie\Enum\Laravel\Enum;
  */
 final class SupplierPaymentType extends Enum
 {
+    use AcceptsIntValues;
+
     protected static function values(): array
     {
         // Values are strings (not ints) because Laravel's enum() column type

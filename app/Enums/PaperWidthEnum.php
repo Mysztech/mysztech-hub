@@ -2,6 +2,7 @@
 
 namespace App\Enums;
 
+use App\Enums\Concerns\AcceptsIntValues;
 use Spatie\Enum\Laravel\Enum;
 
 /**
@@ -10,6 +11,8 @@ use Spatie\Enum\Laravel\Enum;
  */
 final class PaperWidthEnum extends Enum
 {
+    use AcceptsIntValues;
+
     protected static function labels(): array
     {
         return [
