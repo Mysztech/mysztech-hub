@@ -131,3 +131,53 @@ test('isStaleChange does not silently drop data when clock skew makes a real edi
 
     expect($isStale)->toBeFalse();
 });
+
+test('deleteInSavepoint runs the delete inside its own nested savepoint', function () {
+    $service = new PendingChangesService;
+
+    $model = new class extends Model
+    {
+        public ?int $levelDuringDelete = null;
+
+        public function delete(): bool
+        {
+            $this->levelDuringDelete = DB::transactionLevel();
+
+            return true;
+        }
+    };
+
+    // The batch loop already holds the outer transaction plus a per-change
+    // savepoint; the delete must add one more so a swallowed Postgres error
+    // (see handleDelete's deleted_models handling) rolls back to it instead of
+    // leaving the whole batch's transaction aborted (SQLSTATE 25P02).
+    DB::transaction(function () use ($service, $model) {
+        expect(DB::transactionLevel())->toBe(1);
+
+        callProtectedMethod($service, 'deleteInSavepoint', [$model]);
+
+        expect(DB::transactionLevel())->toBe(1);
+    });
+
+    expect($model->levelDuringDelete)->toBe(2);
+});
+
+test('deleteInSavepoint rolls back to its savepoint and rethrows when the delete fails', function () {
+    $service = new PendingChangesService;
+
+    $model = new class extends Model
+    {
+        public function delete(): bool
+        {
+            throw new RuntimeException('delete failed');
+        }
+    };
+
+    DB::transaction(function () use ($service, $model) {
+        expect(fn () => callProtectedMethod($service, 'deleteInSavepoint', [$model]))
+            ->toThrow(RuntimeException::class, 'delete failed');
+
+        // Back at the outer transaction's level, so later statements still run.
+        expect(DB::transactionLevel())->toBe(1);
+    });
+});

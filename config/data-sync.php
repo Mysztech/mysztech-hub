@@ -265,4 +265,22 @@ return [
         // Example: \App\Models\User::class => \App\Http\Resources\v1\CustomUserResource::class,
         // \App\Models\PrinterSetting::class => \App\Http\Resources\v1\PrinterSettingResource::class,
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Pending change trace
+    |--------------------------------------------------------------------------
+    |
+    | PendingChangesService writes one pending_change_traces row per change a
+    | device pushes (model, id, operation, outcome, device, batch). The
+    | super-admin "Sync Change Traces" pages read it to show how often the
+    | same record was deleted/updated and from where. Set enabled to false to
+    | stop recording; pending-change-traces:prune trims rows past
+    | retention_days.
+    |
+    */
+    'change_trace' => [
+        'enabled' => env('SYNC_CHANGE_TRACE', true),
+        'retention_days' => 14,
+    ],
 ];

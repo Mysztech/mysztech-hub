@@ -18,6 +18,9 @@ Schedule::command('deleted-pivots:prune')->daily()->at('01:00');
 // Prune pusher trigger logs older than 2 days (daily at 1:15 AM)
 Schedule::command('pusher-trigger-logs:prune')->daily()->at('01:15');
 
+// Prune pending change traces past data-sync.change_trace.retention_days (daily at 1:30 AM)
+Schedule::command('pending-change-traces:prune')->daily()->at('01:30');
+
 // Cleanup orphaned predefined order data
 Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('02:00');
 

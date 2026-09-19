@@ -1,0 +1,263 @@
+<?php
+
+use App\Filament\Admin\Resources\PendingChangeTraces\Pages\ListPendingChangeTraces;
+use App\Filament\Admin\Resources\PendingChangeTraces\Pages\RepeatedPendingChanges;
+use App\Filament\Admin\Resources\PendingChangeTraces\Pages\StaleChanges;
+use App\Filament\Admin\Resources\PendingChangeTraces\PendingChangeTraceResource;
+use App\Models\PendingChangeTrace;
+use App\Models\User;
+use Filament\Facades\Filament;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+
+beforeEach(function () {
+    $this->createdTable = false;
+    $this->createdPermissionTables = false;
+
+    // The panel's user/permission checks read the Spatie tables.
+    if (! Schema::hasTable('permissions')) {
+        (require database_path('migrations/2024_05_21_181138_create_permission_tables.php'))->up();
+        $this->createdPermissionTables = true;
+    }
+
+    if (! Schema::hasTable('pending_change_traces')) {
+        (require database_path('migrations/2026_09_20_000000_create_pending_change_traces_table.php'))->up();
+        $this->createdTable = true;
+    }
+
+    $this->repeatedId = (string) Str::ulid();
+    $this->onceId = (string) Str::ulid();
+
+    // Same record deleted three times over two batches (one change re-sent),
+    // and another record deleted once.
+    $batchA = (string) Str::ulid();
+    $batchB = (string) Str::ulid();
+
+    foreach ([
+        [$batchA, 'change-1', PendingChangeTrace::OUTCOME_APPLIED],
+        [$batchB, 'change-1', PendingChangeTrace::OUTCOME_ALREADY_DELETED],
+        [$batchB, 'change-2', PendingChangeTrace::OUTCOME_DUPLICATE_TOMBSTONE],
+    ] as [$batch, $changeId, $outcome]) {
+        PendingChangeTrace::create([
+            'batch_id' => $batch,
+            'change_id' => $changeId,
+            'model_name' => 'PrintReceiptCache',
+            'model_id' => $this->repeatedId,
+            'operation' => 'deleted',
+            'outcome' => $outcome,
+            'token_id' => $changeId === 'change-1' ? '11' : '12',
+            'created_at' => now(),
+        ]);
+    }
+
+    PendingChangeTrace::create([
+        'batch_id' => $batchA,
+        'change_id' => 'change-9',
+        'model_name' => 'PrintReceiptCache',
+        'model_id' => $this->onceId,
+        'operation' => 'deleted',
+        'outcome' => PendingChangeTrace::OUTCOME_APPLIED,
+        'created_at' => now(),
+    ]);
+
+    Filament::setCurrentPanel(Filament::getPanel('admin'));
+});
+
+afterEach(function () {
+    if ($this->createdPermissionTables) {
+        (require database_path('migrations/2024_05_21_181138_create_permission_tables.php'))->down();
+    }
+
+    if ($this->createdTable) {
+        Schema::dropIfExists('pending_change_traces');
+    } else {
+        PendingChangeTrace::query()->whereIn('model_id', [$this->repeatedId, $this->onceId])->delete();
+    }
+
+    Auth::guard('admin')->logout();
+});
+
+function actAsTraceAdmin(bool $superAdmin = true): void
+{
+    $user = new class extends User
+    {
+        public bool $superAdmin = true;
+
+        public function isAdmin(): bool
+        {
+            return $this->superAdmin;
+        }
+    };
+    $user->superAdmin = $superAdmin;
+    $user->id = 1;
+
+    Auth::guard('admin')->setUser($user);
+}
+
+test('the events page lists every traced change and can be searched by record id', function () {
+    actAsTraceAdmin();
+
+    Livewire::test(ListPendingChangeTraces::class)
+        ->assertSuccessful()
+        ->assertCountTableRecords(4)
+        ->assertTableActionVisible('view', PendingChangeTrace::query()->where('model_id', $this->onceId)->first())
+        ->searchTable($this->onceId)
+        ->assertCountTableRecords(1);
+});
+
+test('the repeated page groups a record and hides one-off records by default', function () {
+    actAsTraceAdmin();
+
+    $page = Livewire::test(RepeatedPendingChanges::class)
+        ->assertSuccessful()
+        ->assertCountTableRecords(1);
+
+    $row = $page->instance()->getTableRecords()->first();
+
+    expect($row->model_id)->toBe($this->repeatedId)
+        ->and((int) $row->times)->toBe(3)
+        ->and((int) $row->distinct_changes)->toBe(2)
+        ->and((int) $row->batches)->toBe(2)
+        ->and((int) $row->devices)->toBe(2)
+        ->and(explode(',', $row->outcomes))->toContain(
+            PendingChangeTrace::OUTCOME_APPLIED,
+            PendingChangeTrace::OUTCOME_ALREADY_DELETED,
+            PendingChangeTrace::OUTCOME_DUPLICATE_TOMBSTONE,
+        );
+
+    $page->filterTable('repeated_only', false)->assertCountTableRecords(2);
+});
+
+test('the repeated page can be filtered by outcome and sorted by times', function () {
+    actAsTraceAdmin();
+
+    Livewire::test(RepeatedPendingChanges::class)
+        ->filterTable('repeated_only', false)
+        ->sortTable('times', 'desc')
+        ->assertCountTableRecords(2)
+        ->filterTable('outcome', PendingChangeTrace::OUTCOME_DUPLICATE_TOMBSTONE)
+        ->assertCountTableRecords(1);
+});
+
+test('only super admins can open the trace pages', function () {
+    actAsTraceAdmin(superAdmin: false);
+
+    Livewire::test(ListPendingChangeTraces::class)->assertForbidden();
+    Livewire::test(RepeatedPendingChanges::class)->assertForbidden();
+});
+
+/**
+ * The slide-over's content as HTML (see the note where it is used).
+ */
+function renderTraceDetail(object $livewire, PendingChangeTrace $trace): string
+{
+    return \Filament\Schemas\Schema::make($livewire)
+        ->record($trace)
+        ->components(PendingChangeTraceResource::detailSchema())
+        ->toHtml();
+}
+
+function makeStaleTrace(string $modelName, string $modelId, array $meta): PendingChangeTrace
+{
+    return PendingChangeTrace::create([
+        'batch_id' => (string) Str::ulid(),
+        'change_id' => (string) Str::ulid(),
+        'model_name' => $modelName,
+        'model_id' => $modelId,
+        'operation' => 'updated',
+        'outcome' => PendingChangeTrace::OUTCOME_STALE_IGNORED,
+        'pos_device_id' => 'device-b',
+        'meta' => $meta,
+        'created_at' => now(),
+    ]);
+}
+
+test('the stale page lists stale changes and compares the server row with what the device sent', function () {
+    actAsTraceAdmin();
+
+    $timezone = makeStaleTrace('Outlet', $this->onceId, [
+        'currentUpdatedAt' => '2026-09-20 10:00:00',
+        'incomingUpdatedAt' => '2026-09-20 02:00:00',
+        'staleBySeconds' => 28800,
+        'timezoneHint' => 'The gap is about 8h, a whole timezone offset: the device probably stamped updated_at in a different timezone.',
+        'modelPosDeviceId' => 'device-a',
+        'changedFields' => ['next_order_number' => ['current' => '12', 'incoming' => '11']],
+        'existing' => ['name' => 'Main Outlet', 'next_order_number' => 12, 'updated_at' => '2026-09-20 10:00:00'],
+        'received' => ['name' => 'Main Outlet', 'next_order_number' => 11, 'updated_at' => '2026-09-20 02:00:00'],
+    ]);
+    makeStaleTrace('Item', $this->repeatedId, ['staleBySeconds' => 45, 'changedFields' => ['name' => ['current' => 'A', 'incoming' => 'B']]]);
+
+    $page = Livewire::test(StaleChanges::class)
+        ->assertSuccessful()
+        ->assertCountTableRecords(2)
+        ->assertSee('Likely mismatch')
+        ->assertSee('device-a')
+        ->assertSee('next_order_number');
+
+    // 8h and 45s: only the first is flagged
+    $page->filterTable('timezone_suspected', true)->assertCountTableRecords(1);
+
+    $stats = Livewire::test(StaleChanges::class)->instance()->stats();
+    expect($stats)->toMatchArray(['stale' => 2, 'records' => 2, 'timezone' => 1]);
+
+    // Compare opens without error...
+    $compare = Livewire::test(StaleChanges::class)->mountTableAction('view', $timezone)->assertSuccessful();
+
+    // ...and its content is the row as the server had it next to what the device
+    // sent. (Action modals are not part of a Livewire test's HTML, so the schema
+    // the modal shows is rendered directly.)
+    $detail = renderTraceDetail($compare->instance(), $timezone);
+
+    expect($detail)->toContain('Server row vs received')
+        ->and($detail)->toContain('8h older than the server row')
+        ->and($detail)->toContain('2 of 3 fields differ')
+        ->and($detail)->toContain('timezone offset')
+        ->and($detail)->toContain('next_order_number');
+});
+
+test('only stale changes appear on the stale page', function () {
+    actAsTraceAdmin();
+
+    // the seeded delete traces are not stale
+    Livewire::test(StaleChanges::class)->assertCountTableRecords(0);
+});
+
+test('only super admins can open the stale page', function () {
+    actAsTraceAdmin(superAdmin: false);
+
+    Livewire::test(StaleChanges::class)->assertForbidden();
+});
+
+test('the events page slide-over also shows the comparison for a stale change', function () {
+    actAsTraceAdmin();
+
+    $trace = makeStaleTrace('Outlet', $this->onceId, [
+        'existing' => ['name' => 'Main Outlet', 'updated_at' => '2026-09-20 10:00:00'],
+        'received' => ['name' => 'Renamed', 'updated_at' => '2026-09-20 02:00:00'],
+    ]);
+
+    $events = Livewire::test(ListPendingChangeTraces::class)->mountTableAction('view', $trace)->assertSuccessful();
+
+    $detail = renderTraceDetail($events->instance(), $trace);
+
+    expect($detail)->toContain('Server row vs received')
+        ->and($detail)->toContain('Renamed')
+        ->and($detail)->toContain('Main Outlet')
+        // the raw context box no longer repeats the row and payload
+        ->and($detail)->not->toContain('&quot;existing&quot;')
+        ->and($detail)->not->toContain('&quot;received&quot;');
+});
+
+test('a trace with no stored row or payload has no comparison section', function () {
+    actAsTraceAdmin();
+
+    $trace = makeStaleTrace('Outlet', $this->onceId, ['staleBySeconds' => 10]);
+
+    $detail = renderTraceDetail(Livewire::test(ListPendingChangeTraces::class)->instance(), $trace);
+
+    expect($detail)->not->toContain('Server row vs received')
+        // the context box is one JSON block, not a list of loose values
+        ->and($detail)->toContain('staleBySeconds');
+});

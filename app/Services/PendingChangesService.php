@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\v1\PendingChangeSyncRequest;
+use App\Models\PendingChangeTrace;
 use App\Models\Receipt;
 use Exception;
 use Filament\Support\Exceptions\Halt;
@@ -56,6 +57,29 @@ class PendingChangesService extends Controller
      * "resolved, but there is no company" (e.g. an admin/console context).
      */
     protected string|false|null $cachedCallerCompanyId = false;
+
+    /**
+     * Records what happened to every change in the current batch for the
+     * super-admin Sync Change Traces pages. Null when tracing is disabled or
+     * outside processPendingChanges().
+     */
+    protected ?PendingChangeTraceRecorder $traceRecorder = null;
+
+    /**
+     * The change currently being processed (id/model_name/model_id/operation),
+     * and what the handlers decided about it. Reset for every change; the
+     * handlers call markOutcome() when the result is not a plain "applied".
+     *
+     * @var array<string, mixed>
+     */
+    protected array $currentChange = [];
+
+    protected string $changeOutcome = PendingChangeTrace::OUTCOME_APPLIED;
+
+    protected ?string $changeDetail = null;
+
+    /** @var array<string, mixed> */
+    protected array $changeMeta = [];
 
     /**
      * A device can send a timestamp that looks implausibly far in the
@@ -309,6 +333,7 @@ class PendingChangesService extends Controller
     {
         $changes = $request->validated()['changes'] ?? [];
         $this->changes = $changes;
+        $this->traceRecorder = $this->makeTraceRecorder($request);
 
         try {
             [$processedChanges, $errors] = DB::transaction(function () use ($changes) {
@@ -318,6 +343,19 @@ class PendingChangesService extends Controller
                 $errors = [];
 
                 foreach ($changes as $index => $change) {
+                    $modelClass = null;
+                    $traceData = [];
+
+                    $this->currentChange = [
+                        'id' => $change['id'] ?? null,
+                        'model_name' => $change['model_name'] ?? null,
+                        'model_id' => $change['model_id'] ?? null,
+                        'operation' => $change['operation'] ?? null,
+                    ];
+                    $this->changeOutcome = PendingChangeTrace::OUTCOME_APPLIED;
+                    $this->changeDetail = null;
+                    $this->changeMeta = [];
+
                     try {
                         $id = $change['id'];
                         $modelName = $change['model_name'];
@@ -336,6 +374,7 @@ class PendingChangesService extends Controller
                         }
 
                         $data = $attributes;
+                        $traceData = $data;
 
                         // Get the fully qualified model class name
                         $modelClass = $this->getModelClass($modelName);
@@ -348,6 +387,7 @@ class PendingChangesService extends Controller
                                 'operation' => $operation,
                                 'error' => "Model {$modelName} not found",
                             ];
+                            $this->traceChange($change, PendingChangeTrace::OUTCOME_REJECTED, "Model {$modelName} not found");
 
                             continue;
                         }
@@ -366,6 +406,7 @@ class PendingChangesService extends Controller
                                 'operation' => $operation,
                                 'error' => "Model {$modelName} is not allowed to be synced",
                             ];
+                            $this->traceChange($change, PendingChangeTrace::OUTCOME_REJECTED, "Model {$modelName} is not allowed to be synced");
 
                             continue;
                         }
@@ -378,6 +419,7 @@ class PendingChangesService extends Controller
                                 'operation' => $operation,
                                 'error' => "Unknown operation: {$operation}",
                             ];
+                            $this->traceChange($change, PendingChangeTrace::OUTCOME_REJECTED, "Unknown operation: {$operation}");
 
                             continue;
                         }
@@ -397,6 +439,8 @@ class PendingChangesService extends Controller
                                     return $this->handleDelete($modelClass, $modelId, $data);
                             }
                         });
+
+                        $this->traceChange($change, $this->changeOutcome, $this->changeDetail, $this->changeMeta, $modelClass, $traceData);
 
                         if ($result !== false) {
                             $processedChange = [
@@ -435,6 +479,7 @@ class PendingChangesService extends Controller
                             'operation' => $change['operation'] ?? 'unknown',
                             'error' => $e->getMessage(),
                         ];
+                        $this->traceChange($change, PendingChangeTrace::OUTCOME_ERROR, $e->getMessage(), [], $modelClass, $traceData);
                     }
                 }
 
@@ -500,6 +545,8 @@ class PendingChangesService extends Controller
                 'exception' => $th,
             ]);
 
+            $this->traceRecorder?->markBatchFailed('Batch did not commit: '.$th->getMessage());
+
             // Create a generic error entry with consistent structure
             $errorEntry = [
                 'id' => null,
@@ -519,7 +566,269 @@ class PendingChangesService extends Controller
                 ],
                 null
             );
+        } finally {
+            // Written after the batch's transaction has ended (committed or
+            // rolled back) so a failed batch can't roll its own trace back.
+            $this->traceRecorder?->flush();
+            $this->traceRecorder = null;
         }
+    }
+
+    protected function makeTraceRecorder(PendingChangeSyncRequest $request): ?PendingChangeTraceRecorder
+    {
+        if (! PendingChangeTraceRecorder::isEnabled()) {
+            return null;
+        }
+
+        try {
+            return new PendingChangeTraceRecorder($request, $this->callerCompanyId());
+        } catch (Throwable $e) {
+            Log::warning('Could not start pending change tracing: '.$e->getMessage());
+
+            return null;
+        }
+    }
+
+    /**
+     * Hand one change's result to the trace recorder. Never throws: tracing
+     * must not be able to fail a sync.
+     *
+     * @param  array<string, mixed>  $change  The raw change as sent by the device.
+     * @param  array<string, mixed>  $meta
+     * @param  array<string, mixed>  $data  The decoded change payload.
+     */
+    protected function traceChange(
+        array $change,
+        string $outcome,
+        ?string $detail = null,
+        array $meta = [],
+        ?string $modelClass = null,
+        array $data = [],
+    ): void {
+        if ($this->traceRecorder === null) {
+            return;
+        }
+
+        try {
+            $posDeviceId = $data['pos_device_id'] ?? $meta['modelPosDeviceId'] ?? null;
+
+            // Keep what the device actually sent whenever something other than a
+            // plain apply happened, so the outcome can be checked against it later.
+            if ($outcome !== PendingChangeTrace::OUTCOME_APPLIED && $data !== []) {
+                $meta['received'] = $this->snapshot($data);
+            }
+
+            $this->traceRecorder->record(
+                $change,
+                $outcome,
+                $detail,
+                $meta,
+                $modelClass,
+                is_scalar($posDeviceId) ? (string) $posDeviceId : null,
+            );
+        } catch (Throwable $e) {
+            Log::warning('Could not record pending change trace: '.$e->getMessage());
+        }
+    }
+
+    /**
+     * Let a handler say that the current change ended as something other than
+     * a plain "applied" (stale, not found, duplicate tombstone, ...).
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    protected function markOutcome(string $outcome, ?string $detail = null, array $meta = []): void
+    {
+        $this->changeOutcome = $outcome;
+        $this->changeDetail = $detail;
+        $this->changeMeta = array_merge($this->changeMeta, $meta);
+    }
+
+    /**
+     * A change was dropped because the server row is newer. Records it on the
+     * trace and logs it with enough context to tell which device sent what:
+     * the batch/change ids, the sending user/token/IP, both updated_at values
+     * and which fields actually differ. The multi-device "cross printing"
+     * case shows up as two different pos_device_ids on the same row.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    protected function noteStaleChange(string $message, string $modelClass, mixed $modelId, Model $model, array $data): void
+    {
+        $context = $this->conflictContext($model, $data);
+
+        // The row as it is before touch() bumps its updated_at.
+        $this->markOutcome(PendingChangeTrace::OUTCOME_STALE_IGNORED, null, $context + $this->existingRowMeta($model));
+
+        Log::info($message, [
+            'modelClass' => $modelClass,
+            'modelId' => $modelId,
+        ] + $context + ($this->traceRecorder?->logContext() ?? []));
+    }
+
+    /**
+     * What the incoming change looked like next to the row it hit.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    protected function conflictContext(Model $model, array $data): array
+    {
+        $updatedAtColumn = $model->getUpdatedAtColumn();
+        $currentUpdatedAt = $model->usesTimestamps() ? $model->{$updatedAtColumn} : null;
+        $incomingUpdatedAt = $data[$updatedAtColumn] ?? null;
+
+        $staleBySeconds = null;
+
+        if ($currentUpdatedAt && $incomingUpdatedAt) {
+            try {
+                // Positive: the server row is this many seconds newer than the change.
+                $staleBySeconds = (int) round(Carbon::parse($incomingUpdatedAt)->diffInSeconds(Carbon::parse($currentUpdatedAt), false));
+            } catch (Throwable $e) {
+                $staleBySeconds = null;
+            }
+        }
+
+        $context = [
+            'changeId' => $this->currentChange['id'] ?? null,
+            'operation' => $this->currentChange['operation'] ?? null,
+            'currentUpdatedAt' => $currentUpdatedAt ? Carbon::parse($currentUpdatedAt)->toDateTimeString() : null,
+            'incomingUpdatedAt' => is_scalar($incomingUpdatedAt) ? (string) $incomingUpdatedAt : null,
+            'staleBySeconds' => $staleBySeconds,
+            'timezoneHint' => $this->timezoneOffsetHint($staleBySeconds),
+            'modelPosDeviceId' => $model->getAttribute('pos_device_id'),
+            'incomingPosDeviceId' => $data['pos_device_id'] ?? null,
+            'changedFields' => $this->changedFields($model, $data),
+        ];
+
+        return array_filter($context, fn ($value) => $value !== null && $value !== []);
+    }
+
+    /**
+     * @return array{existing: array<string, mixed>}
+     */
+    protected function existingRowMeta(Model $model): array
+    {
+        return ['existing' => $this->snapshot($model->getAttributes())];
+    }
+
+    /**
+     * A bounded copy of a row/payload for the trace: long values are cut,
+     * nested values become JSON text, the field count is capped and anything
+     * that looks like a credential is masked. It is diagnostic evidence, not
+     * a backup.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    protected function snapshot(array $attributes): array
+    {
+        $snapshot = [];
+
+        foreach ($attributes as $key => $value) {
+            if (count($snapshot) >= 80) {
+                $snapshot['…'] = 'more fields omitted';
+
+                break;
+            }
+
+            if (preg_match('/(password|passcode|secret|token|api_key|(^|_)pin$)/i', (string) $key) === 1) {
+                $snapshot[$key] = '••••••••';
+
+                continue;
+            }
+
+            if ($value instanceof \DateTimeInterface) {
+                $value = $value->format('Y-m-d H:i:s');
+            } elseif (is_array($value) || is_object($value)) {
+                $value = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+            }
+
+            $snapshot[$key] = is_string($value) ? Str::limit($value, 300) : $value;
+        }
+
+        return $snapshot;
+    }
+
+    /**
+     * updated_at travels as a naive "Y-m-d H:i:s" string with no timezone. A
+     * device that stamps it in a different timezone than the server (UTC vs
+     * Asia/Kuala_Lumpur, say) makes every change look older or newer by exactly
+     * that offset. Genuine concurrent edits are seconds or minutes apart, so a
+     * gap of an hour or more that sits on a whole half-hour is worth a hint.
+     */
+    protected function timezoneOffsetHint(?int $staleBySeconds): ?string
+    {
+        if ($staleBySeconds === null || abs($staleBySeconds) < 3600) {
+            return null;
+        }
+
+        $halfHours = (int) round(abs($staleBySeconds) / 1800);
+
+        if (abs(abs($staleBySeconds) - $halfHours * 1800) > 600) {
+            return null;
+        }
+
+        return sprintf(
+            'The gap is about %sh, a whole timezone offset: the device probably stamped updated_at in a different timezone than the server (%s).',
+            rtrim(rtrim(number_format($halfHours / 2, 1), '0'), '.'),
+            config('app.timezone'),
+        );
+    }
+
+    /**
+     * Fields in the incoming payload whose value differs from the row's
+     * current value, as {field: {current, incoming}}. Large/array columns
+     * (e.g. print_data) and timestamps are left out.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, array{current: string, incoming: string}>
+     */
+    protected function changedFields(Model $model, array $data): array
+    {
+        $skip = ['print_data', 'created_at', 'updated_at', $model->getKeyName()];
+        $normalize = function (mixed $value): ?string {
+            if (is_bool($value)) {
+                return $value ? '1' : '0';
+            }
+
+            if ($value instanceof \DateTimeInterface) {
+                return $value->format('Y-m-d H:i:s');
+            }
+
+            if (! is_scalar($value)) {
+                return null;
+            }
+
+            return match (strtolower((string) $value)) {
+                'true' => '1',
+                'false' => '0',
+                default => Str::limit((string) $value, 80),
+            };
+        };
+
+        $changed = [];
+
+        foreach ($data as $field => $incoming) {
+            if (in_array($field, $skip, true) || ! array_key_exists($field, $model->getAttributes())) {
+                continue;
+            }
+
+            $current = $normalize($model->getAttribute($field));
+            $incoming = $normalize($incoming);
+
+            if ($current === null || $incoming === null || $current === $incoming) {
+                continue;
+            }
+
+            $changed[$field] = ['current' => $current, 'incoming' => $incoming];
+
+            if (count($changed) >= 15) {
+                break;
+            }
+        }
+
+        return $changed;
     }
 
     protected function getModelClass($modelName)
@@ -761,10 +1070,7 @@ class PendingChangesService extends Controller
                     $this->assertOwnedByCallerCompany($existingModel);
 
                     if ($this->isStaleChange($existingModel, $data)) {
-                        Log::info('Ignoring stale pending create; touching record to notify devices of the newer data', [
-                            'modelClass' => $modelClass,
-                            'modelId' => $modelId,
-                        ]);
+                        $this->noteStaleChange('Ignoring stale pending create; touching record to notify devices of the newer data', $modelClass, $modelId, $existingModel, $data);
 
                         $existingModel->touch();
 
@@ -773,6 +1079,7 @@ class PendingChangesService extends Controller
 
                     // If it exists, update it with all data including extra attributes
                     // This will automatically update the updated_at timestamp if the model uses timestamps
+                    $this->markOutcome(PendingChangeTrace::OUTCOME_CREATE_OVER_EXISTING, null, $this->conflictContext($existingModel, $data) + $this->existingRowMeta($existingModel));
                     $existingModel->update($data);
 
                     return $existingModel;
@@ -791,10 +1098,7 @@ class PendingChangesService extends Controller
                     $this->assertOwnedByCallerCompany($existingModel);
 
                     if ($this->isStaleChange($existingModel, $data)) {
-                        Log::info('Ignoring stale pending create; touching record to notify devices of the newer data', [
-                            'modelClass' => $modelClass,
-                            'modelId' => $modelId,
-                        ]);
+                        $this->noteStaleChange('Ignoring stale pending create; touching record to notify devices of the newer data', $modelClass, $modelId, $existingModel, $data);
 
                         $existingModel->touch();
 
@@ -802,6 +1106,7 @@ class PendingChangesService extends Controller
                     }
 
                     // Update existing model
+                    $this->markOutcome(PendingChangeTrace::OUTCOME_CREATE_OVER_EXISTING, null, $this->conflictContext($existingModel, $data) + $this->existingRowMeta($existingModel));
                     $existingModel->fill($data);
                     $existingModel->save();
 
@@ -983,6 +1288,7 @@ class PendingChangesService extends Controller
 
                 if (! $model) {
                     // Model not found, just ignore it
+                    $this->markOutcome(PendingChangeTrace::OUTCOME_NOT_FOUND, 'Pivot row not found via foreign keys in data');
                     Log::warning('Pivot model not found via foreign keys in data, ignoring update', [
                         'modelClass' => $modelClass,
                         'data' => $data,
@@ -994,10 +1300,7 @@ class PendingChangesService extends Controller
                 $this->assertOwnedByCallerCompany($model);
 
                 if ($this->isStaleChange($model, $data)) {
-                    Log::info('Ignoring stale pending change; touching record to notify devices of the newer data', [
-                        'modelClass' => $modelClass,
-                        'modelId' => $modelId,
-                    ]);
+                    $this->noteStaleChange('Ignoring stale pending change; touching record to notify devices of the newer data', $modelClass, $modelId, $model, $data);
 
                     $model->touch();
 
@@ -1013,6 +1316,7 @@ class PendingChangesService extends Controller
 
                 if (! $model) {
                     // Model not found, just ignore it
+                    $this->markOutcome(PendingChangeTrace::OUTCOME_NOT_FOUND, 'Row not found');
                     Log::warning("Model not found with ID: {$modelId}, ignoring update", [
                         'modelClass' => $modelClass,
                         'modelId' => $modelId,
@@ -1024,10 +1328,7 @@ class PendingChangesService extends Controller
                 $this->assertOwnedByCallerCompany($model);
 
                 if ($this->isStaleChange($model, $data)) {
-                    Log::info('Ignoring stale pending change; touching record to notify devices of the newer data', [
-                        'modelClass' => $modelClass,
-                        'modelId' => $modelId,
-                    ]);
+                    $this->noteStaleChange('Ignoring stale pending change; touching record to notify devices of the newer data', $modelClass, $modelId, $model, $data);
 
                     $model->touch();
 
@@ -1074,12 +1375,16 @@ class PendingChangesService extends Controller
 
                 // If the model doesn't exist, consider the delete operation successful
                 if (! $model) {
+                    $this->markOutcome(PendingChangeTrace::OUTCOME_ALREADY_DELETED, 'Pivot row not found');
+
                     return true;
                 }
 
                 $this->assertOwnedByCallerCompany($model);
 
-                return $model->delete();
+                $this->changeMeta['modelPosDeviceId'] = $model->getAttribute('pos_device_id');
+
+                return $this->deleteInSavepoint($model);
             } else {
                 // For regular models, find by primary key. See the pivot branch above
                 // for why lockForUpdate() is needed here.
@@ -1087,12 +1392,22 @@ class PendingChangesService extends Controller
 
                 if (! $model) {
                     // If the model doesn't exist, consider the delete operation successful
+                    $tombstoneAt = DB::table('deleted_models')->where('model', $modelClass)->where('key', (string) $modelId)->value('created_at');
+                    $this->markOutcome(
+                        PendingChangeTrace::OUTCOME_ALREADY_DELETED,
+                        $tombstoneAt
+                            ? "Row already deleted; its deleted_models tombstone was written at {$tombstoneAt}"
+                            : 'Row not found and no deleted_models tombstone (deleted without tracking, or never existed)'
+                    );
+
                     return true;
                 }
 
                 $this->assertOwnedByCallerCompany($model);
 
-                return $model->delete();
+                $this->changeMeta['modelPosDeviceId'] = $model->getAttribute('pos_device_id');
+
+                return $this->deleteInSavepoint($model);
             }
         } catch (Throwable $e) {
             // Laravel normalizes unique-constraint violations into
@@ -1110,6 +1425,8 @@ class PendingChangesService extends Controller
                     'modelClass' => $modelClass,
                     'modelId' => $modelId,
                 ]);
+
+                $this->markOutcome(PendingChangeTrace::OUTCOME_DUPLICATE_TOMBSTONE, 'deleted_models already has a tombstone for this row; it had been deleted before and was re-created');
 
                 // Return true to indicate the delete was successful (already deleted)
                 return true;
@@ -1130,6 +1447,23 @@ class PendingChangesService extends Controller
                 $e
             );
         }
+    }
+
+    /**
+     * Delete a model inside its own SAVEPOINT.
+     *
+     * handleDelete() deliberately swallows the deleted_models unique violation
+     * raised by Spatie's KeepsDeletedModels when a delete is replayed. On
+     * Postgres that failed INSERT aborts the surrounding transaction, and
+     * Laravel's nested DB::transaction() never issues RELEASE SAVEPOINT -- it
+     * only decrements its counter -- so swallowing the exception leaves the
+     * whole batch's transaction aborted. Every later change then fails with
+     * SQLSTATE[25P02] "current transaction is aborted". Rolling back to this
+     * savepoint before the exception is swallowed keeps the transaction usable.
+     */
+    protected function deleteInSavepoint(Model $model): mixed
+    {
+        return DB::transaction(fn () => $model->delete());
     }
 
     protected function decodeNestedJsonFields($data)
