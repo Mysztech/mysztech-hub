@@ -15,6 +15,7 @@ use App\Models\Outlet;
 use App\Models\Variant;
 use App\Models\VariantOption;
 use App\Rules\UniqueBarcodeInCompany;
+use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
@@ -42,7 +43,9 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use JaOcero\RadioDeck\Forms\Components\RadioDeck;
@@ -639,6 +642,47 @@ class ItemResource extends Resource
                 EditAction::make(),
             ])
             ->toolbarActions([
+                BulkAction::make('change_outlets')
+                    ->label('Change outlets')
+                    ->icon('fas-store')
+                    ->color('gray')
+                    ->modalHeading('Change outlets')
+                    ->modalDescription('The selected outlets will replace the current outlets of every selected item. Inventory of items with *Tracking Enabled* will be synced to the new outlets as well.')
+                    ->modalSubmitActionLabel('Update outlets')
+                    ->schema([
+                        CheckboxList::make('outlet_ids')
+                            ->label('Outlets')
+                            ->options(fn() => Outlet::orderBy('name')->pluck('name', 'id'))
+                            ->required()
+                            ->searchable()
+                            ->bulkToggleable()
+                            ->columns(2)
+                            ->selectAllAction(
+                                fn($action) => $action->label('Select all outlets'),
+                            ),
+                    ])
+                    ->action(function (Collection $records, array $data) {
+                        $outletIds = $data['outlet_ids'];
+
+                        DB::transaction(function () use ($records, $outletIds) {
+                            foreach ($records as $record) {
+                                $record->outlets()->sync($outletIds);
+
+                                if ($record->tracking_enabled) {
+                                    // same as EditItem: keep inventory outlets in sync with the item
+                                    $record->enableTracking();
+                                }
+                            }
+                        });
+
+                        Notification::make()
+                            ->title('Outlets updated')
+                            ->body("{$records->count()} item(s) assigned to " . count($outletIds) . ' outlet(s).')
+                            ->success()
+                            ->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+
                 DeleteBulkAction::make()
                     ->successNotificationTitle('Items deleted')
                     ->requiresConfirmation()
