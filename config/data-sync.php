@@ -278,9 +278,23 @@ return [
     | stop recording; pending-change-traces:prune trims rows past
     | retention_days.
     |
+    | Only changes that were NOT a plain apply keep the payload the device sent
+    | (stale, not found, ...). payload_models lists models whose applied changes
+    | keep it too, together with the row as it was before the change, so a
+    | sequence of updates can be replayed field by field (e.g. why a print job's
+    | status and attempt count keep changing). Every listed model adds two
+    | snapshots to each of its trace rows, so keep the list short.
+    | omit_fields are left out of every stored snapshot (large blobs).
+    |
     */
     'change_trace' => [
         'enabled' => env('SYNC_CHANGE_TRACE', true),
         'retention_days' => 14,
+        'payload_models' => [
+            PrintReceiptCache::class,
+        ],
+        'omit_fields' => [
+            'print_data',
+        ],
     ],
 ];

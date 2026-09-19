@@ -270,6 +270,10 @@ test('a stale change keeps the server row as it was and everything the device se
 });
 
 test('the payload is kept for changes that were not applied, but not for plain applies', function () {
+    // PrintReceiptCache is a payload model by default (see the tests below);
+    // opt out to see the plain behaviour.
+    config(['data-sync.change_trace.payload_models' => []]);
+
     syncPendingBatch([pendingChange('created', $this->otherId, ['id' => $this->otherId, 'status' => 'printed'])]);
     syncPendingBatch([pendingChange('updated', $this->recordId, ['status' => 'printed'])]);
 
@@ -304,4 +308,82 @@ test('credentials in a stored snapshot are masked and long values are cut', func
         ->and($snapshot['spinner'])->toBe('not-a-pin')
         ->and(mb_strlen($snapshot['notes']))->toBeLessThan(400)
         ->and($snapshot['nested'])->toBe('{"a":1}');
+});
+
+test('applied updates to a payload model keep what was sent and the row as it was, so a sequence can be replayed', function () {
+    $id = $this->recordId;
+    $t1 = now()->subMinutes(5)->format('Y-m-d H:i:s');
+    $t2 = now()->subMinutes(4)->format('Y-m-d H:i:s');
+    $t3 = now()->subMinutes(3)->format('Y-m-d H:i:s');
+
+    syncPendingBatch([pendingChange('created', $id, ['id' => $id, 'status' => 'pending', 'printed_attempts' => 0, 'print_data' => ['big' => 'blob'], 'updated_at' => $t1])]);
+    syncPendingBatch([pendingChange('updated', $id, ['status' => 'pending', 'printed_attempts' => 1, 'updated_at' => $t2])]);
+    syncPendingBatch([pendingChange('updated', $id, ['status' => 'failed', 'printed_attempts' => 2, 'updated_at' => $t3])]);
+
+    $updates = PendingChangeTrace::query()->where('model_id', $id)->where('operation', 'updated')->orderBy('id')->get();
+
+    expect($updates->pluck('outcome')->all())->toBe([PendingChangeTrace::OUTCOME_APPLIED, PendingChangeTrace::OUTCOME_APPLIED]);
+
+    // 1st update: attempts 0 -> 1
+    expect((int) $updates[0]->meta['existing']['printed_attempts'])->toBe(0)
+        ->and((int) $updates[0]->meta['received']['printed_attempts'])->toBe(1)
+        // 2nd update: pending -> failed, attempts 1 -> 2
+        ->and($updates[1]->meta['existing']['status'])->toBe('pending')
+        ->and($updates[1]->meta['received']['status'])->toBe('failed')
+        ->and((int) $updates[1]->meta['existing']['printed_attempts'])->toBe(1)
+        ->and((int) $updates[1]->meta['received']['printed_attempts'])->toBe(2);
+
+    // and the comparison view has the changed fields highlighted
+    $changed = collect($updates[1]->comparisonRows())->where('differs', true)->pluck('field')->all();
+    expect($changed)->toContain('status')->toContain('printed_attempts')->toContain('updated_at');
+});
+
+test('large fields are left out of stored snapshots', function () {
+    $id = $this->recordId;
+
+    syncPendingBatch([pendingChange('created', $id, ['id' => $id, 'status' => 'pending', 'print_data' => ['big' => str_repeat('x', 5000)]])]);
+    syncPendingBatch([pendingChange('updated', $id, ['status' => 'failed', 'print_data' => ['big' => str_repeat('y', 5000)]])]);
+
+    $meta = PendingChangeTrace::query()->where('model_id', $id)->where('operation', 'updated')->firstOrFail()->meta;
+
+    expect($meta['existing']['print_data'])->toBe('(omitted)')
+        ->and($meta['received']['print_data'])->toBe('(omitted)')
+        ->and($meta['received']['status'])->toBe('failed');
+});
+
+test('a payload model keeps the sent data on create and the row on delete', function () {
+    $id = $this->recordId;
+
+    syncPendingBatch([pendingChange('created', $id, ['id' => $id, 'status' => 'pending'])]);
+    syncPendingBatch([pendingChange('deleted', $id)]);
+
+    $create = PendingChangeTrace::query()->where('model_id', $id)->where('operation', 'created')->firstOrFail()->meta;
+    $delete = PendingChangeTrace::query()->where('model_id', $id)->where('operation', 'deleted')->firstOrFail()->meta;
+
+    // a create has nothing before it
+    expect($create['received']['status'])->toBe('pending')
+        ->and($create)->not->toHaveKey('existing')
+        // a delete shows the state the ticket was in when it went
+        ->and($delete['existing']['status'])->toBe('pending');
+});
+
+test('models that are not payload models keep nothing for applied changes', function () {
+    config(['data-sync.change_trace.payload_models' => []]);
+
+    $id = $this->recordId;
+
+    syncPendingBatch([pendingChange('created', $id, ['id' => $id, 'status' => 'pending'])]);
+    syncPendingBatch([pendingChange('updated', $id, ['status' => 'failed'])]);
+
+    $meta = PendingChangeTrace::query()->where('model_id', $id)->where('operation', 'updated')->firstOrFail()->meta;
+
+    expect($meta ?? [])->not->toHaveKey('existing')->not->toHaveKey('received');
+});
+
+test('with tracing disabled a payload model records nothing at all', function () {
+    config(['data-sync.change_trace.enabled' => false]);
+
+    syncPendingBatch([pendingChange('created', $this->recordId, ['id' => $this->recordId, 'status' => 'pending'])]);
+
+    expect(PendingChangeTrace::query()->where('model_id', $this->recordId)->count())->toBe(0);
 });

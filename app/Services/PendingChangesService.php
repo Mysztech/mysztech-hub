@@ -614,7 +614,7 @@ class PendingChangesService extends Controller
 
             // Keep what the device actually sent whenever something other than a
             // plain apply happened, so the outcome can be checked against it later.
-            if ($outcome !== PendingChangeTrace::OUTCOME_APPLIED && $data !== []) {
+            if ($data !== [] && ($outcome !== PendingChangeTrace::OUTCOME_APPLIED || $this->keepsAppliedPayload($modelClass))) {
                 $meta['received'] = $this->snapshot($data);
             }
 
@@ -705,6 +705,27 @@ class PendingChangesService extends Controller
     }
 
     /**
+     * Whether applied changes to this model keep the payload the device sent
+     * (config data-sync.change_trace.payload_models).
+     */
+    protected function keepsAppliedPayload(?string $modelClass): bool
+    {
+        return $modelClass !== null
+            && in_array($modelClass, (array) config('data-sync.change_trace.payload_models', []), true);
+    }
+
+    /**
+     * For payload_models, keep the row as it is right before an applied
+     * update or delete, so the trace shows what the change turned it from.
+     */
+    protected function rememberRowBeforeChange(string $modelClass, Model $model): void
+    {
+        if ($this->traceRecorder !== null && $this->keepsAppliedPayload($modelClass)) {
+            $this->changeMeta['existing'] = $this->snapshot($model->getAttributes());
+        }
+    }
+
+    /**
      * @return array{existing: array<string, mixed>}
      */
     protected function existingRowMeta(Model $model): array
@@ -730,6 +751,12 @@ class PendingChangesService extends Controller
                 $snapshot['…'] = 'more fields omitted';
 
                 break;
+            }
+
+            if (in_array($key, (array) config('data-sync.change_trace.omit_fields', []), true)) {
+                $snapshot[$key] = '(omitted)';
+
+                continue;
             }
 
             if (preg_match('/(password|passcode|secret|token|api_key|(^|_)pin$)/i', (string) $key) === 1) {
@@ -1307,6 +1334,7 @@ class PendingChangesService extends Controller
                     return $model;
                 }
 
+                $this->rememberRowBeforeChange($modelClass, $model);
                 $model->update($data);
 
                 return $model;
@@ -1335,6 +1363,7 @@ class PendingChangesService extends Controller
                     return $model;
                 }
 
+                $this->rememberRowBeforeChange($modelClass, $model);
                 $model->update($data);
 
                 return $model;
@@ -1383,6 +1412,7 @@ class PendingChangesService extends Controller
                 $this->assertOwnedByCallerCompany($model);
 
                 $this->changeMeta['modelPosDeviceId'] = $model->getAttribute('pos_device_id');
+                $this->rememberRowBeforeChange($modelClass, $model);
 
                 return $this->deleteInSavepoint($model);
             } else {
@@ -1406,6 +1436,7 @@ class PendingChangesService extends Controller
                 $this->assertOwnedByCallerCompany($model);
 
                 $this->changeMeta['modelPosDeviceId'] = $model->getAttribute('pos_device_id');
+                $this->rememberRowBeforeChange($modelClass, $model);
 
                 return $this->deleteInSavepoint($model);
             }
