@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Actions;
 
 use Filament\Actions\Action;
+use Illuminate\Support\Js;
 
 /**
  * A button that puts a piece of text on the clipboard, for the "Copy details"
@@ -16,10 +17,12 @@ class CopyToClipboardAction
 {
     public static function make(string $text, string $name = 'copyDetails', string $label = 'Copy details'): Action
     {
-        $text = json_encode(
-            $text,
-            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR,
-        );
+        // Js::from() gives a single-quoted literal with every quote, apostrophe,
+        // angle bracket and ampersand escaped. That matters: Filament writes the
+        // handler into an x-on:click attribute without escaping it, so a raw
+        // double quote in the report would end the attribute early, leaving a
+        // broken script and the rest of it showing as text outside the modal.
+        $text = Js::from(mb_convert_encoding($text, 'UTF-8', 'UTF-8'));
 
         // Falls back to a hidden textarea when the clipboard API is unavailable
         // (plain http, or permission denied).

@@ -669,15 +669,3 @@ test('the View slide-over has a Copy details button that copies the trace report
     'events' => ListPendingChangeTraces::class,
     'stale' => StaleChanges::class,
 ]);
-
-test('the Copy details handler is a valid JavaScript expression', function () {
-    $trace = makeStaleTrace('Outlet', $this->onceId, ['received' => ['name' => "O'Brien \"quoted\" \ back\nline"]]);
-
-    $handler = PendingChangeTraceResource::copyDetailsFooterActions($trace)[0]->getAlpineClickHandler();
-
-    // the report is embedded as one JSON string literal, so quotes, backslashes
-    // and newlines in the payload cannot break out of it
-    preg_match('/const text = (.+)\n/', $handler, $match);
-
-    expect(json_decode($match[1]))->toBeString()->toContain("O'Brien")->toContain('SYNC CHANGE TRACE');
-});

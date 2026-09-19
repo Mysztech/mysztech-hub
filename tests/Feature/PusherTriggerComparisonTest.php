@@ -12,8 +12,10 @@ use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema as DbSchema;
+use Illuminate\Support\Js;
 use Livewire\Livewire;
 
 /**
@@ -74,6 +76,10 @@ beforeEach(function () {
         $table->timestamps();
     });
 
+    // update() bumps updated_at: with a moving clock a second boundary between
+    // creating and updating a record would add a difference these tests do not expect.
+    Carbon::setTestNow(Carbon::now());
+
     config([
         'data-sync.tracked_models' => [PusherComparisonRecord::class],
         'data-sync.resource_mapping' => [PusherComparisonRecord::class => PusherComparisonRecordResource::class],
@@ -92,6 +98,8 @@ beforeEach(function () {
 });
 
 afterEach(function () {
+    Carbon::setTestNow();
+
     DbSchema::dropIfExists('pusher_comparison_records');
 
     if ($this->createdLogTable) {
@@ -326,7 +334,10 @@ test('the View slide-over compares model broadcasts and has a Copy details butto
 
     expect($handler)->toContain('navigator.clipboard.writeText')
         ->toContain('PUSHER TRIGGER LOG')
-        ->toContain('Flat White -> Latte');
+        // The report is embedded through Js::from(), which escapes ">" (and quotes,
+        // "<" and "&") so the text cannot end the click attribute.
+        ->toContain(trim((string) Js::from('Flat White -> Latte'), "'"))
+        ->not->toContain('Flat White -> Latte');
 
     // (Action modals are not part of a Livewire test's HTML, so the entry the
     // modal shows is rendered directly.)
