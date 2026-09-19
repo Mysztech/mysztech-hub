@@ -122,12 +122,12 @@ class RepeatedPendingChanges extends Page implements HasForms, HasTable
 
                 TextColumn::make('first_seen_at')
                     ->label('First seen')
-                    ->dateTime('d/m/Y h:i:s A')
+                    ->dateTime('d/m/Y h:i:s.v A')
                     ->sortable(),
 
                 TextColumn::make('last_seen_at')
                     ->label('Last seen')
-                    ->dateTime('d/m/Y h:i:s A')
+                    ->dateTime('d/m/Y h:i:s.v A')
                     ->sortable(),
             ])
             ->filters([

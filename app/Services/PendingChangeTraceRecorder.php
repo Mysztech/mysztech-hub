@@ -100,7 +100,8 @@ class PendingChangeTraceRecorder
             'detail' => $detail !== null ? Str::limit($detail, 2000) : null,
             'meta' => array_filter($meta, fn ($value) => $value !== null),
             'pos_device_id' => $posDeviceId !== null ? Str::limit($posDeviceId, 250, '') : null,
-            'created_at' => now(),
+            // Written as a string: the query builder would drop the milliseconds.
+            'created_at' => now()->format('Y-m-d H:i:s.v'),
         ] + $this->requestContext;
 
         $this->rowModelClasses[count($this->rows) - 1] = $modelClass ?? '';

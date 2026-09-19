@@ -387,7 +387,7 @@ class PendingChangesService extends Controller
                                 'operation' => $operation,
                                 'error' => "Model {$modelName} not found",
                             ];
-                            $this->traceChange($change, PendingChangeTrace::OUTCOME_REJECTED, "Model {$modelName} not found");
+                            $this->traceChange($change, PendingChangeTrace::OUTCOME_REJECTED, "Model {$modelName} not found", [], $modelClass, $traceData);
 
                             continue;
                         }
@@ -406,7 +406,7 @@ class PendingChangesService extends Controller
                                 'operation' => $operation,
                                 'error' => "Model {$modelName} is not allowed to be synced",
                             ];
-                            $this->traceChange($change, PendingChangeTrace::OUTCOME_REJECTED, "Model {$modelName} is not allowed to be synced");
+                            $this->traceChange($change, PendingChangeTrace::OUTCOME_REJECTED, "Model {$modelName} is not allowed to be synced", [], $modelClass, $traceData);
 
                             continue;
                         }
@@ -419,7 +419,7 @@ class PendingChangesService extends Controller
                                 'operation' => $operation,
                                 'error' => "Unknown operation: {$operation}",
                             ];
-                            $this->traceChange($change, PendingChangeTrace::OUTCOME_REJECTED, "Unknown operation: {$operation}");
+                            $this->traceChange($change, PendingChangeTrace::OUTCOME_REJECTED, "Unknown operation: {$operation}", [], $modelClass, $traceData);
 
                             continue;
                         }
@@ -710,8 +710,9 @@ class PendingChangesService extends Controller
      */
     protected function keepsAppliedPayload(?string $modelClass): bool
     {
-        return $modelClass !== null
-            && in_array($modelClass, (array) config('data-sync.change_trace.payload_models', []), true);
+        $models = (array) config('data-sync.change_trace.payload_models', []);
+
+        return $modelClass !== null && (in_array('*', $models, true) || in_array($modelClass, $models, true));
     }
 
     /**
@@ -771,7 +772,7 @@ class PendingChangesService extends Controller
                 $value = json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
             }
 
-            $snapshot[$key] = is_string($value) ? Str::limit($value, 300) : $value;
+            $snapshot[$key] = is_string($value) ? Str::limit($value, 1000) : $value;
         }
 
         return $snapshot;

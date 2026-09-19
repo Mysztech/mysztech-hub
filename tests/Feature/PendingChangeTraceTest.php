@@ -306,7 +306,7 @@ test('credentials in a stored snapshot are masked and long values are cut', func
         ->and($snapshot['pin'])->toBe('••••••••')
         ->and($snapshot['api_token'])->toBe('••••••••')
         ->and($snapshot['spinner'])->toBe('not-a-pin')
-        ->and(mb_strlen($snapshot['notes']))->toBeLessThan(400)
+        ->and(mb_strlen($snapshot['notes']))->toBeLessThanOrEqual(1003)
         ->and($snapshot['nested'])->toBe('{"a":1}');
 });
 
@@ -386,4 +386,68 @@ test('with tracing disabled a payload model records nothing at all', function ()
     syncPendingBatch([pendingChange('created', $this->recordId, ['id' => $this->recordId, 'status' => 'pending'])]);
 
     expect(PendingChangeTrace::query()->where('model_id', $this->recordId)->count())->toBe(0);
+});
+
+test('by default every change keeps the payload the device sent, whatever its outcome', function () {
+    $id = $this->recordId;
+
+    // applied
+    syncPendingBatch([pendingChange('created', $id, ['id' => $id, 'status' => 'pending', 'printed_attempts' => 0])]);
+    // not found
+    syncPendingBatch([pendingChange('updated', $this->otherId, ['status' => 'printed'])]);
+    // rejected: a model the device may not sync
+    $rejected = pendingChange('created', 'user-1', ['email' => 'x@example.com']);
+    $rejected['model_name'] = 'User';
+    syncPendingBatch([$rejected]);
+
+    $applied = PendingChangeTrace::query()->where('model_id', $id)->firstOrFail();
+    $notFound = PendingChangeTrace::query()->where('model_id', $this->otherId)->firstOrFail();
+    $refused = PendingChangeTrace::query()->where('model_id', 'user-1')->firstOrFail();
+
+    expect($applied->outcome)->toBe(PendingChangeTrace::OUTCOME_APPLIED)
+        ->and($applied->meta['received']['status'])->toBe('pending')
+        ->and($notFound->outcome)->toBe(PendingChangeTrace::OUTCOME_NOT_FOUND)
+        ->and($notFound->meta['received'])->toBe(['status' => 'printed'])
+        ->and($refused->outcome)->toBe(PendingChangeTrace::OUTCOME_REJECTED)
+        ->and($refused->meta['received'])->toBe(['email' => 'x@example.com']);
+
+    PendingChangeTrace::query()->where('model_id', 'user-1')->delete();
+});
+
+test('every model is covered by default, and a narrower list stops keeping applied payloads for the rest', function () {
+    $service = new PendingChangesService;
+    $keeps = fn (string $class): bool => (new ReflectionMethod($service, 'keepsAppliedPayload'))->invoke($service, $class);
+
+    expect(config('data-sync.change_trace.payload_models'))->toBe(['*'])
+        ->and($keeps('App\\Models\\Sale'))->toBeTrue()
+        ->and($keeps('App\\Models\\Anything'))->toBeTrue();
+
+    config(['data-sync.change_trace.payload_models' => ['App\\Models\\Sale']]);
+
+    expect($keeps('App\\Models\\Sale'))->toBeTrue()
+        ->and($keeps('App\\Models\\PrintReceiptCache'))->toBeFalse();
+});
+
+test('long values are kept up to 1000 characters for later reference', function () {
+    $service = new PendingChangesService;
+
+    $snapshot = (new ReflectionMethod($service, 'snapshot'))->invoke($service, [
+        'modifier_json' => str_repeat('m', 900),
+        'notes' => str_repeat('n', 5000),
+    ]);
+
+    expect($snapshot['modifier_json'])->toBe(str_repeat('m', 900))
+        ->and(mb_strlen($snapshot['notes']))->toBeLessThanOrEqual(1003);
+});
+
+test('traces are kept for two days by default', function () {
+    expect(config('data-sync.change_trace.retention_days'))->toBe(2);
+});
+
+test('the recorder writes millisecond timestamps', function () {
+    syncPendingBatch([pendingChange('created', $this->recordId, ['id' => $this->recordId])]);
+
+    $raw = DB::table('pending_change_traces')->where('model_id', $this->recordId)->value('created_at');
+
+    expect($raw)->toMatch('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}$/');
 });

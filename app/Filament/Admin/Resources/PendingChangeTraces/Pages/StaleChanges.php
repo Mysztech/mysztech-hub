@@ -84,12 +84,12 @@ class StaleChanges extends Page implements HasForms, HasTable
     {
         return $table
             ->query(PendingChangeTrace::query()->where('outcome', PendingChangeTrace::OUTCOME_STALE_IGNORED))
-            ->defaultSort('created_at', 'desc')
+            ->defaultSort(fn (Builder $query): Builder => $query->orderBy('created_at', 'desc')->orderBy('id', 'desc'))
             ->columns([
                 TextColumn::make('created_at')
                     ->label('Time')
-                    ->dateTime('d/m/Y h:i:s A')
-                    ->sortable(),
+                    ->dateTime('d/m/Y h:i:s.v A')
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('created_at', $direction)->orderBy('id', $direction)),
 
                 TextColumn::make('model_name')
                     ->label('Model')

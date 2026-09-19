@@ -22,7 +22,7 @@
 
         <div class="text-xs text-gray-500 dark:text-gray-400">
             {{ $differing }} of {{ count($rows) }} fields differ.
-            Values are cut at 300 characters; passwords, tokens and PINs are masked.
+            Values are cut at 1,000 characters; passwords, tokens and PINs are masked.
         </div>
 
         <div class="overflow-x-auto rounded-lg ring-1 ring-gray-950/10 dark:ring-white/20">

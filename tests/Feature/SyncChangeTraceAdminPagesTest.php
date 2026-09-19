@@ -8,7 +8,9 @@ use App\Models\PendingChangeTrace;
 use App\Models\User;
 use App\Services\PendingChangeTraceReport;
 use Filament\Facades\Filament;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Livewire\Features\SupportTesting\Testable;
@@ -448,4 +450,139 @@ test('the Delete all confirmation says how many traces will go', function () {
 
     expect($action->getModalDescription())->toContain(number_format(PendingChangeTrace::query()->count()).' trace(s)')
         ->and($action->isConfirmationRequired())->toBeTrue();
+});
+
+test('rows from the same second are ordered by processing order, newest first, and flip when sorted ascending', function () {
+    actAsTraceAdmin();
+
+    $second = now()->startOfSecond();
+    $batch = (string) Str::ulid();
+    $ids = [];
+
+    // Five changes of one request, all in the same second, inserted in this order.
+    foreach (['Sale', 'SaleItem', 'SaleItem', 'PrintReceiptCache', 'PredefinedOrder'] as $position => $model) {
+        $ids[] = PendingChangeTrace::create([
+            'batch_id' => $batch, 'change_id' => "ord-{$position}", 'model_name' => $model, 'model_id' => "order-{$position}",
+            'operation' => 'created', 'outcome' => 'applied', 'created_at' => $second,
+        ])->id;
+    }
+
+    $newestFirst = Livewire::withQueryParams(['search' => $batch])->test(ListPendingChangeTraces::class);
+    $newestFirst->assertCanSeeTableRecords(PendingChangeTrace::query()->whereIn('id', array_reverse($ids))->orderByRaw('id desc')->get(), inOrder: true);
+
+    Livewire::withQueryParams(['search' => $batch])->test(ListPendingChangeTraces::class)
+        ->sortTable('created_at', 'asc')
+        ->assertCanSeeTableRecords(PendingChangeTrace::query()->whereIn('id', $ids)->orderBy('id')->get(), inOrder: true);
+});
+
+test('the Same batch link opens every change of that sync request', function () {
+    actAsTraceAdmin();
+
+    $other = PendingChangeTrace::query()->where('model_id', $this->onceId)->firstOrFail();
+    $batchRows = PendingChangeTrace::query()->where('batch_id', $other->batch_id)->count();
+
+    $events = Livewire::test(ListPendingChangeTraces::class);
+    $url = $events->instance()->getTable()->getAction('sameBatch')->record($other)->getUrl();
+
+    expect(urldecode($url))->toContain('search='.$other->batch_id);
+    eventsPageFromLink($url)->assertCountTableRecords($batchRows);
+});
+
+test('the Same Token ID button opens exactly that token\'s changes', function () {
+    actAsTraceAdmin();
+
+    // seeded: token 11 sent two changes for the repeated record, token 12 sent one, one has no token
+    $withToken = PendingChangeTrace::query()->where('token_id', '11')->firstOrFail();
+
+    $events = Livewire::test(ListPendingChangeTraces::class);
+    $action = $events->instance()->getTable()->getAction('sameToken');
+    $url = $action->record($withToken)->getUrl();
+
+    expect(urldecode($url))->toContain('filters[token_id][token_id]=11');
+    eventsPageFromLink($url)->assertCountTableRecords(2);
+
+    // no token on the row: nothing to follow, so the button is hidden
+    $withoutToken = PendingChangeTrace::query()->where('model_id', $this->onceId)->firstOrFail();
+    $events->assertTableActionHidden('sameToken', $withoutToken)
+        ->assertTableActionVisible('sameToken', $withToken);
+});
+
+test('the token filter matches the whole token id, not a piece of it', function () {
+    actAsTraceAdmin();
+
+    PendingChangeTrace::create([
+        'batch_id' => (string) Str::ulid(), 'change_id' => 'tok-110', 'model_name' => 'PrintReceiptCache', 'model_id' => $this->onceId,
+        'operation' => 'updated', 'outcome' => 'applied', 'token_id' => '110', 'created_at' => now(),
+    ]);
+
+    // "11" must not also pull in token "110"
+    Livewire::withQueryParams(['filters' => ['token_id' => ['token_id' => '11']]])
+        ->test(ListPendingChangeTraces::class)
+        ->assertCountTableRecords(2);
+});
+
+test('the Time column shows milliseconds', function () {
+    actAsTraceAdmin();
+
+    DB::table('pending_change_traces')->where('model_id', $this->onceId)->update(['created_at' => '2026-09-20 05:09:04.123']);
+
+    Livewire::withQueryParams(['search' => $this->onceId])
+        ->test(ListPendingChangeTraces::class)
+        ->assertSee(':04.123');
+});
+
+test('rows within the same second are told apart by milliseconds', function () {
+    actAsTraceAdmin();
+
+    $ids = [];
+    foreach (['2026-09-20 05:09:04.900', '2026-09-20 05:09:04.100', '2026-09-20 05:09:04.500'] as $i => $time) {
+        DB::table('pending_change_traces')->insert([
+            'id' => (string) Str::ulid(), 'batch_id' => 'ms-batch', 'change_id' => "ms-{$i}", 'model_name' => 'Outlet',
+            'model_id' => "ms-record-{$i}", 'operation' => 'updated', 'outcome' => 'applied', 'created_at' => $time,
+        ]);
+    }
+
+    $order = Livewire::withQueryParams(['search' => 'ms-batch'])->test(ListPendingChangeTraces::class)
+        ->instance()->getTableRecords()->pluck('change_id')->all();
+
+    // newest first: .900, .500, .100 (inserted as .900, .100, .500)
+    expect($order)->toBe(['ms-0', 'ms-2', 'ms-1']);
+});
+
+test('the report shows milliseconds', function () {
+    DB::table('pending_change_traces')->where('model_id', $this->onceId)->update(['created_at' => '2026-09-20 05:09:04.123']);
+
+    $report = PendingChangeTraceReport::forGroup('PrintReceiptCache', $this->onceId, 'deleted');
+
+    expect($report)->toContain('2026-09-20 05:09:04.123');
+});
+
+test('pruning removes traces older than the two-day retention and keeps newer ones', function () {
+    $old = PendingChangeTrace::create([
+        'batch_id' => (string) Str::ulid(), 'model_name' => 'Outlet', 'model_id' => 'prune-old', 'operation' => 'updated',
+        'outcome' => 'applied', 'created_at' => now()->subDays(3),
+    ]);
+    $recent = PendingChangeTrace::create([
+        'batch_id' => (string) Str::ulid(), 'model_name' => 'Outlet', 'model_id' => 'prune-recent', 'operation' => 'updated',
+        'outcome' => 'applied', 'created_at' => now()->subDay(),
+    ]);
+
+    // a dry run changes nothing
+    Artisan::call('pending-change-traces:prune', ['--dry-run' => true]);
+    expect(PendingChangeTrace::query()->whereKey($old->id)->exists())->toBeTrue();
+
+    Artisan::call('pending-change-traces:prune');
+
+    expect(PendingChangeTrace::query()->whereKey($old->id)->exists())->toBeFalse()
+        ->and(PendingChangeTrace::query()->whereKey($recent->id)->exists())->toBeTrue();
+});
+
+test('the millisecond migration runs and reverses cleanly, and keeps existing rows', function () {
+    $migration = require database_path('migrations/2026_09_20_000003_add_millisecond_precision_to_pending_change_traces.php');
+
+    $migration->up();
+    expect(DB::table('pending_change_traces')->where('model_id', $this->onceId)->exists())->toBeTrue();
+
+    $migration->down();
+    expect(DB::table('pending_change_traces')->where('model_id', $this->onceId)->exists())->toBeTrue();
 });

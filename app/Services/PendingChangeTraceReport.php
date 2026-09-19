@@ -153,7 +153,7 @@ class PendingChangeTraceReport
 
     private static function time(mixed $value): string
     {
-        return $value ? Carbon::parse($value)->format('Y-m-d H:i:s') : '-';
+        return $value ? Carbon::parse($value)->format('Y-m-d H:i:s.v') : '-';
     }
 
     private static function json(mixed $value): string

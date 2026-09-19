@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
 use Filament\Notifications\Notification;
@@ -99,12 +100,17 @@ class PendingChangeTraceResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
-            ->defaultSort('created_at', 'desc')
+            // created_at only has one-second precision, and a sync request writes
+            // many rows in the same second. The trace id is a ULID generated in
+            // processing order, so it breaks the ties: without it, rows from
+            // one request come back in arbitrary order and the sequence
+            // (e.g. which record the server saw first) cannot be read.
+            ->defaultSort(fn (Builder $query): Builder => $query->orderBy('created_at', 'desc')->orderBy('id', 'desc'))
             ->columns([
                 TextColumn::make('created_at')
                     ->label('Time')
-                    ->dateTime('d/m/Y h:i:s A')
-                    ->sortable(),
+                    ->dateTime('d/m/Y h:i:s.v A')
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('created_at', $direction)->orderBy('id', $direction)),
 
                 TextColumn::make('model_name')
                     ->label('Model')
@@ -197,6 +203,16 @@ class PendingChangeTraceResource extends Resource
                     ->options(PendingChangeTrace::outcomeLabels())
                     ->native(false),
 
+                // Exact match (a search would also hit ids that merely contain
+                // the digits). The "Same Token ID" row button links here.
+                Filter::make('token_id')
+                    ->schema([
+                        TextInput::make('token_id')->label('Token ID'),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => $query
+                        ->when(filled($data['token_id'] ?? null), fn (Builder $query): Builder => $query->where('token_id', trim((string) $data['token_id']))))
+                    ->indicateUsing(fn (array $data): array => filled($data['token_id'] ?? null) ? ['Token ID: '.trim((string) $data['token_id'])] : []),
+
                 Filter::make('created_at')
                     ->schema([
                         DatePicker::make('from')->label('From Date'),
@@ -225,6 +241,23 @@ class PendingChangeTraceResource extends Resource
                     ->icon('heroicon-o-magnifying-glass')
                     ->url(fn (PendingChangeTrace $record): string => static::getUrl('index', ['search' => $record->model_id])),
 
+                // Every change from the same sync request, e.g. to see the order
+                // the server received a sale and its items in. Click "Time" to
+                // flip to oldest first.
+                Action::make('sameBatch')
+                    ->label('Same batch')
+                    ->icon('heroicon-o-queue-list')
+                    ->url(fn (PendingChangeTrace $record): string => static::getUrl('index', ['search' => $record->batch_id])),
+
+                // Everything sent with the same login token, i.e. one device's session.
+                Action::make('sameToken')
+                    ->label('Same Token ID')
+                    ->icon('heroicon-o-key')
+                    ->visible(fn (PendingChangeTrace $record): bool => filled($record->token_id))
+                    ->url(fn (PendingChangeTrace $record): string => static::getUrl('index', [
+                        'filters' => ['token_id' => ['token_id' => $record->token_id]],
+                    ])),
+
                 ViewAction::make()
                     ->slideOver()
                     ->modalWidth(Width::ExtraLarge)
@@ -242,7 +275,7 @@ class PendingChangeTraceResource extends Resource
         return [
             Section::make('Change')
                 ->schema([
-                    TextEntry::make('created_at')->label('Time')->dateTime('d/m/Y h:i:s A'),
+                    TextEntry::make('created_at')->label('Time')->dateTime('d/m/Y h:i:s.v A'),
                     TextEntry::make('model_name')->label('Model')->badge(),
                     TextEntry::make('model_id')->label('Record ID')->copyable(),
                     TextEntry::make('operation')->badge(),
