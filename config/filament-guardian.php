@@ -113,6 +113,8 @@ return [
         'prefix' => 'view',
         'exclude' => [
             Dashboard::class,
+            // Super admins only (see DeveloperTools::canAccess()); a role permission would do nothing.
+            \App\Filament\Admin\Pages\DeveloperTools::class,
         ],
     ],
 
