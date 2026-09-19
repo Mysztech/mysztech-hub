@@ -194,3 +194,32 @@ test('failed pushes show on the page with their error, and can be filtered', fun
         ->filterTable('status', PusherTriggerLog::STATUS_FAILED)
         ->assertCountTableRecords(1);
 });
+
+test('the delete all button removes every log, whatever the filters, and refreshes the page', function () {
+    makePusherLog(['status' => PusherTriggerLog::STATUS_FAILED, 'payload_hash' => str_repeat('b', 64)]);
+    makePusherLog(['payload_hash' => str_repeat('c', 64)]);
+    makePusherLog();
+
+    Livewire::test(ListPusherTriggerLogs::class)
+        ->assertCountTableRecords(3)
+        // only failed ones are listed, but "all" still means all
+        ->filterTable('status', PusherTriggerLog::STATUS_FAILED)
+        ->assertCountTableRecords(1)
+        ->assertActionVisible('deleteAll')
+        ->callAction('deleteAll')
+        ->assertNotified('Pusher trigger logs deleted')
+        ->assertRedirect();
+
+    expect(PusherTriggerLog::query()->count())->toBe(0);
+});
+
+test('the delete all confirmation says how many logs will go', function () {
+    makePusherLog();
+    makePusherLog(['payload_hash' => str_repeat('d', 64)]);
+
+    $page = Livewire::test(ListPusherTriggerLogs::class);
+    $action = $page->instance()->getAction('deleteAll');
+
+    expect($action->getModalDescription())->toContain(number_format(PusherTriggerLog::query()->count()).' log(s)')
+        ->and($action->isConfirmationRequired())->toBeTrue();
+});
