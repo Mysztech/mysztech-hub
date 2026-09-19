@@ -180,7 +180,10 @@ class RepeatedPendingChanges extends Page implements HasForms, HasTable
                 Action::make('events')
                     ->label('Events')
                     ->icon('heroicon-o-list-bullet')
-                    ->url(fn (PendingChangeTrace $record): string => PendingChangeTraceResource::getUrl('index', ['tableSearch' => $record->model_id])),
+                    ->url(fn (PendingChangeTrace $record): string => PendingChangeTraceResource::getUrl('index', [
+                        'search' => $record->model_id,
+                        'filters' => ['operation' => ['value' => $record->operation]],
+                    ])),
             ])
             ->paginated([10, 25, 50, 100])
             ->defaultPaginationPageOption(25);

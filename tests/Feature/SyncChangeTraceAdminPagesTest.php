@@ -10,6 +10,7 @@ use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -260,4 +261,69 @@ test('a trace with no stored row or payload has no comparison section', function
     expect($detail)->not->toContain('Server row vs received')
         // the context box is one JSON block, not a list of loose values
         ->and($detail)->toContain('staleBySeconds');
+});
+
+/**
+ * Follow a row action's link: parse the query string it builds and open the
+ * events page with it, exactly as the browser would.
+ */
+function eventsPageFromLink(string $url): Testable
+{
+    parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+    return Livewire::withQueryParams($query)->test(ListPendingChangeTraces::class);
+}
+
+test('the events page reads the search and filters from its URL', function () {
+    actAsTraceAdmin();
+
+    Livewire::withQueryParams(['search' => $this->onceId])
+        ->test(ListPendingChangeTraces::class)
+        ->assertCountTableRecords(1);
+
+    // three deletes for the record, and no creates
+    Livewire::withQueryParams(['search' => $this->repeatedId, 'filters' => ['operation' => ['value' => 'deleted']]])
+        ->test(ListPendingChangeTraces::class)
+        ->assertCountTableRecords(3);
+
+    Livewire::withQueryParams(['search' => $this->repeatedId, 'filters' => ['operation' => ['value' => 'created']]])
+        ->test(ListPendingChangeTraces::class)
+        ->assertCountTableRecords(0);
+});
+
+test('the Events link on the repeated page opens exactly that record and operation', function () {
+    actAsTraceAdmin();
+
+    $page = Livewire::test(RepeatedPendingChanges::class);
+    $row = $page->instance()->getTableRecords()->first();
+
+    $url = $page->instance()->getTable()->getAction('events')->record($row)->getUrl();
+
+    expect(urldecode($url))->toContain('search='.$this->repeatedId)->toContain('filters[operation][value]=deleted');
+
+    // the same record has one more event, of a different operation, that must not show
+    PendingChangeTrace::create([
+        'batch_id' => (string) Str::ulid(), 'model_name' => 'PrintReceiptCache', 'model_id' => $this->repeatedId,
+        'operation' => 'updated', 'outcome' => PendingChangeTrace::OUTCOME_APPLIED, 'created_at' => now(),
+    ]);
+
+    eventsPageFromLink($url)->assertCountTableRecords(3);
+});
+
+test('the Same record link on the events page and the stale page opens that record', function () {
+    actAsTraceAdmin();
+
+    $trace = PendingChangeTrace::query()->where('model_id', $this->onceId)->firstOrFail();
+
+    $events = Livewire::test(ListPendingChangeTraces::class);
+    $eventsUrl = $events->instance()->getTable()->getAction('sameRecord')->record($trace)->getUrl();
+
+    expect(urldecode($eventsUrl))->toContain('search='.$this->onceId);
+    eventsPageFromLink($eventsUrl)->assertCountTableRecords(1);
+
+    $stale = makeStaleTrace('Outlet', $this->repeatedId, ['staleBySeconds' => 5]);
+    $staleUrl = Livewire::test(StaleChanges::class)->instance()->getTable()->getAction('sameRecord')->record($stale)->getUrl();
+
+    expect(urldecode($staleUrl))->toContain('search='.$this->repeatedId);
+    eventsPageFromLink($staleUrl)->assertCountTableRecords(4);
 });

@@ -145,6 +145,18 @@ class PendingChangeTraceResource extends Resource
                     ->placeholder('—')
                     ->toggleable(),
 
+                TextColumn::make('token_id')
+                    ->label('Token ID')
+                    ->searchable()
+                    ->placeholder('—')
+                    ->toggleable(),
+
+                TextColumn::make('user_id')
+                    ->label('User ID')
+                    ->searchable()
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('change_id')
                     ->label('Change ID')
                     ->searchable()
@@ -209,7 +221,7 @@ class PendingChangeTraceResource extends Resource
                 Action::make('sameRecord')
                     ->label('Same record')
                     ->icon('heroicon-o-magnifying-glass')
-                    ->url(fn (PendingChangeTrace $record): string => static::getUrl('index', ['tableSearch' => $record->model_id])),
+                    ->url(fn (PendingChangeTrace $record): string => static::getUrl('index', ['search' => $record->model_id])),
 
                 ViewAction::make()
                     ->slideOver()

@@ -198,7 +198,7 @@ class StaleChanges extends Page implements HasForms, HasTable
                 Action::make('sameRecord')
                     ->label('Same record')
                     ->icon('heroicon-o-magnifying-glass')
-                    ->url(fn (PendingChangeTrace $record): string => PendingChangeTraceResource::getUrl('index', ['tableSearch' => $record->model_id])),
+                    ->url(fn (PendingChangeTrace $record): string => PendingChangeTraceResource::getUrl('index', ['search' => $record->model_id])),
             ])
             ->paginated([10, 25, 50, 100])
             ->defaultPaginationPageOption(25);
