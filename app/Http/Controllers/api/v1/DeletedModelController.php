@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers\api\v1;
 
-use Throwable;
 use App\ApiPaginatorTrait;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\v1\DeletedModelResource;
-use Spatie\DeletedModels\Models\DeletedModel;
-use Illuminate\Http\Request;
+use Carbon\Carbon;
 use Illuminate\Http\Response;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Spatie\DeletedModels\Models\DeletedModel;
+use Throwable;
 
 class DeletedModelController extends Controller
 {
@@ -20,8 +21,8 @@ class DeletedModelController extends Controller
         $lastSyncAt = request()->header('last-sync-at');
 
         try {
-            if ($lastSyncAt && \Carbon\Carbon::parse($lastSyncAt)->year <= 2001) {
-                return $this->return_paginated_api(true, Response::HTTP_OK, null, [], null, $this->apiPaginator(collect()));
+            if ($lastSyncAt && Carbon::parse($lastSyncAt)->year <= 2001) {
+                return $this->return_paginated_api(true, Response::HTTP_OK, null, [], null, $this->apiPaginator(new LengthAwarePaginator([], 0, (int) $take)));
             }
 
             $query = DeletedModel::query();
@@ -43,7 +44,7 @@ class DeletedModelController extends Controller
         try {
             $deletedModel = DeletedModel::find($id);
 
-            if (!$deletedModel) {
+            if (! $deletedModel) {
                 return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Deleted model not found', null, null);
             }
 
