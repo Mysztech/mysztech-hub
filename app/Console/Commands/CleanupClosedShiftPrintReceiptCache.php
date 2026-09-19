@@ -2,19 +2,23 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\ScopesToCompany;
 use App\Enums\PrintReceiptCacheStatusEnum;
 use App\Models\PrintReceiptCache;
 use Illuminate\Console\Command;
 
 class CleanupClosedShiftPrintReceiptCache extends Command
 {
+    use ScopesToCompany;
+
     /**
      * The name and signature of the console command.
      *
      * @var string
      */
     protected $signature = 'print-receipt-cache:cleanup-closed-shifts
-                            {--dry-run : Show how many records would be deleted without actually deleting}';
+                            {--dry-run : Show how many records would be deleted without actually deleting}
+                            {--company= : Limit to a single company ID}';
 
     /**
      * The console command description.
@@ -36,6 +40,8 @@ class CleanupClosedShiftPrintReceiptCache extends Command
             ->whereHas('shift', function ($shiftQuery) {
                 $shiftQuery->whereNotNull('closed_at');
             });
+
+        $this->limitToOutlets($query, $this->companyOutletIds());
 
         $count = $query->count();
 

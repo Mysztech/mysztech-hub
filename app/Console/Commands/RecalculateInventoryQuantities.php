@@ -2,28 +2,32 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\ScopesToCompany;
 use App\Enums\TransactionTypeEnum;
 use App\Models\Inventory;
 use App\Models\InventoryTransaction;
 use App\Models\Item;
 use App\Models\Outlet;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class RecalculateInventoryQuantities extends Command
 {
+    use ScopesToCompany;
+
     protected $signature = 'inventory:recalculate-quantities
                             {--dry-run : Show what would be updated without actually updating}
                             {--inventory= : Recalculate for a specific inventory ID only}
                             {--item= : Recalculate for a specific item ID (includes all its variant inventories)}
                             {--fix-transactions : Also fix transaction stock_after values based on chronological order}
                             {--start-id= : Resume processing from inventories with ID greater than this (for batching large runs)}
-                            {--limit=1000 : Maximum number of inventories to process in this run (0 = no limit)}';
+                            {--limit=1000 : Maximum number of inventories to process in this run (0 = no limit)}
+                            {--company= : Limit to a single company ID}';
 
     protected $description = 'Recalculate inventory quantities based on transaction history';
 
     protected $logPath;
+
     protected $logBuffer = [];
 
     public function handle(): int
@@ -39,33 +43,40 @@ class RecalculateInventoryQuantities extends Command
         }
 
         // Setup log file path (uses Storage facade for cloud compatibility)
-        $this->logPath = 'logs/inventory-recalculate-' . now()->format('Y-m-d_His') . '.log';
+        $this->logPath = 'logs/inventory-recalculate-'.now()->format('Y-m-d_His').'.log';
 
         $this->info($dryRun ? '=== DRY RUN MODE ===' : '=== RECALCULATING INVENTORY QUANTITIES ===');
         $this->info("Detailed log: {$this->logPath}");
         $this->newLine();
 
-        $this->log("=== INVENTORY RECALCULATION LOG ===");
-        $this->log("Started: " . now()->toDateTimeString());
-        $this->log("Mode: " . ($dryRun ? 'Dry Run' : 'Live'));
-        $this->log("Fix Transactions: " . ($fixTransactions ? 'Yes' : 'No'));
-        $this->log("Start ID: " . ($startId ?? '(none)'));
-        $this->log("Limit: " . ($limit ?? '(none)'));
-        $this->log("");
+        $this->log('=== INVENTORY RECALCULATION LOG ===');
+        $this->log('Started: '.now()->toDateTimeString());
+        $this->log('Mode: '.($dryRun ? 'Dry Run' : 'Live'));
+        $this->log('Fix Transactions: '.($fixTransactions ? 'Yes' : 'No'));
+        $this->log('Start ID: '.($startId ?? '(none)'));
+        $this->log('Limit: '.($limit ?? '(none)'));
+        $this->log('');
 
         // Get inventories based on filters
         $query = Inventory::whereHas('transactions');
 
+        // Inventories (and the transactions loaded per inventory below) belong to one company.
+        if ($companyId = $this->companyId()) {
+            $query->where('company_id', $companyId);
+            $this->log("Company: {$companyId}");
+        }
+
         if ($specificItemId) {
             $item = Item::find($specificItemId);
 
-            if (!$item) {
+            if (! $item) {
                 $this->error("Item with ID '{$specificItemId}' not found.");
+
                 return self::FAILURE;
             }
 
             $this->info("Item: {$item->name}");
-            $this->log("=== ITEM DETAILS ===");
+            $this->log('=== ITEM DETAILS ===');
             $this->log("Name: {$item->name}");
             $this->log("ID: {$item->id}");
 
@@ -75,7 +86,7 @@ class RecalculateInventoryQuantities extends Command
                 $inventoryIds[] = $item->inventory_id;
             }
 
-            if (!empty($item->variant_option_json)) {
+            if (! empty($item->variant_option_json)) {
                 $variantInventoryIds = array_filter(
                     array_column($item->variant_option_json, 'inventory_id')
                 );
@@ -83,7 +94,8 @@ class RecalculateInventoryQuantities extends Command
             }
 
             if (empty($inventoryIds)) {
-                $this->warn("No inventories found for this item.");
+                $this->warn('No inventories found for this item.');
+
                 return self::SUCCESS;
             }
 
@@ -112,6 +124,7 @@ class RecalculateInventoryQuantities extends Command
 
         if ($inventories->isEmpty()) {
             $this->info('No inventories with transactions found.');
+
             return self::SUCCESS;
         }
 
@@ -124,10 +137,10 @@ class RecalculateInventoryQuantities extends Command
         $bar->start();
 
         foreach ($inventories as $inventory) {
-            $this->log("");
-            $this->log("══════════════════════════════════════════════════════════════");
+            $this->log('');
+            $this->log('══════════════════════════════════════════════════════════════');
             $this->log("INVENTORY: '{$inventory->name}' (ID: {$inventory->id})");
-            $this->log("══════════════════════════════════════════════════════════════");
+            $this->log('══════════════════════════════════════════════════════════════');
 
             // Load transactions for this inventory only (memory efficient)
             $transactions = InventoryTransaction::where('inventory_id', $inventory->id)
@@ -139,15 +152,16 @@ class RecalculateInventoryQuantities extends Command
             $outletQuantities = [];
 
             foreach ($transactionsByOutlet as $outletId => $outletTransactions) {
-                if (!$outletId) {
+                if (! $outletId) {
                     $this->log("  ⚠ Skipping {$outletTransactions->count()} transactions with null outlet_id");
+
                     continue;
                 }
 
                 $outlet = Outlet::find($outletId);
                 $outletName = $outlet?->name ?? 'Unknown';
 
-                $this->log("");
+                $this->log('');
                 $this->log("  OUTLET: {$outletName} (ID: {$outletId})");
                 $this->log("  Transactions: {$outletTransactions->count()}");
 
@@ -211,7 +225,7 @@ class RecalculateInventoryQuantities extends Command
                     $logLine .= " total_cost:{$transaction->total_cost}";
                     $logLine .= " counted:{$transaction->counted_quantity}";
                     if ($hasIssue) {
-                        $logLine .= " ⚠";
+                        $logLine .= ' ⚠';
                         if ($quantityBeforeWrong) {
                             $logLine .= " qty_before_expected:{$expectedQuantityBefore}";
                         }
@@ -229,7 +243,7 @@ class RecalculateInventoryQuantities extends Command
 
                     if ($hasIssue && $fixTransactions) {
                         $transactionIssues++;
-                        if (!$dryRun) {
+                        if (! $dryRun) {
                             $updateData = [
                                 'quantity' => $expectedQuantityBefore,
                                 'stock_after' => $expectedStockAfter,
@@ -260,7 +274,7 @@ class RecalculateInventoryQuantities extends Command
                 if (abs($currentPivotQuantity - $correctQuantity) > 0.001) {
                     $this->log("  ⚠ PIVOT MISMATCH: has {$currentPivotQuantity}, should be {$correctQuantity}");
 
-                    if (!$dryRun) {
+                    if (! $dryRun) {
                         $inventory->outlets()->updateExistingPivot($outletId, [
                             'current_quantity' => $correctQuantity,
                         ]);
@@ -273,7 +287,7 @@ class RecalculateInventoryQuantities extends Command
             }
 
             // Update inventory total
-            if (!$dryRun) {
+            if (! $dryRun) {
                 $newTotal = $inventory->outlets()->sum('inventory_outlet.current_quantity');
                 if (abs($inventory->current_quantity - $newTotal) > 0.001) {
                     $inventory->update(['current_quantity' => $newTotal]);
@@ -291,21 +305,21 @@ class RecalculateInventoryQuantities extends Command
         $hasMore = $limit && $inventories->count() >= $limit;
 
         // Summary
-        $this->log("");
-        $this->log("══════════════════════════════════════════════════════════════");
-        $this->log("COMPLETE");
+        $this->log('');
+        $this->log('══════════════════════════════════════════════════════════════');
+        $this->log('COMPLETE');
         $this->log("Outlet quantities updated: {$totalUpdated}");
-        $this->log("Transaction issues " . ($dryRun ? 'found' : 'fixed') . ": {$totalIssuesFound}");
+        $this->log('Transaction issues '.($dryRun ? 'found' : 'fixed').": {$totalIssuesFound}");
         $this->log("Last processed inventory ID: {$lastProcessedId}");
-        $this->log("Finished: " . now()->toDateTimeString());
+        $this->log('Finished: '.now()->toDateTimeString());
 
         if ($dryRun) {
-            $this->info("DRY RUN COMPLETE");
+            $this->info('DRY RUN COMPLETE');
             $this->line("  Would update {$totalUpdated} outlet quantities");
             $this->line("  Found {$totalIssuesFound} transaction issues");
-            $this->line("  Run without --dry-run to apply changes");
+            $this->line('  Run without --dry-run to apply changes');
         } else {
-            $this->info("RECALCULATION COMPLETE");
+            $this->info('RECALCULATION COMPLETE');
             $this->line("  Updated {$totalUpdated} outlet quantities");
             $this->line("  Fixed {$totalIssuesFound} transaction issues");
         }
@@ -314,10 +328,10 @@ class RecalculateInventoryQuantities extends Command
             $this->newLine();
             $this->line("  Processed {$inventories->count()} inventories, last ID: {$lastProcessedId}");
             if ($hasMore && $startId) {
-                $this->warn("  More inventories may remain. Resume with:");
+                $this->warn('  More inventories may remain. Resume with:');
                 $this->line("    --start-id={$lastProcessedId} --limit={$limit}");
-            } elseif (!$hasMore) {
-                $this->info("  Reached the end of the matching inventories.");
+            } elseif (! $hasMore) {
+                $this->info('  Reached the end of the matching inventories.');
             }
         }
 
@@ -352,7 +366,7 @@ class RecalculateInventoryQuantities extends Command
             return;
         }
 
-        $content = implode(PHP_EOL, $this->logBuffer) . PHP_EOL;
+        $content = implode(PHP_EOL, $this->logBuffer).PHP_EOL;
         Storage::append($this->logPath, $content);
         $this->logBuffer = [];
     }

@@ -2,13 +2,16 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\ScopesToCompany;
 use App\Models\Sale;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 class CleanupDuplicateSales extends Command
 {
-    protected $signature = 'sales:cleanup-duplicates {--dry-run : Show what would be deleted without actually deleting}';
+    use ScopesToCompany;
+
+    protected $signature = 'sales:cleanup-duplicates {--dry-run : Show what would be deleted without actually deleting} {--company= : Limit to a single company ID}';
 
     protected $description = 'Remove duplicate sales based on predefined_order_id or table_id, keeping only the latest one';
 
@@ -59,12 +62,16 @@ class CleanupDuplicateSales extends Command
      */
     private function processDuplicates(string $column, bool $dryRun): int
     {
-        // Find all sale IDs that are duplicates and not the latest
-        $idsToDelete = Sale::whereIn('id', function ($query) use ($column) {
+        $outletIds = $this->companyOutletIds();
+
+        // Find all sale IDs that are duplicates and not the latest. With --company, both
+        // the duplicate groups and the rows to delete are limited to that company's outlets,
+        // so a newer sale elsewhere can never mark one of this company's sales as a duplicate.
+        $idsToDelete = Sale::whereIn('id', function ($query) use ($column, $outletIds) {
             $query->select('s.id')
                 ->from('sales as s')
                 ->joinSub(
-                    DB::table('sales')
+                    $this->limitToOutlets(DB::table('sales'), $outletIds)
                         ->select($column, DB::raw('MAX(created_at) as latest_created_at'))
                         ->whereNotNull($column)
                         ->groupBy($column)
@@ -75,6 +82,8 @@ class CleanupDuplicateSales extends Command
                     }
                 )
                 ->where('s.created_at', '<', DB::raw('duplicates.latest_created_at'));
+
+            $this->limitToOutlets($query, $outletIds, 's.outlet_id');
         })->get();
 
         if ($idsToDelete->isEmpty()) {
