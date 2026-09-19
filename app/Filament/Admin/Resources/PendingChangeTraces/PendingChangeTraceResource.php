@@ -12,6 +12,7 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Components\ViewEntry;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -23,6 +24,7 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Livewire\Component;
 
 /**
  * Every change a POS device pushed through PendingChangesService, with what
@@ -297,6 +299,38 @@ class PendingChangeTraceResource extends Resource
                         ->html(),
                 ]),
         ];
+    }
+
+    /**
+     * The "Delete all" header button shared by the trace pages. Deletes every
+     * trace, whatever the current filters, and reloads the page it was pressed
+     * on so its stats and counts refresh.
+     */
+    public static function deleteAllAction(string $redirectUrl): Action
+    {
+        return Action::make('deleteAll')
+            ->label('Delete all')
+            ->icon('heroicon-o-trash')
+            ->color('danger')
+            ->authorize(fn (): bool => static::canAccess())
+            ->requiresConfirmation()
+            ->modalHeading('Delete all sync change traces?')
+            ->modalDescription(fn (): string => sprintf(
+                'This permanently deletes all %s trace(s), including the stored rows and payloads, not just the rows shown or matching the current filters. It cannot be undone.',
+                number_format(PendingChangeTrace::query()->count()),
+            ))
+            ->modalSubmitActionLabel('Delete all')
+            ->action(function (Component $livewire) use ($redirectUrl): void {
+                $deleted = PendingChangeTrace::query()->delete();
+
+                Notification::make()
+                    ->success()
+                    ->title('Sync change traces deleted')
+                    ->body(number_format($deleted).' trace(s) removed.')
+                    ->send();
+
+                $livewire->redirect($redirectUrl);
+            });
     }
 
     public static function getPages(): array

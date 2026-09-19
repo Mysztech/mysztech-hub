@@ -6,6 +6,7 @@ use App\Filament\Admin\Resources\PendingChangeTraces\Pages\StaleChanges;
 use App\Filament\Admin\Resources\PendingChangeTraces\PendingChangeTraceResource;
 use App\Models\PendingChangeTrace;
 use App\Models\User;
+use App\Services\PendingChangeTraceReport;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
@@ -326,4 +327,125 @@ test('the Same record link on the events page and the stale page opens that reco
 
     expect(urldecode($staleUrl))->toContain('search='.$this->repeatedId);
     eventsPageFromLink($staleUrl)->assertCountTableRecords(4);
+});
+
+test('the report lists the summary and every event oldest first with what a debugger needs', function () {
+    $record = $this->repeatedId;
+    $rows = [
+        ['c-1', 'applied', 'tok-77560', 5, ['existing' => ['status' => 'pending', 'printed_attempts' => 0], 'received' => ['status' => 'pending', 'printed_attempts' => 1]]],
+        ['c-2', 'applied', 'tok-77558', 4, ['existing' => ['status' => 'pending', 'printed_attempts' => 1], 'received' => ['status' => 'failed', 'printed_attempts' => 2]]],
+        ['c-3', 'stale_ignored', 'tok-77561', 3, ['staleBySeconds' => 28800, 'timezoneHint' => 'The gap is about 8h, a whole timezone offset.']],
+    ];
+
+    foreach ($rows as [$changeId, $outcome, $token, $minutesAgo, $meta]) {
+        PendingChangeTrace::create([
+            'batch_id' => (string) Str::ulid(), 'change_id' => $changeId, 'model_name' => 'PrintReceiptCache', 'model_id' => $record,
+            'operation' => 'updated', 'outcome' => $outcome, 'token_id' => $token, 'token_name' => 'auth-token', 'user_id' => '1609',
+            'pos_device_id' => 'pos-device-1', 'ip_address' => '180.74.35.214', 'user_agent' => 'Dart/3.11 (dart:io)',
+            'meta' => $meta, 'created_at' => now()->subMinutes($minutesAgo),
+        ]);
+    }
+
+    $report = PendingChangeTraceReport::forGroup('PrintReceiptCache', $record, 'updated');
+
+    expect($report)->toContain("Record:    PrintReceiptCache {$record}")
+        ->toContain('Operation: updated')
+        ->toContain('Reached the server 3 time(s): 3 distinct change id(s), 3 batch(es), 3 token(s), 1 POS device id(s)')
+        ->toContain('applied x2')->toContain('stale_ignored x1')
+        ->toContain('EVENTS (3, oldest first)')
+        ->toContain('token: tok-77558 (auth-token)   user: 1609')
+        ->toContain('ip: 180.74.35.214')
+        ->toContain('user_agent: Dart/3.11 (dart:io)')
+        // the fields that changed, and the stored row and payload
+        ->toContain('- status: pending -> failed')
+        ->toContain('- printed_attempts: 1 -> 2')
+        ->toContain('server row before the change: {"status":"pending","printed_attempts":1}')
+        ->toContain('received from the device: {"status":"failed","printed_attempts":2}')
+        // stale detail
+        ->toContain('updated_at was 8h older than the server row')
+        ->toContain('timezone: The gap is about 8h');
+
+    // a sequence reads in the order it happened
+    expect(strpos($report, 'change_id: c-1'))->toBeLessThan(strpos($report, 'change_id: c-2'))
+        ->and(strpos($report, 'change_id: c-2'))->toBeLessThan(strpos($report, 'change_id: c-3'));
+});
+
+test('a record with more events than the cap reports the newest ones', function () {
+    $now = now();
+    $rows = [];
+
+    for ($i = 0; $i < PendingChangeTraceReport::MAX_EVENTS + 5; $i++) {
+        $rows[] = [
+            'id' => (string) Str::ulid(), 'batch_id' => (string) Str::ulid(), 'change_id' => sprintf('c-%03d', $i),
+            'model_name' => 'PrintReceiptCache', 'model_id' => $this->repeatedId, 'operation' => 'updated',
+            'outcome' => 'applied', 'created_at' => $now->copy()->subSeconds(1000 - $i),
+        ];
+    }
+
+    PendingChangeTrace::query()->insert($rows);
+
+    $report = PendingChangeTraceReport::forGroup('PrintReceiptCache', $this->repeatedId, 'updated');
+
+    expect($report)->toContain('Reached the server 205 time(s)')
+        ->toContain('EVENTS (newest 200 of 205, oldest first)')
+        ->toContain('change_id: c-204')
+        ->toContain('change_id: c-005')
+        // the five oldest are the ones dropped
+        ->not->toContain('change_id: c-004')
+        ->not->toContain('change_id: c-000');
+});
+
+test('the report only covers the requested operation on the requested record', function () {
+    makeStaleTrace('PrintReceiptCache', $this->repeatedId, ['staleBySeconds' => 5]);
+
+    $report = PendingChangeTraceReport::forGroup('PrintReceiptCache', $this->repeatedId, 'deleted');
+
+    // the three seeded deletes, not the extra "updated" stale trace
+    expect($report)->toContain('Reached the server 3 time(s)')->not->toContain('stale_ignored');
+});
+
+test('an unknown record gives an empty but well-formed report', function () {
+    $report = PendingChangeTraceReport::forGroup('PrintReceiptCache', 'nope', 'updated');
+
+    expect($report)->toContain('Reached the server 0 time(s)')->toContain('Outcomes:  none')->toContain('EVENTS (0, oldest first)');
+});
+
+test('the Copy button on the repeated page sends the row report to the browser', function () {
+    actAsTraceAdmin();
+
+    $page = Livewire::test(RepeatedPendingChanges::class);
+    $row = $page->instance()->getTableRecords()->first();
+
+    $page->assertSeeHtml('copy-to-clipboard.window')
+        ->assertTableActionExists('copy')
+        ->callTableAction('copy', $row)
+        ->assertDispatched('copy-to-clipboard', fn (string $event, array $params): bool => str_contains($params['text'], 'Record:    PrintReceiptCache '.$this->repeatedId)
+            && str_contains($params['text'], 'Reached the server 3 time(s)'));
+});
+
+test('Delete all clears every trace from any of the trace pages', function (string $page) {
+    actAsTraceAdmin();
+
+    expect(PendingChangeTrace::query()->count())->toBeGreaterThan(0);
+
+    Livewire::test($page)
+        ->assertActionVisible('deleteAll')
+        ->callAction('deleteAll')
+        ->assertNotified('Sync change traces deleted')
+        ->assertRedirect();
+
+    expect(PendingChangeTrace::query()->count())->toBe(0);
+})->with([
+    'events' => ListPendingChangeTraces::class,
+    'repeated' => RepeatedPendingChanges::class,
+    'stale' => StaleChanges::class,
+]);
+
+test('the Delete all confirmation says how many traces will go', function () {
+    actAsTraceAdmin();
+
+    $action = Livewire::test(ListPendingChangeTraces::class)->instance()->getAction('deleteAll');
+
+    expect($action->getModalDescription())->toContain(number_format(PendingChangeTrace::query()->count()).' trace(s)')
+        ->and($action->isConfirmationRequired())->toBeTrue();
 });

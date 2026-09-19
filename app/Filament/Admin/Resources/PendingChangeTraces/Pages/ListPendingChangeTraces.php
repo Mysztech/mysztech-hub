@@ -22,6 +22,8 @@ class ListPendingChangeTraces extends ListRecords
                 ->label('Stale changes')
                 ->icon('heroicon-o-clock')
                 ->url(PendingChangeTraceResource::getUrl('stale')),
+
+            PendingChangeTraceResource::deleteAllAction(PendingChangeTraceResource::getUrl('index')),
         ];
     }
 }

@@ -4,6 +4,7 @@ namespace App\Filament\Admin\Resources\PendingChangeTraces\Pages;
 
 use App\Filament\Admin\Resources\PendingChangeTraces\PendingChangeTraceResource;
 use App\Models\PendingChangeTrace;
+use App\Services\PendingChangeTraceReport;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -18,6 +19,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Livewire\Component;
 
 /**
  * The same trace rows, grouped per (model, record, operation): how many times
@@ -51,6 +53,8 @@ class RepeatedPendingChanges extends Page implements HasForms, HasTable
                 ->label('Stale changes')
                 ->icon('heroicon-o-clock')
                 ->url(PendingChangeTraceResource::getUrl('stale')),
+
+            PendingChangeTraceResource::deleteAllAction(PendingChangeTraceResource::getUrl('repeated')),
         ];
     }
 
@@ -184,6 +188,19 @@ class RepeatedPendingChanges extends Page implements HasForms, HasTable
                         'search' => $record->model_id,
                         'filters' => ['operation' => ['value' => $record->operation]],
                     ])),
+
+                // Puts a plain-text report of every event for this record and
+                // operation on the clipboard, to paste into a chat or ticket.
+                // The browser does the copying (see the listener in the page view).
+                Action::make('copy')
+                    ->label('Copy')
+                    ->icon('heroicon-o-clipboard-document')
+                    ->action(function (PendingChangeTrace $record, Component $livewire): void {
+                        $livewire->dispatch(
+                            'copy-to-clipboard',
+                            text: PendingChangeTraceReport::forGroup($record->model_name, $record->model_id, $record->operation),
+                        );
+                    }),
             ])
             ->paginated([10, 25, 50, 100])
             ->defaultPaginationPageOption(25);

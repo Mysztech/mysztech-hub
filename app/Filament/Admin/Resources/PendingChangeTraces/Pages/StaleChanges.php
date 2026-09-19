@@ -53,6 +53,8 @@ class StaleChanges extends Page implements HasForms, HasTable
                 ->label('Repeated records')
                 ->icon('heroicon-o-arrow-path-rounded-square')
                 ->url(PendingChangeTraceResource::getUrl('repeated')),
+
+            PendingChangeTraceResource::deleteAllAction(PendingChangeTraceResource::getUrl('stale')),
         ];
     }
 
