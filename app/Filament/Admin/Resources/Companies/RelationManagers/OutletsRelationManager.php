@@ -6,8 +6,8 @@ use App\Models\Outlet;
 use App\Services\OutletSalesResetService;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
@@ -74,13 +74,14 @@ class OutletsRelationManager extends RelationManager
             ->label('View')
             ->icon('heroicon-o-eye')
             ->color('gray')
-            ->modalHeading(fn(Outlet $record) => 'Sales Data for ' . $record->name)
+            ->modalHeading(fn (Outlet $record) => 'Sales Data for '.$record->name)
             ->modalDescription(function (Outlet $record, OutletSalesResetService $service) {
                 $counts = $service->preview($record);
 
                 $labels = [
                     'receipts' => 'Receipts',
                     'sales' => 'Open/In-Progress Sales',
+                    'sale_items' => 'Sale Items (of those sales)',
                     'shifts' => 'Shifts',
                     'cash_drawer_logs' => 'Cash Drawer Logs',
                     'print_receipt_cache' => 'Print Receipt Cache',
@@ -89,12 +90,12 @@ class OutletsRelationManager extends RelationManager
                 ];
 
                 $items = collect($labels)
-                    ->map(fn(string $label, string $key) => '<li><span class="font-medium">' . e($label) . ':</span> ' . e((string) ($counts[$key] ?? 0)) . '</li>')
+                    ->map(fn (string $label, string $key) => '<li><span class="font-medium">'.e($label).':</span> '.e((string) ($counts[$key] ?? 0)).'</li>')
                     ->implode('');
 
                 return new HtmlString(
                     'This is what "Reset Sales" would delete or adjust for this outlet. Nothing has been changed yet.'
-                    . '<ul class="mt-2 list-disc pl-5 space-y-1">' . $items . '</ul>'
+                    .'<ul class="mt-2 list-disc pl-5 space-y-1">'.$items.'</ul>'
                 );
             })
             ->modalSubmitAction(false)
@@ -107,12 +108,12 @@ class OutletsRelationManager extends RelationManager
             ->label('Reset Sales')
             ->icon('heroicon-o-arrow-path')
             ->color('danger')
-            ->modalHeading(fn(Outlet $record) => 'Reset Sales for ' . $record->name)
+            ->modalHeading(fn (Outlet $record) => 'Reset Sales for '.$record->name)
             ->modalDescription(
                 'This will permanently delete all receipts, sales, shifts, cash drawer logs, print cache '
-                    . 'and voided-item history for this outlet, and reverse the stock quantities deducted by '
-                    . 'those sales. Non-sale stock movements (receiving, damage, stock count, transfer, other) '
-                    . 'are kept. This action cannot be undone.'
+                    .'and voided-item history for this outlet, and reverse the stock quantities deducted by '
+                    .'those sales. Non-sale stock movements (receiving, damage, stock count, transfer, other) '
+                    .'are kept. This action cannot be undone.'
             )
             ->schema([
                 TextInput::make('confirm_name')
@@ -123,7 +124,7 @@ class OutletsRelationManager extends RelationManager
                 if ($data['confirm_name'] !== $record->name) {
                     Notification::make()
                         ->title('Outlet name did not match')
-                        ->body('Sales were not reset because the typed name did not match "' . $record->name . '".')
+                        ->body('Sales were not reset because the typed name did not match "'.$record->name.'".')
                         ->danger()
                         ->send();
 
@@ -133,7 +134,7 @@ class OutletsRelationManager extends RelationManager
                 $service->reset($record);
 
                 Notification::make()
-                    ->title('Sales reset for ' . $record->name)
+                    ->title('Sales reset for '.$record->name)
                     ->success()
                     ->send();
             });

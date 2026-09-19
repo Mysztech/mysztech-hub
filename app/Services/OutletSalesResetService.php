@@ -11,6 +11,7 @@ use App\Models\Outlet;
 use App\Models\PrintReceiptCache;
 use App\Models\Receipt;
 use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\Shift;
 use Illuminate\Support\Facades\DB;
 
@@ -43,6 +44,9 @@ class OutletSalesResetService
         return [
             'receipts' => Receipt::withoutGlobalScopes()->where('outlet_id', $outlet->id)->count(),
             'sales' => Sale::withoutGlobalScopes()->where('outlet_id', $outlet->id)->count(),
+            'sale_items' => SaleItem::withoutGlobalScopes()
+                ->whereIn('sale_id', Sale::withoutGlobalScopes()->where('outlet_id', $outlet->id)->select('id'))
+                ->count(),
             'shifts' => $shiftIds->count(),
             'cash_drawer_logs' => CashDrawerLog::withoutGlobalScopes()->whereIn('shift_id', $shiftIds)->count(),
             'print_receipt_cache' => PrintReceiptCache::withoutGlobalScopes()->where('outlet_id', $outlet->id)->count(),
@@ -67,7 +71,10 @@ class OutletSalesResetService
             $cashDrawerLogsDeleted = CashDrawerLog::withoutGlobalScopes()->whereIn('shift_id', $shiftIds)->delete();
             $printCacheDeleted = PrintReceiptCache::withoutGlobalScopes()->where('outlet_id', $outlet->id)->delete();
             $deletedSaleItemsDeleted = DeletedSaleItem::withoutGlobalScopes()->where('outlet_id', $outlet->id)->delete();
-            $salesDeleted = Sale::withoutGlobalScopes()->where('outlet_id', $outlet->id)->delete();
+
+            // Nothing cascades from sales to their items (no foreign key), so
+            // the items are deleted with them.
+            ['sale_items' => $saleItemsDeleted, 'sales' => $salesDeleted] = Sale::deleteAllForOutlet($outlet->id);
             $receiptsDeleted = Receipt::withoutGlobalScopes()->where('outlet_id', $outlet->id)->delete();
             $shiftsDeleted = Shift::withoutGlobalScopes()->where('outlet_id', $outlet->id)->delete();
 
@@ -77,6 +84,7 @@ class OutletSalesResetService
                 'cash_drawer_logs' => $cashDrawerLogsDeleted,
                 'print_receipt_cache' => $printCacheDeleted,
                 'deleted_sale_items' => $deletedSaleItemsDeleted,
+                'sale_items' => $saleItemsDeleted,
                 'sales' => $salesDeleted,
                 'receipts' => $receiptsDeleted,
                 'shifts' => $shiftsDeleted,

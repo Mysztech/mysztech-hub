@@ -5,6 +5,7 @@ namespace App\Observers;
 use App\Enums\PaymentTypeCategoryEnum;
 use App\Models\Outlet;
 use App\Models\PaymentType;
+use App\Models\Sale;
 use App\Services\DataChangeEventService;
 
 class OutletObserver
@@ -75,8 +76,9 @@ class OutletObserver
         // Delete receipts
         $outlet->receipts()->withoutGlobalScopes()->delete();
 
-        // Delete sales
-        $outlet->sales()->withoutGlobalScopes()->delete();
+        // Delete sales and their items (nothing cascades from a sale to its
+        // items: sale_items.sale_id has no foreign key)
+        Sale::deleteAllForOutlet($outlet->id);
 
         // Delete pages (which will cascade delete page items)
         $outlet->pages()->withoutGlobalScopes()->delete();
