@@ -36,16 +36,16 @@ class CleanupDuplicateSales extends Command
         // Summary
         $this->newLine();
         if ($dryRun) {
-            $this->info("=== DRY RUN COMPLETE ===");
-            $this->info("Total sales that would be deleted:");
+            $this->info('=== DRY RUN COMPLETE ===');
+            $this->info('Total sales that would be deleted:');
             $this->line("  - By predefined_order_id: {$deletedByPredefinedOrder}");
             $this->line("  - By table_id: {$deletedByTableId}");
             $this->line("  - Total: {$totalDeleted}");
             $this->newLine();
-            $this->info("Run without --dry-run to actually delete them");
+            $this->info('Run without --dry-run to actually delete them');
         } else {
-            $this->info("=== CLEANUP COMPLETE ===");
-            $this->info("Total sales deleted:");
+            $this->info('=== CLEANUP COMPLETE ===');
+            $this->info('Total sales deleted:');
             $this->line("  - By predefined_order_id: {$deletedByPredefinedOrder}");
             $this->line("  - By table_id: {$deletedByTableId}");
             $this->line("  - Total: {$totalDeleted}");
@@ -79,6 +79,7 @@ class CleanupDuplicateSales extends Command
 
         if ($idsToDelete->isEmpty()) {
             $this->info("No duplicate sales found by {$column}.");
+
             return 0;
         }
 
@@ -96,17 +97,21 @@ class CleanupDuplicateSales extends Command
             $this->line("  Sale Items: {$sale->saleItems()->count()}");
 
             if ($dryRun) {
-                $this->line("  [DRY RUN] Would delete this sale");
+                $this->line('  [DRY RUN] Would delete this sale');
             } else {
-                // Delete related sale items first
                 $saleItemsCount = $sale->saleItems()->count();
-                if ($saleItemsCount > 0) {
-                    $this->line("  Deleting {$saleItemsCount} sale item(s)");
-                    $sale->saleItems()->delete();
-                }
 
-                // Delete the sale record
-                $sale->delete();
+                DB::transaction(function () use ($sale, $saleItemsCount) {
+                    // Delete related sale items first (bulk query delete, so no model events / deleted_models rows)
+                    if ($saleItemsCount > 0) {
+                        $this->line("  Deleting {$saleItemsCount} sale item(s)");
+                        $sale->saleItems()->delete();
+                    }
+
+                    // Delete the sale silently: no model events, so no deleted_models row and no data-sync/broadcast
+                    Sale::withoutEvents(fn () => $sale->delete());
+                });
+
                 $this->line("  ✓ Deleted sale ID: {$sale->id}");
             }
 
