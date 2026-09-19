@@ -195,7 +195,8 @@ class StaleChanges extends Page implements HasForms, HasTable
                     ->label('Compare')
                     ->slideOver()
                     ->modalWidth(Width::ExtraLarge)
-                    ->schema(PendingChangeTraceResource::detailSchema()),
+                    ->schema(PendingChangeTraceResource::detailSchema())
+                    ->extraModalFooterActions(fn (PendingChangeTrace $record): array => PendingChangeTraceResource::copyDetailsFooterActions($record)),
 
                 Action::make('sameRecord')
                     ->label('Same record')

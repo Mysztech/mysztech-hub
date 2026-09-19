@@ -88,14 +88,32 @@ class PendingChangeTraceReport
     }
 
     /**
+     * The same report for a single trace row, as shown in the row's View slide-over.
+     */
+    public static function forEvent(PendingChangeTrace $event): string
+    {
+        $lines = [
+            'SYNC CHANGE TRACE',
+            'Generated: '.self::time(now()).' ('.config('app.timezone').', '.config('app.env').')',
+            '',
+            "Record:    {$event->model_name} {$event->model_id}",
+            "Operation: {$event->operation}",
+            '',
+            ...self::eventLines(null, $event),
+        ];
+
+        return implode("\n", $lines)."\n";
+    }
+
+    /**
      * @return array<int, string>
      */
-    private static function eventLines(int $number, PendingChangeTrace $event): array
+    private static function eventLines(?int $number, PendingChangeTrace $event): array
     {
         $meta = (array) $event->meta;
         $label = PendingChangeTrace::outcomeLabels()[$event->outcome] ?? $event->outcome;
 
-        $lines = ["#{$number}  ".self::time($event->created_at)."  {$label} ({$event->outcome})"];
+        $lines = [($number !== null ? "#{$number}  " : '').self::time($event->created_at)."  {$label} ({$event->outcome})"];
 
         $lines[] = '   change_id: '.($event->change_id ?? '-').'   batch_id: '.$event->batch_id;
         $lines[] = sprintf(

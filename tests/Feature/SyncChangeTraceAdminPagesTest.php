@@ -616,3 +616,68 @@ test('the nothing-differs notice is not shown when something really differs', fu
 
     expect($detail)->not->toContain('Nothing differs')->toContain('1 of 2 fields differ');
 });
+
+test('a single trace report has everything shown in the View slide-over', function () {
+    $trace = makeStaleTrace('Outlet', $this->onceId, [
+        'currentUpdatedAt' => '2026-09-20 10:00:00',
+        'staleBySeconds' => 28800,
+        'timezoneHint' => 'The gap is about 8h, a whole timezone offset.',
+        'existing' => ['name' => 'Main Outlet', 'updated_at' => '2026-09-20 10:00:00'],
+        'received' => ['name' => 'Renamed', 'updated_at' => '2026-09-20 02:00:00'],
+    ]);
+    $trace->update(['detail' => 'Ignored: older than the server row', 'token_id' => '77', 'token_name' => 'auth-token', 'user_id' => '1609', 'ip_address' => '10.0.0.5']);
+
+    $report = PendingChangeTraceReport::forEvent($trace->fresh());
+
+    expect($report)->toStartWith('SYNC CHANGE TRACE')
+        ->toContain("Record:    Outlet {$this->onceId}")
+        ->toContain('Operation: updated')
+        ->toContain('Stale (ignored, touched) (stale_ignored)')
+        ->toContain('batch_id: '.$trace->batch_id)
+        ->toContain('token: 77 (auth-token)   user: 1609')
+        ->toContain('ip: 10.0.0.5')
+        ->toContain('detail: Ignored: older than the server row')
+        ->toContain('updated_at was 8h older than the server row')
+        ->toContain('- name: Main Outlet -> Renamed')
+        ->toContain('server row before the change: {"name":"Main Outlet"')
+        ->toContain('received from the device: {"name":"Renamed"')
+        // one event: no "#1" numbering, no summary counts
+        ->not->toContain('#1')
+        ->not->toContain('Reached the server');
+});
+
+test('the View slide-over has a Copy details button that copies the trace report', function (string $page) {
+    actAsTraceAdmin();
+
+    $trace = makeStaleTrace('Outlet', $this->onceId, ['existing' => ['name' => 'Main Outlet'], 'received' => ['name' => 'Renamed']]);
+
+    $livewire = Livewire::test($page)->mountTableAction('view', $trace)->assertSuccessful();
+
+    $footer = $livewire->instance()->getMountedAction()->getModalFooterActions();
+
+    expect(array_keys($footer))->toContain('copyDetails');
+
+    $handler = $footer['copyDetails']->getAlpineClickHandler();
+
+    // copies in the browser, with the report embedded and a fallback when the clipboard API is blocked
+    expect($handler)->toContain('navigator.clipboard.writeText')
+        ->toContain('execCommand')
+        ->toContain('SYNC CHANGE TRACE')
+        ->toContain($trace->batch_id)
+        ->toContain('Renamed');
+})->with([
+    'events' => ListPendingChangeTraces::class,
+    'stale' => StaleChanges::class,
+]);
+
+test('the Copy details handler is a valid JavaScript expression', function () {
+    $trace = makeStaleTrace('Outlet', $this->onceId, ['received' => ['name' => "O'Brien \"quoted\" \ back\nline"]]);
+
+    $handler = PendingChangeTraceResource::copyDetailsFooterActions($trace)[0]->getAlpineClickHandler();
+
+    // the report is embedded as one JSON string literal, so quotes, backslashes
+    // and newlines in the payload cannot break out of it
+    preg_match('/const text = (.+)\n/', $handler, $match);
+
+    expect(json_decode($match[1]))->toBeString()->toContain("O'Brien")->toContain('SYNC CHANGE TRACE');
+});
