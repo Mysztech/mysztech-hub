@@ -38,6 +38,24 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Error Logs Table
+    |--------------------------------------------------------------------------
+    |
+    | Every error-level (or higher) log entry, including every reported
+    | exception, is also copied into the error_logs table so it shows in the
+    | admin panel's Error Logs tab. An identical error is recorded at most once
+    | per "throttle_seconds" so a failing loop cannot flood the table; 0
+    | records every occurrence.
+    |
+    */
+
+    'error_logs' => [
+        'enabled' => env('LOG_ERRORS_TO_DATABASE', true),
+        'throttle_seconds' => (int) env('LOG_ERRORS_THROTTLE_SECONDS', 60),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Log Channels
     |--------------------------------------------------------------------------
     |
@@ -89,7 +107,7 @@ return [
             'handler_with' => [
                 'host' => env('PAPERTRAIL_URL'),
                 'port' => env('PAPERTRAIL_PORT'),
-                'connectionString' => 'tls://' . env('PAPERTRAIL_URL') . ':' . env('PAPERTRAIL_PORT'),
+                'connectionString' => 'tls://'.env('PAPERTRAIL_URL').':'.env('PAPERTRAIL_PORT'),
             ],
             'processors' => [PsrLogMessageProcessor::class],
         ],

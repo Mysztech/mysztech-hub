@@ -59,6 +59,11 @@ class AppServiceProvider extends ServiceProvider
         // This provider listens for every broadcast (Pusher/Reverb) trigger
         // the app fires and records it for auditing in the admin panel.
         $this->app->register(PusherTriggerLogServiceProvider::class);
+
+        // Register the ErrorLogServiceProvider
+        // This provider copies every server-side error (reported exceptions and
+        // Log::error() calls) into the error_logs table for the admin panel.
+        $this->app->register(ErrorLogServiceProvider::class);
     }
 
     /**
