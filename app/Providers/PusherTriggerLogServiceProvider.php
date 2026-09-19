@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Broadcasting\TracedPusherBroadcaster;
 use App\Jobs\RecordPusherTriggerLog;
+use App\Models\PusherTriggerLog;
+use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Support\Facades\Event;
@@ -26,6 +29,17 @@ class PusherTriggerLogServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Record pushes that throw. See TracedPusherBroadcaster for why this
+        // has to happen in the driver rather than in the listener below.
+        $this->callAfterResolving(BroadcastManager::class, function (BroadcastManager $manager): void {
+            foreach (['reverb', 'pusher'] as $driver) {
+                $manager->extend($driver, fn ($app, array $config) => new TracedPusherBroadcaster(
+                    $manager->pusher($config),
+                    $config['jsonp'] ?? false,
+                ));
+            }
+        });
+
         Event::listen('*', function (string $eventName, array $data): void {
             $event = $data[0] ?? null;
 
@@ -72,6 +86,7 @@ class PusherTriggerLogServiceProvider extends ServiceProvider
             $category,
             $channels,
             is_array($payload) ? $payload : [],
+            $channels === [] ? PusherTriggerLog::STATUS_NO_CHANNELS : PusherTriggerLog::STATUS_TRIGGERED,
         );
     }
 }

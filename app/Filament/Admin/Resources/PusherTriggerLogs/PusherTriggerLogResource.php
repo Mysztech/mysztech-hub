@@ -74,10 +74,29 @@ class PusherTriggerLogResource extends Resource
                     ->sortable()
                     ->searchable(),
 
+                TextColumn::make('status')
+                    ->label('Status')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => PusherTriggerLog::statusLabels()[$state] ?? (string) $state)
+                    ->color(fn (?string $state): string => PusherTriggerLog::statusColor($state))
+                    ->sortable(),
+
+                TextColumn::make('error_message')
+                    ->label('Error')
+                    ->limit(60)
+                    ->tooltip(fn (PusherTriggerLog $record): ?string => $record->error_message)
+                    ->placeholder('—')
+                    ->searchable(),
+
+                TextColumn::make('payload_bytes')
+                    ->label('Payload')
+                    ->formatStateUsing(fn ($state): string => $state ? number_format((int) $state).' B' : '—')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
+
                 TextColumn::make('channels')
                     ->label('Channels')
                     ->badge()
-                    ->formatStateUsing(fn ($state) => is_array($state) ? $state : [])
                     ->limitList(3)
                     ->toggleable(isToggledHiddenByDefault: true),
 
@@ -106,6 +125,11 @@ class PusherTriggerLogResource extends Resource
                     ->native(false)
                     ->searchable()
                     ->preload(),
+
+                SelectFilter::make('status')
+                    ->label('Status')
+                    ->options(PusherTriggerLog::statusLabels())
+                    ->native(false),
 
                 TernaryFilter::make('is_duplicate')
                     ->label('Duplicate triggers'),
@@ -161,10 +185,32 @@ class PusherTriggerLogResource extends Resource
                                 TextEntry::make('event_class')
                                     ->label('Event Class'),
 
+                                TextEntry::make('status')
+                                    ->label('Status')
+                                    ->badge()
+                                    ->formatStateUsing(fn (?string $state): string => PusherTriggerLog::statusLabels()[$state] ?? (string) $state)
+                                    ->color(fn (?string $state): string => PusherTriggerLog::statusColor($state)),
+
+                                TextEntry::make('payload_bytes')
+                                    ->label('Payload size')
+                                    ->formatStateUsing(fn ($state): string => number_format((int) $state).' bytes')
+                                    ->placeholder('N/A'),
+
+                                TextEntry::make('error_class')
+                                    ->label('Error type')
+                                    ->visible(fn ($record) => filled($record->error_class))
+                                    ->columnSpanFull(),
+
+                                TextEntry::make('error_message')
+                                    ->label('Error')
+                                    ->color('danger')
+                                    ->visible(fn ($record) => filled($record->error_message))
+                                    ->columnSpanFull(),
+
                                 TextEntry::make('channels')
                                     ->label('Channels')
                                     ->badge()
-                                    ->formatStateUsing(fn ($state) => is_array($state) ? $state : []),
+                                    ->placeholder('None'),
 
                                 TextEntry::make('is_duplicate')
                                     ->label('Duplicate Trigger')

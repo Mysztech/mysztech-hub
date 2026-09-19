@@ -26,6 +26,7 @@ class RecordPusherTriggerLog implements ShouldQueue
         public string $category,
         public array $channels,
         public array $payload,
+        public string $status = PusherTriggerLog::STATUS_TRIGGERED,
     ) {}
 
     public function handle(): void
@@ -45,6 +46,10 @@ class RecordPusherTriggerLog implements ShouldQueue
             'event_class' => $this->eventClass,
             'event_name' => $this->eventName,
             'category' => $this->category,
+            'status' => $this->status,
+            'error_message' => $this->status === PusherTriggerLog::STATUS_NO_CHANNELS
+                ? 'The event returned no channels, so Laravel skipped the push (nothing was sent).'
+                : null,
             'channels' => $this->channels,
             'payload' => $this->payload,
             'payload_hash' => $hash,
