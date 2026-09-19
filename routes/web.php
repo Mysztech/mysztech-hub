@@ -1,13 +1,10 @@
 <?php
 
+use App\Enums\PermissionEnum;
 use App\Http\Controllers\api\v1\EmailController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DigitalReceiptController;
-use App\Http\Controllers\EmailTestController;
-use App\Http\Controllers\EnvController;
 use App\Http\Controllers\FileAccessController;
-use App\Http\Controllers\PusherTestController;
-use App\Http\Controllers\QueueTestController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -22,18 +19,24 @@ Route::redirect('laravel/login', '/login')->name('login');
 
 Route::post('/contact', [ContactController::class, 'submit'])->name('contact.submit');
 
-// to access file payment attachment
+// Public image serving (logos, item pictures, slideshow slides). The controller only
+// hands out image files that resolve inside the storage root — see FileAccessController.
 Route::get('/img/receipt/serve/{path}', [FileAccessController::class, 'receiptServe'])->where('path', '.*');
 // Route::get('/img/receipt/serve/{fileName}', [FileAccessController::class, 'receiptServe']);
 Route::get('/img/item-rep/serve/{fileName}', [FileAccessController::class, 'itemRep']);
 Route::get('/img/slideshow/serve/{fileName}', [FileAccessController::class, 'slideShowServe']);
 
-// Debug report file serving
+// Debug report logs: admin panel login + debug-report permission (checked in the controller,
+// which redirects guests to the admin login rather than the customer one).
 Route::get('/debug-report/serve/{path}', [FileAccessController::class, 'debugReportServe'])->where('path', '.*');
 
-// Test route to preview PDF design
-Route::get('/test-receipt-pdf/{receiptId}', [EmailController::class, 'testReceiptPdf']);
-Route::get('/test-invoice-pdf/{receiptId}', [EmailController::class, 'testInvoicePdf']);
+// Receipt / invoice PDF preview, opened from the customer panel's receipts table. Same access
+// as that page (logged in + view sales report); the Receipt model's scopes then limit it to the
+// user's own company and outlets, so other companies' receipts are a 404.
+Route::middleware(['auth', 'can:'.PermissionEnum::ViewSalesReport()->value])->group(function () {
+    Route::get('/test-receipt-pdf/{receiptId}', [EmailController::class, 'testReceiptPdf'])->name('receipts.pdf');
+    Route::get('/test-invoice-pdf/{receiptId}', [EmailController::class, 'testInvoicePdf'])->name('receipts.invoice-pdf');
+});
 
 // This link is a capability URL: it is intentionally public for QR-code scanning,
 // but Laravel rejects any URL whose signature has been changed or removed.
@@ -41,23 +44,8 @@ Route::get('/digital-receipts/{receipt}', [DigitalReceiptController::class, 'sho
     ->middleware('signed')
     ->name('digital-receipts.show');
 
-// Environment variables display route
-Route::get('/env-check', [EnvController::class, 'showEnvVariables']);
-
-// Pusher/Broadcasting test routes
-Route::get('/pusher-test', [PusherTestController::class, 'index']);
-Route::get('/pusher-test/connection', [PusherTestController::class, 'testConnection']);
-Route::post('/pusher-test/send', [PusherTestController::class, 'sendTestNotification']);
-Route::get('/pusher-test/config', [PusherTestController::class, 'getBroadcastConfig']);
-
-// Queue test routes
-Route::get('/queue-test', [QueueTestController::class, 'index']);
-Route::get('/queue-test/info', [QueueTestController::class, 'getQueueInfo']);
-Route::get('/queue-test/stats', [QueueTestController::class, 'getQueueStats']);
-Route::post('/queue-test/dispatch', [QueueTestController::class, 'dispatchTestJob']);
-Route::get('/queue-test/result/{testId}', [QueueTestController::class, 'getTestResult']);
-Route::post('/queue-test/switch-redis', [QueueTestController::class, 'switchToRedis']);
-Route::post('/queue-test/clear-failed', [QueueTestController::class, 'clearFailedJobs']);
+// The test/debugging tools (broadcasting, queue, email, environment) live in
+// the admin panel: App\Filament\Admin\Pages\DeveloperTools, super admins only.
 
 // Role change redirect - check session for pending redirect or go to dashboard
 Route::get('/get-redirect-url', function () {
@@ -65,10 +53,3 @@ Route::get('/get-redirect-url', function () {
 
     return redirect($redirectUrl);
 })->middleware('auth')->name('get-redirect-url');
-
-// Email test routes
-Route::get('/email-test', [EmailTestController::class, 'index']);
-Route::post('/email-test/send', [EmailTestController::class, 'sendTestEmail']);
-Route::get('/email-test/logs', [EmailTestController::class, 'getLogs']);
-Route::get('/email-test/config', [EmailTestController::class, 'getMailConfig']);
-Route::post('/email-test/clear-logs', [EmailTestController::class, 'clearLogs']);
