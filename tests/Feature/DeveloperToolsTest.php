@@ -6,6 +6,7 @@ use App\Jobs\TestQueueJob;
 use App\Livewire\Admin\DeveloperTools\BroadcastingTool;
 use App\Livewire\Admin\DeveloperTools\EmailTool;
 use App\Livewire\Admin\DeveloperTools\EnvironmentTool;
+use App\Livewire\Admin\DeveloperTools\PhpInfoTool;
 use App\Livewire\Admin\DeveloperTools\QueueTool;
 use App\Models\User;
 use Illuminate\Support\Facades\Event;
@@ -57,6 +58,7 @@ test('every tool refuses guests and non-super-admins', function (string $compone
     'queue' => QueueTool::class,
     'email' => EmailTool::class,
     'environment' => EnvironmentTool::class,
+    'phpinfo' => PhpInfoTool::class,
 ]);
 
 test('access is re-checked on every request, not just when the tool loads', function () {

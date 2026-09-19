@@ -8,7 +8,7 @@
 
     <div
         x-data="{ tab: $persist('broadcasting').as('developer-tools-tab') }"
-        x-init="if (! ['broadcasting', 'queue', 'email', 'environment'].includes(tab)) tab = 'broadcasting'"
+        x-init="if (! ['broadcasting', 'queue', 'email', 'environment', 'phpinfo'].includes(tab)) tab = 'broadcasting'"
         class="grid gap-y-6"
     >
         <x-filament::tabs label="Developer tools">
@@ -43,6 +43,14 @@
             >
                 Environment
             </x-filament::tabs.item>
+
+            <x-filament::tabs.item
+                icon="heroicon-o-cpu-chip"
+                alpine-active="tab === 'phpinfo'"
+                x-on:click="tab = 'phpinfo'"
+            >
+                PHP info
+            </x-filament::tabs.item>
         </x-filament::tabs>
 
         {{-- Lazy: a tool only loads the first time its tab is shown. --}}
@@ -60,6 +68,10 @@
 
         <div x-show="tab === 'environment'" x-cloak>
             <livewire:admin.developer-tools.environment-tool lazy />
+        </div>
+
+        <div x-show="tab === 'phpinfo'" x-cloak>
+            <livewire:admin.developer-tools.php-info-tool lazy />
         </div>
     </div>
 </x-filament-panels::page>
