@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\PendingChangeTraces;
 
+use App\Filament\Admin\Actions\CopyToClipboardAction;
 use App\Filament\Admin\Resources\PendingChangeTraces\Pages\ListPendingChangeTraces;
 use App\Filament\Admin\Resources\PendingChangeTraces\Pages\RepeatedPendingChanges;
 use App\Filament\Admin\Resources\PendingChangeTraces\Pages\StaleChanges;
@@ -273,55 +274,11 @@ class PendingChangeTraceResource extends Resource
      * that differ, the stored row and the received payload) on the clipboard,
      * to paste to an AI or into a ticket.
      *
-     * The copy runs in the browser, so the button works on any page that shows
-     * the slide-over without a Livewire round trip or a page-level listener.
-     *
      * @return array<int, Action>
      */
     public static function copyDetailsFooterActions(PendingChangeTrace $record): array
     {
-        $text = json_encode(
-            PendingChangeTraceReport::forEvent($record),
-            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR,
-        );
-
-        // Falls back to a hidden textarea when the clipboard API is unavailable
-        // (plain http, or permission denied), as on the Repeated records page.
-        $handler = <<<JS
-        (async () => {
-            const text = {$text}
-            let copied = false
-            try {
-                await navigator.clipboard.writeText(text)
-                copied = true
-            } catch (error) {
-                try {
-                    const field = document.createElement('textarea')
-                    field.value = text
-                    field.setAttribute('readonly', '')
-                    field.style.cssText = 'position:fixed;opacity:0'
-                    document.body.appendChild(field)
-                    field.select()
-                    copied = document.execCommand('copy')
-                    document.body.removeChild(field)
-                } catch (fallbackError) {
-                    copied = false
-                }
-            }
-            const notification = new FilamentNotification().title(copied ? 'Copied to clipboard' : 'Could not copy')
-            copied
-                ? notification.body(text.split('\\n').length + ' lines of trace details.').success().send()
-                : notification.body('The browser blocked clipboard access. Allow it for this site and try again.').danger().send()
-        })()
-        JS;
-
-        return [
-            Action::make('copyDetails')
-                ->label('Copy details')
-                ->icon('heroicon-o-clipboard-document')
-                ->color('gray')
-                ->alpineClickHandler($handler),
-        ];
+        return [CopyToClipboardAction::make(PendingChangeTraceReport::forEvent($record))];
     }
 
     /**

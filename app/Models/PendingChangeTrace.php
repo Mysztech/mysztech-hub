@@ -2,11 +2,10 @@
 
 namespace App\Models;
 
-use Carbon\Carbon;
+use App\Services\FieldComparison;
 use Carbon\CarbonInterval;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
-use Throwable;
 
 /**
  * Diagnostic log of every change a POS device pushed to the server. Written
@@ -77,42 +76,16 @@ class PendingChangeTrace extends Model
     /**
      * Side-by-side rows for checking a change against the row it hit: the
      * server row as it was (meta.existing) next to what the device sent
-     * (meta.received). A field "differs" only when both sides have it and the
-     * values are not equal once booleans and numbers are normalised, so a
-     * device's "1" vs the database's true is not reported as a change.
-     * Timestamps come first, then differing fields, then the rest.
+     * (meta.received). See FieldComparison for what counts as a difference.
      *
      * @return array<int, array{field: string, existing: ?string, received: ?string, differs: bool}>
      */
     public function comparisonRows(): array
     {
-        $existing = (array) ($this->meta['existing'] ?? []);
-        $received = (array) ($this->meta['received'] ?? []);
-
-        $rows = [];
-
-        foreach (array_unique([...array_keys($existing), ...array_keys($received)]) as $field) {
-            $field = (string) $field;
-            $hasBoth = array_key_exists($field, $existing) && array_key_exists($field, $received);
-
-            $rows[] = [
-                'field' => $field,
-                'existing' => array_key_exists($field, $existing) ? self::displayValue($existing[$field]) : null,
-                'received' => array_key_exists($field, $received) ? self::displayValue($received[$field]) : null,
-                'differs' => $hasBoth && ! self::sameValue($existing[$field], $received[$field]),
-            ];
-        }
-
-        $rank = fn (array $row): int => match (true) {
-            $row['field'] === 'updated_at' => 0,
-            $row['field'] === 'created_at' => 1,
-            $row['differs'] => 2,
-            default => 3,
-        };
-
-        usort($rows, fn (array $a, array $b): int => [$rank($a), $a['field']] <=> [$rank($b), $b['field']]);
-
-        return $rows;
+        return FieldComparison::rows(
+            (array) ($this->meta['existing'] ?? []),
+            (array) ($this->meta['received'] ?? []),
+        );
     }
 
     /**
@@ -134,55 +107,6 @@ class PendingChangeTrace extends Model
         $text = CarbonInterval::seconds(abs((int) $seconds))->cascade()->forHumans(['short' => true, 'parts' => 3]);
 
         return $seconds >= 0 ? "{$text} older than the server row" : "{$text} newer than the server row";
-    }
-
-    private static function displayValue(mixed $value): string
-    {
-        return match (true) {
-            $value === null => 'null',
-            is_bool($value) => $value ? 'true' : 'false',
-            default => (string) $value,
-        };
-    }
-
-    private static function looksLikeTimestamp(string $value): bool
-    {
-        return preg_match('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/', $value) === 1;
-    }
-
-    private static function sameValue(mixed $a, mixed $b): bool
-    {
-        $normalise = function (mixed $value): ?string {
-            if ($value === null) {
-                return null;
-            }
-
-            $value = is_bool($value) ? ($value ? '1' : '0') : trim((string) $value);
-
-            return match (strtolower($value)) {
-                'true' => '1',
-                'false' => '0',
-                default => $value,
-            };
-        };
-
-        [$a, $b] = [$normalise($a), $normalise($b)];
-
-        if ($a !== null && $b !== null && is_numeric($a) && is_numeric($b)) {
-            return (float) $a === (float) $b;
-        }
-
-        // "2026-09-20 05:19:23" (the database) and "2026-09-20 05:19:23.000"
-        // (a device) are the same instant, not a change.
-        if ($a !== null && $b !== null && self::looksLikeTimestamp($a) && self::looksLikeTimestamp($b)) {
-            try {
-                return Carbon::parse($a)->equalTo(Carbon::parse($b));
-            } catch (Throwable) {
-                // fall through to the plain comparison
-            }
-        }
-
-        return $a === $b;
     }
 
     /**

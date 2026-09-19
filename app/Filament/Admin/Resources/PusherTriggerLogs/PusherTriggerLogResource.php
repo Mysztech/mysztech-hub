@@ -2,8 +2,11 @@
 
 namespace App\Filament\Admin\Resources\PusherTriggerLogs;
 
+use App\Filament\Admin\Actions\CopyToClipboardAction;
 use App\Filament\Admin\Resources\PusherTriggerLogs\Pages\ListPusherTriggerLogs;
 use App\Models\PusherTriggerLog;
+use App\Services\PusherTriggerComparison;
+use App\Services\PusherTriggerLogReport;
 use Carbon\Carbon;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -11,6 +14,7 @@ use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
@@ -167,7 +171,10 @@ class PusherTriggerLogResource extends Resource
             ->recordActions([
                 ViewAction::make()
                     ->slideOver()
-                    ->modalWidth(Width::Large)
+                    ->modalWidth(Width::ExtraLarge)
+                    ->extraModalFooterActions(fn (PusherTriggerLog $record): array => [
+                        CopyToClipboardAction::make(PusherTriggerLogReport::forLog($record)),
+                    ])
                     ->schema([
                         Section::make('Trigger Details')
                             ->schema([
@@ -225,6 +232,16 @@ class PusherTriggerLogResource extends Resource
                                     ->visible(fn ($record) => (bool) $record->duplicate_of_id),
                             ])
                             ->columns(2),
+
+                        Section::make('Broadcast vs server row now')
+                            ->description('What the devices were sent, next to the same record as the server has it now. Highlighted fields differ.')
+                            ->schema([
+                                ViewEntry::make('comparison')
+                                    ->hiddenLabel()
+                                    ->view('filament.admin.pusher-trigger-logs.comparison')
+                                    ->columnSpanFull(),
+                            ])
+                            ->visible(fn (PusherTriggerLog $record): bool => app(PusherTriggerComparison::class)->isComparable($record)),
 
                         Section::make('Payload')
                             ->schema([
