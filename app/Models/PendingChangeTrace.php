@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
 use Carbon\CarbonInterval;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use Throwable;
 
 /**
  * Diagnostic log of every change a POS device pushed to the server. Written
@@ -125,6 +127,10 @@ class PendingChangeTrace extends Model
             return null;
         }
 
+        if ((int) $seconds === 0) {
+            return 'the same age as the server row';
+        }
+
         $text = CarbonInterval::seconds(abs((int) $seconds))->cascade()->forHumans(['short' => true, 'parts' => 3]);
 
         return $seconds >= 0 ? "{$text} older than the server row" : "{$text} newer than the server row";
@@ -137,6 +143,11 @@ class PendingChangeTrace extends Model
             is_bool($value) => $value ? 'true' : 'false',
             default => (string) $value,
         };
+    }
+
+    private static function looksLikeTimestamp(string $value): bool
+    {
+        return preg_match('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?$/', $value) === 1;
     }
 
     private static function sameValue(mixed $a, mixed $b): bool
@@ -159,6 +170,16 @@ class PendingChangeTrace extends Model
 
         if ($a !== null && $b !== null && is_numeric($a) && is_numeric($b)) {
             return (float) $a === (float) $b;
+        }
+
+        // "2026-09-20 05:19:23" (the database) and "2026-09-20 05:19:23.000"
+        // (a device) are the same instant, not a change.
+        if ($a !== null && $b !== null && self::looksLikeTimestamp($a) && self::looksLikeTimestamp($b)) {
+            try {
+                return Carbon::parse($a)->equalTo(Carbon::parse($b));
+            } catch (Throwable) {
+                // fall through to the plain comparison
+            }
         }
 
         return $a === $b;

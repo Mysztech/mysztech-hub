@@ -40,3 +40,28 @@ test('the stale gap is described in plain words', function () {
         ->and((new PendingChangeTrace(['meta' => ['staleBySeconds' => -60]]))->staleForHumans())->toBe('1m newer than the server row')
         ->and((new PendingChangeTrace)->staleForHumans())->toBeNull();
 });
+
+test('the same instant written with and without milliseconds is not a difference', function () {
+    $trace = new PendingChangeTrace(['meta' => [
+        'existing' => ['updated_at' => '2026-09-20 05:19:23', 'created_at' => '2026-09-20 05:19:18', 'name' => 'Main'],
+        'received' => ['updated_at' => '2026-09-20 05:19:23.000', 'created_at' => '2026-09-20 05:19:18.000', 'name' => 'Main'],
+    ]]);
+
+    expect(collect($trace->comparisonRows())->where('differs', true))->toBeEmpty();
+});
+
+test('timestamps that really differ, by a second or by a fraction, still show as different', function () {
+    $trace = new PendingChangeTrace(['meta' => [
+        'existing' => ['updated_at' => '2026-09-20 05:19:23', 'created_at' => '2026-09-20 05:19:18'],
+        'received' => ['updated_at' => '2026-09-20 05:19:24.000', 'created_at' => '2026-09-20 05:19:18.500'],
+    ]]);
+
+    $rows = collect($trace->comparisonRows())->keyBy('field');
+
+    expect($rows['updated_at']['differs'])->toBeTrue()
+        ->and($rows['created_at']['differs'])->toBeTrue();
+});
+
+test('a change with the same updated_at as the server row is described as the same age, not 0s older', function () {
+    expect((new PendingChangeTrace(['meta' => ['staleBySeconds' => 0]]))->staleForHumans())->toBe('the same age as the server row');
+});

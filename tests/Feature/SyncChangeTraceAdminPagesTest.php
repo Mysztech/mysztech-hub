@@ -586,3 +586,33 @@ test('the millisecond migration runs and reverses cleanly, and keeps existing ro
     $migration->down();
     expect(DB::table('pending_change_traces')->where('model_id', $this->onceId)->exists())->toBeTrue();
 });
+
+test('the comparison says nothing differs when a device re-sent data the server already had', function () {
+    actAsTraceAdmin();
+
+    $replay = makeStaleTrace('SaleItem', $this->onceId, [
+        'staleBySeconds' => 0,
+        'existing' => ['updated_at' => '2026-09-20 05:19:23', 'created_at' => '2026-09-20 05:19:18', 'quantity' => '1.00'],
+        'received' => ['updated_at' => '2026-09-20 05:19:23.000', 'created_at' => '2026-09-20 05:19:18.000', 'quantity' => 1],
+    ]);
+
+    $detail = renderTraceDetail(Livewire::test(ListPendingChangeTraces::class)->instance(), $replay);
+
+    expect($detail)->toContain('Nothing differs')
+        ->toContain('0 of 3 fields differ')
+        ->toContain('the same age as the server row')
+        ->not->toContain('0s older');
+});
+
+test('the nothing-differs notice is not shown when something really differs', function () {
+    actAsTraceAdmin();
+
+    $changed = makeStaleTrace('SaleItem', $this->onceId, [
+        'existing' => ['updated_at' => '2026-09-20 05:19:23', 'quantity' => '1.00'],
+        'received' => ['updated_at' => '2026-09-20 05:19:23.000', 'quantity' => 2],
+    ]);
+
+    $detail = renderTraceDetail(Livewire::test(ListPendingChangeTraces::class)->instance(), $changed);
+
+    expect($detail)->not->toContain('Nothing differs')->toContain('1 of 2 fields differ');
+});

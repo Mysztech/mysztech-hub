@@ -20,6 +20,12 @@
             </x-filament::badge>
         @endif
 
+        @if ($differing === 0 && isset($record->meta['existing'], $record->meta['received']))
+            <x-filament::badge color="success" icon="heroicon-m-check-circle" style="white-space: normal; height: auto;">
+                Nothing differs: the device re-sent data the server already had.
+            </x-filament::badge>
+        @endif
+
         <div class="text-xs text-gray-500 dark:text-gray-400">
             {{ $differing }} of {{ count($rows) }} fields differ.
             Values are cut at 1,000 characters; passwords, tokens and PINs are masked.
