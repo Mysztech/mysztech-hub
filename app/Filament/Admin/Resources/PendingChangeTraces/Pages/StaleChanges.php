@@ -163,6 +163,8 @@ class StaleChanges extends Page implements HasForms, HasTable
                     ->searchable()
                     ->native(false),
 
+                PendingChangeTraceResource::outletFilter(),
+
                 Filter::make('timezone_suspected')
                     ->label('Likely timezone mismatch only')
                     ->toggle()

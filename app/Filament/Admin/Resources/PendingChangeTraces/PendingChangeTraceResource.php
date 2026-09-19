@@ -3,10 +3,12 @@
 namespace App\Filament\Admin\Resources\PendingChangeTraces;
 
 use App\Filament\Admin\Actions\CopyToClipboardAction;
+use App\Filament\Admin\Filters\OutletFilter;
 use App\Filament\Admin\Resources\PendingChangeTraces\Pages\ListPendingChangeTraces;
 use App\Filament\Admin\Resources\PendingChangeTraces\Pages\RepeatedPendingChanges;
 use App\Filament\Admin\Resources\PendingChangeTraces\Pages\StaleChanges;
 use App\Models\PendingChangeTrace;
+use App\Models\PosDevice;
 use App\Services\PendingChangeTraceReport;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -205,6 +207,8 @@ class PendingChangeTraceResource extends Resource
                     ->options(PendingChangeTrace::outcomeLabels())
                     ->native(false),
 
+                static::outletFilter(),
+
                 // Exact match (a search would also hit ids that merely contain
                 // the digits). The "Same Token ID" row button links here.
                 Filter::make('token_id')
@@ -266,6 +270,19 @@ class PendingChangeTraceResource extends Resource
                     ->schema(static::detailSchema())
                     ->extraModalFooterActions(fn (PendingChangeTrace $record): array => static::copyDetailsFooterActions($record)),
             ]);
+    }
+
+    /**
+     * Traces have no outlet column: a change belongs to the outlet of the POS
+     * device that sent it. Changes with no POS device id (models that carry
+     * none) cannot be attributed to an outlet, so they never match.
+     */
+    public static function outletFilter(): SelectFilter
+    {
+        return OutletFilter::make(fn (Builder $query, string $outletId): Builder => $query->whereIn(
+            'pos_device_id',
+            PosDevice::query()->withoutGlobalScopes()->where('outlet_id', $outletId)->select('id'),
+        ));
     }
 
     /**

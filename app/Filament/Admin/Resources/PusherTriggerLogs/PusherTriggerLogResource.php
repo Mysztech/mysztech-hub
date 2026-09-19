@@ -3,8 +3,10 @@
 namespace App\Filament\Admin\Resources\PusherTriggerLogs;
 
 use App\Filament\Admin\Actions\CopyToClipboardAction;
+use App\Filament\Admin\Filters\OutletFilter;
 use App\Filament\Admin\Resources\PusherTriggerLogs\Pages\ListPusherTriggerLogs;
 use App\Models\PusherTriggerLog;
+use App\Models\Shift;
 use App\Services\PusherTriggerComparison;
 use App\Services\PusherTriggerLogReport;
 use Carbon\Carbon;
@@ -138,6 +140,8 @@ class PusherTriggerLogResource extends Resource
                 TernaryFilter::make('is_duplicate')
                     ->label('Duplicate triggers'),
 
+                static::outletFilter(),
+
                 Filter::make('created_at')
                     ->schema([
                         DatePicker::make('from')
@@ -268,6 +272,32 @@ class PusherTriggerLogResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    /**
+     * Logs have no outlet column: a broadcast goes to "private-shift-<id>"
+     * channels, one per open shift, so it belongs to an outlet when one of the
+     * channels is a shift of that outlet that was still open when the event
+     * fired. Events that are not pushed to shift channels (e.g. a staff role
+     * change, which goes to a user channel) never match.
+     */
+    public static function outletFilter(): SelectFilter
+    {
+        return OutletFilter::make(function (Builder $query, string $outletId): Builder {
+            $logs = (new PusherTriggerLog)->getTable();
+            $shifts = (new Shift)->getTable();
+
+            return $query->whereExists(fn ($shift) => $shift
+                ->selectRaw('1')
+                ->from($shifts)
+                ->where("{$shifts}.outlet_id", $outletId)
+                ->where(fn ($open) => $open
+                    ->whereNull("{$shifts}.closed_at")
+                    ->orWhereColumn("{$shifts}.closed_at", '>=', "{$logs}.created_at"))
+                // The channel list is JSON text: ["private-shift-A","private-shift-B"].
+                // The closing quote stops one id matching as the start of another.
+                ->whereRaw("CAST({$logs}.channels AS TEXT) LIKE '%private-shift-' || CAST({$shifts}.id AS TEXT) || '\"%'"));
+        });
     }
 
     public static function getRelations(): array
