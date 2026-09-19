@@ -59,7 +59,8 @@ POS terminals sync by pushing/pulling changes rather than always being online, s
 - `App\Services\PendingChangesService` (extends `Controller`) processes a device's `PendingChangeSyncRequest` batch — a fluent API (`setSuccessMessage`, `setHaltMessage`, `beforeProcess`/`afterProcess` callbacks) wraps applying a batch of pending local changes from a POS device against the server, used by `PendingChangesController`.
 - Deletions are tracked explicitly via `DeletedPivot` / `DeletedSaleItem` models (and corresponding `DeletedModelController`/`DeletedPivotController`) so deletes propagate through sync the same way creates/updates do — a plain soft-delete isn't enough here.
 - `SyncCheckController` / `routes/v1/api.php` exposes a sync-status check endpoint for devices to know if they need to pull.
-- Real-time push uses Laravel Reverb/Pusher (see `laravel/reverb`, `laravel-echo`, `pusher-js` in composer/package.json, and `routes/channels.php`).
+- Real-time push uses Laravel Reverb (Laravel Cloud WebSockets in production; `pusher-php-server`/`pusher-js` are still required because Reverb speaks the Pusher protocol) (see `laravel/reverb`, `laravel-echo`, `pusher-js` in composer/package.json, and `routes/channels.php`).
+- Test/debugging tools (broadcasting, queue, email, environment variables) live on one super-admin-only page in the admin panel: `App\Filament\Admin\Pages\DeveloperTools` (`/admin/developer-tools`), built from Livewire components in `app/Livewire/Admin/DeveloperTools/`. Add new diagnostics there — never as public routes. Each component re-checks `DeveloperTools::canAccess()` on every request via the `IsDeveloperTool` trait.
 
 When changing a model that participates in sync or tenancy, check both `config/data-sync.php` and `config/model-scopes.php` — a model can be tracked, scoped, both, or neither, and that's not obvious from the model class alone.
 
