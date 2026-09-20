@@ -142,10 +142,14 @@ class RecalculateInventoryQuantities extends Command
             $this->log("INVENTORY: '{$inventory->name}' (ID: {$inventory->id})");
             $this->log('══════════════════════════════════════════════════════════════');
 
-            // Load transactions for this inventory only (memory efficient)
+            // Load transactions for this inventory only (memory efficient).
+            // performed_at/created_at only have second precision, so id (a ULID, in creation order
+            // on the device) is the final tie-break. It matches InventoryOutletObserver and the
+            // transactions list, so rows stamped in the same second get a stable, agreed order.
             $transactions = InventoryTransaction::where('inventory_id', $inventory->id)
                 ->orderBy('performed_at')
                 ->orderBy('created_at')
+                ->orderBy('id')
                 ->get();
 
             $transactionsByOutlet = $transactions->groupBy('outlet_id');
