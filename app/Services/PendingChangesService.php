@@ -7,6 +7,7 @@ use App\Http\Requests\v1\PendingChangeSyncRequest;
 use App\Models\Receipt;
 use Exception;
 use Filament\Support\Exceptions\Halt;
+use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Http\JsonResponse;
@@ -20,6 +21,13 @@ use Throwable;
 
 class PendingChangesService extends Controller
 {
+    use DetectsConcurrencyErrors;
+
+    /**
+     * How many times the whole batch is attempted when MySQL aborts it with a deadlock.
+     */
+    protected const TRANSACTION_ATTEMPTS = 3;
+
     protected ?string $successMessage = null;
 
     protected ?string $haltMessage = null;
@@ -288,6 +296,14 @@ class PendingChangesService extends Controller
                             $processedChanges[] = $processedChange;
                         }
                     } catch (Exception $e) {
+                        // A deadlock makes MySQL roll back the whole transaction, not just this
+                        // statement. Recording it as a per-change error would let the loop carry on
+                        // outside the transaction and report earlier (now rolled back) changes as
+                        // processed. Let it abort the batch so DB::transaction() can retry it.
+                        if ($this->causedByConcurrencyError($e)) {
+                            throw $e;
+                        }
+
                         // Add failed change to errors array with consistent structure
                         $errors[] = [
                             'id' => $change['id'] ?? null,
@@ -315,7 +331,7 @@ class PendingChangesService extends Controller
                     ],
                     null
                 );
-            });
+            }, self::TRANSACTION_ATTEMPTS);
         } catch (Halt $halt) {
             // Create a generic error entry with consistent structure
             $errorEntry = [
