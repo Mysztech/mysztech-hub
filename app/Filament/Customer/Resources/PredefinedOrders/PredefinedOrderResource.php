@@ -9,6 +9,7 @@ use App\Models\PredefinedOrder;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
@@ -46,13 +47,20 @@ class PredefinedOrderResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('name')
-                    ->description(fn ($record) => $record->remarks)
-                    ->searchable(query: function ($query, string $search) {
-                        $query->where(function ($q) use ($search) {
-                            $q->where('name', 'like', "%{$search}%")
-                                ->orWhere('remarks', 'like', "%{$search}%");
-                        });
-                    }),
+                    ->searchable(),
+                IconColumn::make('is_occupied')
+                    ->label('Occupied')
+                    ->boolean(),
+                TextColumn::make('remarks')
+                    ->placeholder('-')
+                    ->searchable(),
+                TextColumn::make('table_id')
+                    ->label('Table ID')
+                    ->placeholder('-'),
+                TextColumn::make('table_name')
+                    ->label('Table Name')
+                    ->placeholder('-')
+                    ->searchable(),
             ])
             ->filters([])
             ->recordActions([])
