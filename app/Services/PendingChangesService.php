@@ -257,20 +257,24 @@ class PendingChangesService extends Controller
     }
 
     /**
-     * Coerce values destined for real boolean columns into a representation
-     * the active DB driver can actually store.
+     * Coerce values destined for real boolean columns into real PHP booleans.
      *
-     * The mobile app sends booleans as plain 1/0 (ints or numeric strings),
-     * which MySQL's tinyint(1) accepts as-is. Postgres has no implicit or
-     * assignment cast from integer to boolean, and this connection runs with
-     * PDO::ATTR_EMULATE_PREPARES enabled (see config/database.php -- needed
-     * for connection poolers), which makes PDO embed int-bound values as bare
-     * unquoted numeric literals. An unquoted `1` is unambiguously typed as
-     * `integer` in SQL, and integer -> boolean has no cast, so it fails with
+     * The mobile app sends booleans as plain 1/0 (ints or numeric strings).
+     * Postgres has no implicit or assignment cast from integer to boolean, and
+     * this connection runs with PDO::ATTR_EMULATE_PREPARES enabled (see
+     * config/database.php -- needed for connection poolers), which makes PDO
+     * embed int-bound values as bare unquoted numeric literals, failing with
      * "column ... is of type boolean but expression is of type integer".
-     * A quoted string literal like 'true'/'false' is untyped and Postgres's
-     * boolean input parser accepts it from context, so string values must be
-     * used for Postgres while other drivers keep the native int.
+     *
+     * A real PHP bool is the right thing to hand over: App\Database\PostgresConnection
+     * binds it as a quoted 'true'/'false' literal that Postgres accepts, and other
+     * drivers turn it into 0/1.
+     *
+     * Do NOT convert to the strings 'true'/'false' here. A model with a boolean cast
+     * decides whether an attribute changed by casting old and new with (bool), and
+     * (bool) 'false' is true. A true -> false change sent as 'false' was treated as
+     * "no change" and silently left out of the UPDATE, so devices could never clear
+     * flags such as PredefinedOrder.is_occupied.
      */
     protected function normalizeBooleanColumns(string $modelClass, array $data): array
     {
@@ -282,7 +286,6 @@ class PendingChangesService extends Controller
             $modelInstance = new $modelClass;
             $connection = $modelInstance->getConnection();
             $tableName = $modelInstance->getTable();
-            $driver = $connection->getDriverName();
 
             if (! array_key_exists($tableName, $this->booleanColumnsCache)) {
                 $booleanColumns = [];
@@ -301,11 +304,7 @@ class PendingChangesService extends Controller
                     continue;
                 }
 
-                $boolValue = filter_var($data[$column], FILTER_VALIDATE_BOOLEAN);
-
-                $data[$column] = $driver === 'pgsql'
-                    ? ($boolValue ? 'true' : 'false')
-                    : ($boolValue ? 1 : 0);
+                $data[$column] = filter_var($data[$column], FILTER_VALIDATE_BOOLEAN);
             }
         } catch (Exception $e) {
             // If we can't inspect the schema, log a warning and leave the
