@@ -353,6 +353,11 @@ class PendingChangesService extends Controller
                 null
             );
         } catch (Throwable $th) {
+            Log::error('Pending changes batch failed: '.$th->getMessage(), [
+                'change_count' => count($changes),
+                'concurrency_error' => $this->causedByConcurrencyError($th),
+            ]);
+
             // Create a generic error entry with consistent structure
             $errorEntry = [
                 'id' => null,
@@ -563,7 +568,7 @@ class PendingChangesService extends Controller
             }
         } catch (Exception $e) {
             // Log the error for debugging
-            Log::error('Error in handleCreate: '.$e->getMessage(), [
+            $this->logHandlerFailure('handleCreate', $e, [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
                 'data' => $data,
@@ -572,6 +577,21 @@ class PendingChangesService extends Controller
             // Re-throw the exception to be caught by the main try-catch block
             throw $e;
         }
+    }
+
+    /**
+     * A concurrency error aborts the batch and processPendingChanges() retries it, so it is only a
+     * warning here; the final failure (all attempts used) is logged as an error by the caller.
+     */
+    protected function logHandlerFailure(string $handler, Exception $e, array $context): void
+    {
+        if ($this->causedByConcurrencyError($e)) {
+            Log::warning("Deadlock in {$handler}, the batch will be retried: ".$e->getMessage(), $context);
+
+            return;
+        }
+
+        Log::error("Error in {$handler}: ".$e->getMessage(), $context);
     }
 
     protected function isPivotModel($modelClass)
@@ -744,7 +764,7 @@ class PendingChangesService extends Controller
             }
         } catch (Exception $e) {
             // Log the error for debugging
-            Log::error('Error in handleUpdate: '.$e->getMessage(), [
+            $this->logHandlerFailure('handleUpdate', $e, [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
                 'data' => $data,
@@ -819,7 +839,7 @@ class PendingChangesService extends Controller
             }
 
             // Log the error for debugging
-            Log::error('Error in handleDelete: '.$e->getMessage(), [
+            $this->logHandlerFailure('handleDelete', $e, [
                 'modelClass' => $modelClass,
                 'modelId' => $modelId,
             ]);
