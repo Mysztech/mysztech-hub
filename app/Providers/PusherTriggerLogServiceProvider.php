@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Broadcasting\TracedPusherBroadcaster;
+use App\Events\DataChangeOnServer;
 use App\Jobs\RecordPusherTriggerLog;
 use App\Models\PusherTriggerLog;
 use Illuminate\Broadcasting\BroadcastManager;
@@ -80,13 +81,25 @@ class PusherTriggerLogServiceProvider extends ServiceProvider
             ? (string) $payload['modelName']
             : class_basename($event);
 
-        RecordPusherTriggerLog::dispatch(
+        $arguments = [
             get_class($event),
             $broadcastName,
             $category,
             $channels,
             is_array($payload) ? $payload : [],
             $channels === [] ? PusherTriggerLog::STATUS_NO_CHANNELS : PusherTriggerLog::STATUS_TRIGGERED,
-        );
+        ];
+
+        // DataChangeOnServer only ever fires inside BroadcastDataChangeJob,
+        // which is already a queue worker, so write the row inline instead of
+        // queuing a second job per broadcast onto the default queue. Any other
+        // broadcast event may fire from a web request, so it stays queued.
+        if ($event instanceof DataChangeOnServer) {
+            RecordPusherTriggerLog::dispatchSync(...$arguments);
+
+            return;
+        }
+
+        RecordPusherTriggerLog::dispatch(...$arguments);
     }
 }
