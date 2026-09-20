@@ -132,6 +132,11 @@ test('a replayed delete, a resurrected row and the next delete are each traced w
         PendingChangeTrace::OUTCOME_DUPLICATE_TOMBSTONE,
     ]);
 
+    // The delete is accepted: the resurrected row is gone (not left for the device
+    // to re-send forever) and the one existing tombstone is reused, not duplicated.
+    expect(PrintReceiptCache::withoutGlobalScopes()->whereKey($id)->exists())->toBeFalse()
+        ->and(DB::table('deleted_models')->where('model', PrintReceiptCache::class)->where('key', $id)->count())->toBe(1);
+
     // The duplicate tombstone must not stop later changes in the same batch.
     expect($last['data']['errors'])->toBe([])
         ->and(traceOutcomesFor($this->otherId, 'created'))->toBe([PendingChangeTrace::OUTCOME_APPLIED]);

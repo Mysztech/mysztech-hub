@@ -8,7 +8,6 @@ use App\Models\PendingChangeTrace;
 use App\Models\Receipt;
 use Exception;
 use Filament\Support\Exceptions\Halt;
-use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -19,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use ReflectionClass;
+use Spatie\DeletedModels\Models\DeletedModel;
 use Throwable;
 
 class PendingChangesService extends Controller
@@ -1495,7 +1495,41 @@ class PendingChangesService extends Controller
      */
     protected function deleteInSavepoint(Model $model): mixed
     {
+        if (method_exists($model, 'deleteWithoutKeeping') && $this->refreshExistingTombstone($model)) {
+            // The row was deleted before and then re-created, so its tombstone is
+            // still there and inserting a second one would violate the unique
+            // (model, key) index -- which rolls the whole delete back and leaves
+            // the row alive for the device to re-send forever. Delete it and
+            // reuse the tombstone instead.
+            $this->markOutcome(PendingChangeTrace::OUTCOME_DUPLICATE_TOMBSTONE, 'Row deleted; deleted_models already had a tombstone for it (it had been deleted before and was re-created), so that tombstone was refreshed instead of inserting another');
+
+            return DB::transaction(fn () => $model->deleteWithoutKeeping());
+        }
+
         return DB::transaction(fn () => $model->delete());
+    }
+
+    /**
+     * Refresh the tombstone already stored for this row, if any, so devices whose
+     * last sync is newer than the original delete pull the deletion again
+     * (DeletedModelController filters on updated_at).
+     */
+    protected function refreshExistingTombstone(Model $model): bool
+    {
+        $tombstone = DeletedModel::query()
+            ->where('model', $model->getMorphClass())
+            ->where('key', (string) $model->getKey())
+            ->first();
+
+        if (! $tombstone) {
+            return false;
+        }
+
+        $tombstone->values = $model->attributesToKeep();
+        $tombstone->updated_at = now();
+        $tombstone->save();
+
+        return true;
     }
 
     protected function decodeNestedJsonFields($data)
