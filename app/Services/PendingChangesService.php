@@ -295,7 +295,11 @@ class PendingChangesService extends Controller
 
                             $processedChanges[] = $processedChange;
                         }
-                    } catch (Exception $e) {
+                    } catch (Throwable $e) {
+                        // Throwable, not Exception: a PHP Error (e.g. a method call on null) in one
+                        // change must not abort the other changes in the batch and leave the client
+                        // re-sending the same failing batch forever.
+                        //
                         // A deadlock makes MySQL roll back the whole transaction, not just this
                         // statement. Recording it as a per-change error would let the loop carry on
                         // outside the transaction and report earlier (now rolled back) changes as

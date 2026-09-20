@@ -131,12 +131,21 @@ class DataSyncServiceProvider extends ServiceProvider
 
         // For other events, use DB::afterCommit to ensure all relationships are saved first
         DB::afterCommit(function () use ($model, $event, $modelClass) {
-            // Get a fresh instance with all relationships loaded
-            $freshModel = $model->fresh();
-            if ($freshModel) {
+            // This runs after the COMMIT, so the data is already saved. A failure here must not
+            // surface as a failed request (the client would re-send a batch that was persisted) or
+            // stop the remaining afterCommit callbacks from notifying other devices.
+            try {
+                // Get a fresh instance with all relationships loaded
+                $freshModel = $model->fresh();
+                if ($freshModel) {
 
-                app(DataChangeEventService::class)
-                    ->dispatchDataChangeEvent($freshModel, $event);
+                    app(DataChangeEventService::class)
+                        ->dispatchDataChangeEvent($freshModel, $event);
+                }
+            } catch (\Throwable $e) {
+                Log::error("Failed to dispatch data change event '{$event}' for {$modelClass}: ".$e->getMessage(), [
+                    'model_key' => $model->getKey(),
+                ]);
             }
         });
     }

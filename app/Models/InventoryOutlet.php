@@ -54,6 +54,18 @@ class InventoryOutlet extends Pivot
      */
     protected function setKeysForSaveQuery($query)
     {
+        return $this->setKeysForSelectQuery($query);
+    }
+
+    /**
+     * Same composite key for fresh()/refresh(). Pivot's default builds `where `` = ? and `` = ?`
+     * here, which broke the data-sync afterCommit callback for every InventoryOutlet update.
+     *
+     * @param  Builder  $query
+     * @return Builder
+     */
+    protected function setKeysForSelectQuery($query)
+    {
         return $query
             ->where('outlet_id', $this->getOriginal('outlet_id', $this->getAttribute('outlet_id')))
             ->where('inventory_id', $this->getOriginal('inventory_id', $this->getAttribute('inventory_id')));
