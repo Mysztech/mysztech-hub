@@ -21,23 +21,5 @@ Schedule::command('pusher-trigger-logs:prune')->daily()->at('01:15');
 // Prune pending change traces past data-sync.change_trace.retention_days (daily at 1:30 AM)
 Schedule::command('pending-change-traces:prune')->daily()->at('01:30');
 
-// Cleanup orphaned predefined order data
-Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('02:00');
-
-Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('07:00');
-
-Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('09:00');
-
-Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('12:00');
-
-Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('17:00');
-
-Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('21:00');
-
-Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('23:00');
-
 // Check for access control expiry and notify users (daily at 00:00)
 Schedule::command('app:check-access-control-expiry')->daily()->at('00:00');
-
-// Recalculate the latest 1000 inventory quantities twice a day (00:15 and 12:15)
-Schedule::command('inventory:recalculate-quantities --fix-transactions')->twiceDailyAt(0, 12, 15);
