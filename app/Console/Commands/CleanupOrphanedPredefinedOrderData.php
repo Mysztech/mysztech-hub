@@ -11,6 +11,7 @@ use App\Models\SaleVariant;
 use App\Models\SaleVariantOption;
 use App\Models\Table;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 
 class CleanupOrphanedPredefinedOrderData extends Command
 {
@@ -18,7 +19,7 @@ class CleanupOrphanedPredefinedOrderData extends Command
 
     protected $signature = 'sales:cleanup-orphaned-predefined-orders {--dry-run : Show what would be deleted without actually deleting} {--company= : Limit to a single company ID}';
 
-    protected $description = 'Cleanup charged sales, orphaned sales/tables data, unoccupied predefined order sales, duplicate table references (keeps latest), and invalid predefined orders (deletes custom, nullifies non-custom)';
+    protected $description = 'Cleanup charged sales, orphaned sales/tables data, unoccupied predefined order sales, duplicate table references (keeps latest), invalid predefined orders (deletes custom, nullifies non-custom), and stale occupied predefined orders without a sale (set to unoccupied)';
 
     public function handle(): int
     {
@@ -84,11 +85,17 @@ class CleanupOrphanedPredefinedOrderData extends Command
             ->with('predefinedOrder')
             ->get();
 
+        // Find non-custom predefined orders flagged occupied but with no sale, left that way for
+        // longer than the grace period (a sale still syncing from a device looks the same when fresh)
+        $staleOccupiedHours = $this->staleOccupiedHours();
+        $staleOccupiedPredefinedOrders = $this->staleOccupiedPredefinedOrders($outletIds, $staleOccupiedHours)->get();
+
         // Check if anything needs cleanup
         if (
             $chargedSales->isEmpty() && $orphanedSales->isEmpty() && $orphanedTables->isEmpty() &&
             $customPredefinedOrders->isEmpty() && $invalidTablePredefinedOrders->isEmpty() &&
-            empty($duplicateSalesData) && $unoccupiedPredefinedOrderSales->isEmpty()
+            empty($duplicateSalesData) && $unoccupiedPredefinedOrderSales->isEmpty() &&
+            $staleOccupiedPredefinedOrders->isEmpty()
         ) {
             $this->info('✓ No orphaned or invalid data found. Everything is clean!');
 
@@ -118,6 +125,9 @@ class CleanupOrphanedPredefinedOrderData extends Command
         }
         if (! $unoccupiedPredefinedOrderSales->isEmpty()) {
             $this->warn("Found {$unoccupiedPredefinedOrderSales->count()} sales related to unoccupied predefined orders");
+        }
+        if (! $staleOccupiedPredefinedOrders->isEmpty()) {
+            $this->warn("Found {$staleOccupiedPredefinedOrders->count()} occupied predefined orders without a sale (untouched for {$staleOccupiedHours}h+)");
         }
         $this->newLine();
 
@@ -492,6 +502,39 @@ class CleanupOrphanedPredefinedOrderData extends Command
             $this->newLine();
         }
 
+        // Process occupied predefined orders that have no sale. Looked up again here because the
+        // deletions above can leave more orders occupied with no sale than were found at the start.
+        if (! $dryRun) {
+            $staleOccupiedPredefinedOrders = $this->staleOccupiedPredefinedOrders($outletIds, $staleOccupiedHours)->get();
+        }
+
+        if (! $staleOccupiedPredefinedOrders->isEmpty()) {
+            $this->info('--- Processing Occupied Predefined Orders Without a Sale ---');
+            $this->newLine();
+
+            foreach ($staleOccupiedPredefinedOrders as $predefinedOrder) {
+                $this->info("Predefined Order ID: {$predefinedOrder->id}");
+                $this->line("  - Name: {$predefinedOrder->name}");
+                $this->line("  - Outlet ID: {$predefinedOrder->outlet_id}");
+                $this->line("  - Last updated: {$predefinedOrder->updated_at}");
+
+                if ($dryRun) {
+                    $this->line('  [DRY RUN] Would set is_occupied to false');
+                } else {
+                    // A normal save bumps updated_at, which is what devices pull changes by.
+                    $predefinedOrder->is_occupied = false;
+                    $predefinedOrder->save();
+                    $this->line('  ✓ Set is_occupied to false');
+                }
+
+                $this->newLine();
+            }
+
+            $this->info('Occupied Predefined Orders Without a Sale Summary:');
+            $this->line("  - Total: {$staleOccupiedPredefinedOrders->count()}");
+            $this->newLine();
+        }
+
         // Final summary
         $this->newLine();
         if ($dryRun) {
@@ -523,6 +566,9 @@ class CleanupOrphanedPredefinedOrderData extends Command
                     $this->info("  - {$customCount} custom predefined orders (unoccupied) would also be deleted");
                 }
             }
+            if (! $staleOccupiedPredefinedOrders->isEmpty()) {
+                $this->info("  - {$staleOccupiedPredefinedOrders->count()} occupied predefined orders without a sale would be set to unoccupied");
+            }
             $this->newLine();
             $this->info('Run without --dry-run to actually perform the cleanup');
         } else {
@@ -548,8 +594,37 @@ class CleanupOrphanedPredefinedOrderData extends Command
             if (! $unoccupiedPredefinedOrderSales->isEmpty()) {
                 $this->info('  ✓ Deleted sales related to unoccupied predefined orders (and custom orders)');
             }
+            if (! $staleOccupiedPredefinedOrders->isEmpty()) {
+                $this->info("  ✓ Set {$staleOccupiedPredefinedOrders->count()} occupied predefined orders without a sale to unoccupied");
+            }
         }
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Hours an occupied predefined order must go untouched, with no sale, before it counts as stale.
+     */
+    protected function staleOccupiedHours(): int
+    {
+        return max(0, (int) config('data-cleanup.stale_occupied_after_hours', 24));
+    }
+
+    /**
+     * Non-custom predefined orders marked occupied that no sale points at and that haven't been
+     * updated within the grace period. Custom ones without a sale are deleted by their own step.
+     *
+     * @param  array<int, string>|null  $outletIds
+     */
+    protected function staleOccupiedPredefinedOrders(?array $outletIds, int $hours): Builder
+    {
+        return $this->limitToOutlets(
+            PredefinedOrder::query()
+                ->where('is_occupied', true)
+                ->where('is_custom', false)
+                ->whereDoesntHave('sales')
+                ->where('updated_at', '<', now()->subHours($hours)),
+            $outletIds,
+        );
     }
 }
