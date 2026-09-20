@@ -11,6 +11,7 @@ use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 
 class PredefinedOrderResource extends Resource
@@ -53,10 +54,17 @@ class PredefinedOrderResource extends Resource
                     ->boolean(),
                 TextColumn::make('sale.name')
                     ->label('Sale Name')
-                    ->placeholder('-'),
+                    ->placeholder('-')
+                    ->searchable(),
                 TextColumn::make('sale.running_number')
                     ->label('Running Number')
-                    ->placeholder('-'),
+                    ->placeholder('-')
+                    // Cast to text: a LIKE on an integer column errors on Postgres.
+                    ->searchable(query: function ($query, string $search) {
+                        $query->whereHas('sale', function ($q) use ($search) {
+                            $q->whereRaw('CAST(running_number AS TEXT) LIKE ?', ["%{$search}%"]);
+                        });
+                    }),
                 TextColumn::make('remarks')
                     ->placeholder('-')
                     ->searchable(),
@@ -65,7 +73,13 @@ class PredefinedOrderResource extends Resource
                     ->placeholder('-')
                     ->searchable(),
             ])
-            ->filters([])
+            ->filters([
+                TernaryFilter::make('is_occupied')
+                    ->label('Occupied')
+                    ->placeholder('All')
+                    ->trueLabel('Occupied')
+                    ->falseLabel('Not occupied'),
+            ])
             ->recordActions([])
             ->toolbarActions([]);
     }
