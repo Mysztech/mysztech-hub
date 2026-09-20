@@ -13,7 +13,7 @@ class DataCleanupController extends Controller
 {
     /**
      * Queue the corrupted-data cleanup for the authenticated user's company.
-     * Returns immediately; the artisan commands run on the queue worker.
+     * Returns immediately; each artisan command is its own queued job.
      */
     public function run(Request $request): JsonResponse
     {
@@ -32,7 +32,7 @@ class DataCleanupController extends Controller
             );
         }
 
-        CleanupCompanyDataJob::dispatch((string) $staff->company_id);
+        CleanupCompanyDataJob::dispatchForCompany((string) $staff->company_id);
 
         return $this->return_api(
             true,

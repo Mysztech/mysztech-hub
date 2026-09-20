@@ -46,7 +46,8 @@ afterEach(function () {
 function pushedCompanyIds(): array
 {
     return Queue::pushed(CleanupCompanyDataJob::class)
-        ->map(fn (CleanupCompanyDataJob $job) => $job->uniqueId())
+        ->map(fn (CleanupCompanyDataJob $job) => explode('|', $job->uniqueId())[0])
+        ->unique()
         ->sort()
         ->values()
         ->all();
@@ -58,6 +59,25 @@ test('it queues a cleanup for every company', function () {
     $this->artisan('data-cleanup:run-all', ['--force' => true])->assertSuccessful();
 
     expect(pushedCompanyIds())->toBe(['company-a', 'company-b', 'company-c']);
+});
+
+test('each company gets one job per configured command', function () {
+    config(['data-cleanup.commands' => [
+        ['command' => 'test:first', 'company_parameter' => '--company', 'parameters' => []],
+        ['command' => 'test:second', 'company_parameter' => '--company', 'parameters' => []],
+    ]]);
+    Queue::fake();
+
+    $this->artisan('data-cleanup:run-all', ['--force' => true])->assertSuccessful();
+
+    Queue::assertPushed(CleanupCompanyDataJob::class, 6);
+
+    expect(Queue::pushed(CleanupCompanyDataJob::class)->map(fn (CleanupCompanyDataJob $job) => $job->uniqueId())->sort()->values()->all())
+        ->toBe([
+            'company-a|test:first', 'company-a|test:second',
+            'company-b|test:first', 'company-b|test:second',
+            'company-c|test:first', 'company-c|test:second',
+        ]);
 });
 
 test('--company queues only that company', function () {
