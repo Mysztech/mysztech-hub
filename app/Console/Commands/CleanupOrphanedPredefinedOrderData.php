@@ -85,10 +85,8 @@ class CleanupOrphanedPredefinedOrderData extends Command
             ->with('predefinedOrder')
             ->get();
 
-        // Find non-custom predefined orders flagged occupied but with no sale, left that way for
-        // longer than the grace period (a sale still syncing from a device looks the same when fresh)
-        $staleOccupiedHours = $this->staleOccupiedHours();
-        $staleOccupiedPredefinedOrders = $this->staleOccupiedPredefinedOrders($outletIds, $staleOccupiedHours)->get();
+        // Find non-custom predefined orders flagged occupied but with no sale
+        $staleOccupiedPredefinedOrders = $this->staleOccupiedPredefinedOrders($outletIds)->get();
 
         // Check if anything needs cleanup
         if (
@@ -127,7 +125,7 @@ class CleanupOrphanedPredefinedOrderData extends Command
             $this->warn("Found {$unoccupiedPredefinedOrderSales->count()} sales related to unoccupied predefined orders");
         }
         if (! $staleOccupiedPredefinedOrders->isEmpty()) {
-            $this->warn("Found {$staleOccupiedPredefinedOrders->count()} occupied predefined orders without a sale (untouched for {$staleOccupiedHours}h+)");
+            $this->warn("Found {$staleOccupiedPredefinedOrders->count()} occupied predefined orders without a sale");
         }
         $this->newLine();
 
@@ -505,7 +503,7 @@ class CleanupOrphanedPredefinedOrderData extends Command
         // Process occupied predefined orders that have no sale. Looked up again here because the
         // deletions above can leave more orders occupied with no sale than were found at the start.
         if (! $dryRun) {
-            $staleOccupiedPredefinedOrders = $this->staleOccupiedPredefinedOrders($outletIds, $staleOccupiedHours)->get();
+            $staleOccupiedPredefinedOrders = $this->staleOccupiedPredefinedOrders($outletIds)->get();
         }
 
         if (! $staleOccupiedPredefinedOrders->isEmpty()) {
@@ -603,27 +601,18 @@ class CleanupOrphanedPredefinedOrderData extends Command
     }
 
     /**
-     * Hours an occupied predefined order must go untouched, with no sale, before it counts as stale.
-     */
-    protected function staleOccupiedHours(): int
-    {
-        return max(0, (int) config('data-cleanup.stale_occupied_after_hours', 24));
-    }
-
-    /**
-     * Non-custom predefined orders marked occupied that no sale points at and that haven't been
-     * updated within the grace period. Custom ones without a sale are deleted by their own step.
+     * Non-custom predefined orders marked occupied that no sale points at. Custom ones without a
+     * sale are deleted by their own step.
      *
      * @param  array<int, string>|null  $outletIds
      */
-    protected function staleOccupiedPredefinedOrders(?array $outletIds, int $hours): Builder
+    protected function staleOccupiedPredefinedOrders(?array $outletIds): Builder
     {
         return $this->limitToOutlets(
             PredefinedOrder::query()
                 ->where('is_occupied', true)
                 ->where('is_custom', false)
-                ->whereDoesntHave('sales')
-                ->where('updated_at', '<', now()->subHours($hours)),
+                ->whereDoesntHave('sales'),
             $outletIds,
         );
     }
