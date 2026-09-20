@@ -36,21 +36,6 @@ Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('21:0
 
 Schedule::command('sales:cleanup-orphaned-predefined-orders')->daily()->at('23:00');
 
-// Cleanup print receipt cache for shifts that are already closed
-Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('02:30');
-
-Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('07:30');
-
-Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('09:30');
-
-Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('12:30');
-
-Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('17:30');
-
-Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('21:30');
-
-Schedule::command('print-receipt-cache:cleanup-closed-shifts')->daily()->at('23:30');
-
 // Check for access control expiry and notify users (daily at 00:00)
 Schedule::command('app:check-access-control-expiry')->daily()->at('00:00');
 

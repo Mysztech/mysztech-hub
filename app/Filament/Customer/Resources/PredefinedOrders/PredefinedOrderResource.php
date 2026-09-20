@@ -60,9 +60,6 @@ class PredefinedOrderResource extends Resource
                 TextColumn::make('remarks')
                     ->placeholder('-')
                     ->searchable(),
-                TextColumn::make('table_id')
-                    ->label('Table ID')
-                    ->placeholder('-'),
                 TextColumn::make('table_name')
                     ->label('Table Name')
                     ->placeholder('-')
