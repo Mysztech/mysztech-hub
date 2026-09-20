@@ -51,6 +51,12 @@ class PredefinedOrderResource extends Resource
                 IconColumn::make('is_occupied')
                     ->label('Occupied')
                     ->boolean(),
+                TextColumn::make('sale.name')
+                    ->label('Sale Name')
+                    ->placeholder('-'),
+                TextColumn::make('sale.running_number')
+                    ->label('Running Number')
+                    ->placeholder('-'),
                 TextColumn::make('remarks')
                     ->placeholder('-')
                     ->searchable(),

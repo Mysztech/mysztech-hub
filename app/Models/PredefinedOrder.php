@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
 use Spatie\EloquentSortable\Sortable;
 use Spatie\EloquentSortable\SortableTrait;
@@ -53,5 +54,13 @@ class PredefinedOrder extends Model implements Sortable
     public function sales(): HasMany
     {
         return $this->hasMany(Sale::class, 'predefined_order_id');
+    }
+
+    /**
+     * The sale currently occupying this open order (the newest linked one).
+     */
+    public function sale(): HasOne
+    {
+        return $this->hasOne(Sale::class, 'predefined_order_id')->latestOfMany();
     }
 }
