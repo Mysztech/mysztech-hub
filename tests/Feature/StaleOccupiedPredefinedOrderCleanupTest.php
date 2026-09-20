@@ -18,7 +18,6 @@ beforeEach(function () {
             'foreign_key_constraints' => false,
         ],
         'database.default' => 'stale_occupied',
-        'data-cleanup.stale_occupied_after_hours' => 24,
     ]);
     DB::purge('stale_occupied');
 
@@ -91,7 +90,7 @@ function isOccupied(string $id): bool
     return (bool) DB::table('predefined_orders')->where('id', $id)->value('is_occupied');
 }
 
-test('an occupied open order with no sale is set back to unoccupied once it is old enough', function () {
+test('an occupied open order with no sale is set back to unoccupied', function () {
     insertOpenOrder('stale', 'outlet-a');
 
     $this->artisan('sales:cleanup-orphaned-predefined-orders')->assertSuccessful();
@@ -108,12 +107,12 @@ test('the reset bumps updated_at so devices pull it', function () {
         ->toBeGreaterThan(now()->subMinute()->toDateTimeString());
 });
 
-test('a recently updated occupied order is left alone in case its sale is still syncing', function () {
-    insertOpenOrder('fresh', 'outlet-a', ['updated_at' => now()->subHour()]);
+test('a recently updated occupied order with no sale is reset too', function () {
+    insertOpenOrder('fresh', 'outlet-a', ['updated_at' => now()->subMinutes(5)]);
 
     $this->artisan('sales:cleanup-orphaned-predefined-orders')->assertSuccessful();
 
-    expect(isOccupied('fresh'))->toBeTrue();
+    expect(isOccupied('fresh'))->toBeFalse();
 });
 
 test('an occupied open order that has a sale is left alone', function () {
@@ -178,13 +177,4 @@ test('--company only resets that company\'s open orders', function () {
 
     expect(isOccupied('a-stale'))->toBeFalse()
         ->and(isOccupied('b-stale'))->toBeTrue();
-});
-
-test('the grace period is configurable', function () {
-    config(['data-cleanup.stale_occupied_after_hours' => 1]);
-    insertOpenOrder('two-hours', 'outlet-a', ['updated_at' => now()->subHours(2)]);
-
-    $this->artisan('sales:cleanup-orphaned-predefined-orders')->assertSuccessful();
-
-    expect(isOccupied('two-hours'))->toBeFalse();
 });

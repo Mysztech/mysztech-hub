@@ -2,13 +2,16 @@
 
 use App\Broadcasting\TracedPusherBroadcaster;
 use App\Events\DataChangeOnServer;
+use App\Events\TestEvent;
 use App\Filament\Admin\Resources\PusherTriggerLogs\Pages\ListPusherTriggerLogs;
+use App\Jobs\RecordPusherTriggerLog;
 use App\Models\PusherTriggerLog;
 use App\Models\User;
 use Filament\Facades\Filament;
 use Illuminate\Broadcasting\BroadcastException;
 use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Livewire;
 use Pusher\ApiErrorException;
@@ -180,6 +183,33 @@ test('an event with no channels is logged as not pushed', function () {
     expect($log->status)->toBe(PusherTriggerLog::STATUS_NO_CHANNELS)
         ->and($log->channels)->toBe([])
         ->and($log->error_message)->toContain('no channels');
+});
+
+test('a data-sync broadcast is logged inline without queuing a second job', function () {
+    // A queue that discards everything: a row can only exist if it was
+    // written inline rather than through a queued job.
+    config([
+        'queue.connections.void' => ['driver' => 'null'],
+        'queue.default' => 'void',
+        'broadcasting.default' => 'log',
+    ]);
+
+    event(new DataChangeOnServer(['SHIFT1'], ['event' => 'created', 'modelName' => 'PageTest', 'model' => ['id' => 'x']]));
+
+    $log = PusherTriggerLog::query()->where('category', 'PageTest')->firstOrFail();
+
+    expect($log->status)->toBe(PusherTriggerLog::STATUS_TRIGGERED)
+        ->and($log->channels)->toBe(['private-shift-SHIFT1']);
+});
+
+test('other broadcast events are still logged through the queue', function () {
+    Bus::fake([RecordPusherTriggerLog::class]);
+    config(['broadcasting.default' => 'log']);
+
+    event(new TestEvent('hello'));
+
+    Bus::assertDispatched(RecordPusherTriggerLog::class);
+    Bus::assertNotDispatchedSync(RecordPusherTriggerLog::class);
 });
 
 test('failed pushes show on the page with their error, and can be filtered', function () {

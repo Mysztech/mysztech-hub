@@ -38,12 +38,4 @@ return [
     | same company inside this window is dropped rather than queued twice.
     */
     'unique_for' => 1800,
-
-    /*
-    | Hours a non-custom open order must stay marked occupied, with no sale linked
-    | to it, before sales:cleanup-orphaned-predefined-orders sets it back to
-    | unoccupied. The grace period keeps a sale that is still syncing from a
-    | device from being mistaken for a stale flag.
-    */
-    'stale_occupied_after_hours' => 24,
 ];
