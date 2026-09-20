@@ -2,22 +2,19 @@
 
 namespace App\Filament\Admin\Resources\Companies\RelationManagers;
 
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Section;
-use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Grid;
-use Filament\Forms\Components\Toggle;
-use Filament\Actions\CreateAction;
-use Filament\Actions\EditAction;
-use Filament\Actions\DeleteAction;
 use App\Enums\PermissionEnum;
-use Filament\Forms;
+use App\Support\DeletionImpact;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Tables;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class RoleGroupsRelationManager extends RelationManager
 {
@@ -51,8 +48,9 @@ class RoleGroupsRelationManager extends RelationManager
                         Section::make('Back Office')->schema(array_map(function ($perm) {
                             if ($perm != PermissionEnum::AccessBackOffice()) {
                                 return Toggle::make($perm)->label(PermissionEnum::from($perm)->label)
-                                    ->disabled(fn($get) => !$get(PermissionEnum::AccessBackOffice()));
+                                    ->disabled(fn ($get) => ! $get(PermissionEnum::AccessBackOffice()));
                             }
+
                             return Toggle::make($perm)->label(PermissionEnum::from($perm)->label)
                                 ->offColor('danger')
                                 ->onColor('success')
@@ -60,12 +58,12 @@ class RoleGroupsRelationManager extends RelationManager
                         }, array_keys($backOfficePerms)))
                             ->columnSpan(1),
 
-
                         Section::make('POS Device')->schema(array_map(function ($perm) {
                             if ($perm != PermissionEnum::AccessPOS()) {
                                 return Toggle::make($perm)->label(PermissionEnum::from($perm)->label)
-                                    ->disabled(fn($get) => !$get(PermissionEnum::AccessPOS()));
+                                    ->disabled(fn ($get) => ! $get(PermissionEnum::AccessPOS()));
                             }
+
                             return Toggle::make($perm)->label(PermissionEnum::from($perm)->label)
                                 ->offColor('danger')
                                 ->onColor('success')
@@ -102,7 +100,7 @@ class RoleGroupsRelationManager extends RelationManager
                     }),
                 TextColumn::make('staffs_count')->label('Staffs with this role')
                     ->sortable()
-                    ->counts('staffs')
+                    ->counts('staffs'),
             ])
             ->filters([
                 //
@@ -114,9 +112,10 @@ class RoleGroupsRelationManager extends RelationManager
                     ->modalHeading('Create Role')
                     ->mutateDataUsing(function ($data) {
                         $data['company_id'] = $this->getOwnerRecord()->id;
-                        $perms = array_filter($data, fn($item) => is_bool($item) && $item == true);
+                        $perms = array_filter($data, fn ($item) => is_bool($item) && $item == true);
                         $perms = array_keys($perms);
                         $data['roles'] = $perms;
+
                         return $data;
                     })
                     ->successNotificationTitle('Role created'),
@@ -127,18 +126,35 @@ class RoleGroupsRelationManager extends RelationManager
                         foreach ($data['roles'] as $role) {
                             $data[$role] = true;
                         }
+
                         return $data;
                     })->mutateDataUsing(function (array $data): array {
                         $data['company_id'] = $this->getOwnerRecord()->id;
-                        $perms = array_filter($data, fn($item) => is_bool($item) && $item == true);
+                        $perms = array_filter($data, fn ($item) => is_bool($item) && $item == true);
                         $perms = array_keys($perms);
                         $data['roles'] = $perms;
+
                         return $data;
                     })
                     ->successNotificationTitle('Role updated')
-                    ->visible(fn($record) => $record->name != 'Owner'),
+                    ->visible(fn ($record) => $record->name != 'Owner'),
                 DeleteAction::make()
-                    ->visible(fn($record) => $record->name != 'Owner'),
+                    ->modalContent(fn ($record) => DeletionImpact::view($record, [
+                        'g0' => [
+                            'label' => 'Role group data',
+                            'relations' => [
+                                'Staff using this role group' => 'staffs',
+                            ],
+                        ],
+                        'g1' => [
+                            'label' => 'Links to this role group',
+                            'note' => 'Only the link is removed. The outlets themselves are kept.',
+                            'relations' => [
+                                'Outlets' => 'outlets',
+                            ],
+                        ],
+                    ]))
+                    ->visible(fn ($record) => $record->name != 'Owner'),
             ])
             ->toolbarActions([]);
     }

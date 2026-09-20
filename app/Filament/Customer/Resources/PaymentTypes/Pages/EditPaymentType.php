@@ -2,11 +2,11 @@
 
 namespace App\Filament\Customer\Resources\PaymentTypes\Pages;
 
-use Faker\Provider\ar_EG\Payment;
-use Filament\Actions\DeleteAction;
 use App\Enums\PaymentTypeCategoryEnum;
-use Filament\Resources\Pages\EditRecord;
 use App\Filament\Customer\Resources\PaymentTypes\PaymentTypeResource;
+use App\Support\DeletionImpact;
+use Filament\Actions\DeleteAction;
+use Filament\Resources\Pages\EditRecord;
 
 class EditPaymentType extends EditRecord
 {
@@ -16,10 +16,25 @@ class EditPaymentType extends EditRecord
     {
         return [
             DeleteAction::make()
-                ->hidden(fn($record) => $record->payment_type_category == PaymentTypeCategoryEnum::Cash()->value)
+                ->modalContent(fn ($record) => DeletionImpact::view($record, [
+                    'g0' => [
+                        'label' => 'Payment type data',
+                        'relations' => [
+                            'Receipts using this payment type' => 'receipts',
+                        ],
+                    ],
+                    'g1' => [
+                        'label' => 'Links to this payment type',
+                        'note' => 'Only the link is removed. The outlets themselves are kept.',
+                        'relations' => [
+                            'Outlets' => 'outlets',
+                        ],
+                    ],
+                ]))
+                ->hidden(fn ($record) => $record->payment_type_category == PaymentTypeCategoryEnum::Cash()->value)
                 ->successNotificationTitle('Payment type deleted')
                 ->requiresConfirmation()
-                ->modalHeading(fn($record) => 'Delete ' . $record->name . ' payment type')
+                ->modalHeading(fn ($record) => 'Delete '.$record->name.' payment type')
                 ->modalIcon('heroicon-o-trash')
                 ->icon('heroicon-o-trash')
                 ->label('Delete payment type')
@@ -30,7 +45,6 @@ class EditPaymentType extends EditRecord
         ];
     }
 
-    
     protected function getFormActions(): array
     {
         return [];

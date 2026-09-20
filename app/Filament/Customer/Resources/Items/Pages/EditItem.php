@@ -4,27 +4,49 @@ namespace App\Filament\Customer\Resources\Items\Pages;
 
 use App\Filament\Customer\Resources\Items\ItemResource;
 use App\Models\Inventory;
+use App\Support\DeletionImpact;
 use Filament\Actions\DeleteAction;
-use Filament\Resources\Pages\EditRecord;
 use Filament\Notifications\Notification;
-use Illuminate\Support\Facades\Storage;
+use Filament\Resources\Pages\EditRecord;
 
 class EditItem extends EditRecord
 {
     protected static string $resource = ItemResource::class;
 
     public ?array $originalVariantOptionJson = [];
+
     public ?string $originalInventoryId = null;
+
     public bool $originalVariantsEnabled = false;
+
     protected ?array $modifiersConfig = null;
 
     protected function getHeaderActions(): array
     {
         return [
             DeleteAction::make()
+                ->modalContent(fn ($record) => DeletionImpact::view($record, [
+                    'g0' => [
+                        'label' => 'Item data',
+                        'relations' => [
+                            'Sale items' => 'saleItems',
+                            'Receipt items' => 'receiptItems',
+                        ],
+                    ],
+                    'g1' => [
+                        'label' => 'Links to this item',
+                        'note' => 'Only the link is removed. The modifiers, taxes, etc. themselves are kept.',
+                        'relations' => [
+                            'Modifiers' => 'modifiers',
+                            'Taxes' => 'taxes',
+                            'Outlets' => 'outlets',
+                            'Discounts' => 'discounts',
+                        ],
+                    ],
+                ]))
                 ->successNotificationTitle('Item deleted')
                 ->requiresConfirmation()
-                ->modalHeading(fn($record) => 'Delete ' . $record->name . ' item')
+                ->modalHeading(fn ($record) => 'Delete '.$record->name.' item')
                 ->modalIcon('heroicon-o-trash')
                 ->icon('heroicon-o-trash')
                 ->label('Delete item')
@@ -40,6 +62,7 @@ class EditItem extends EditRecord
 
                         $action->cancel(); // 100% cancels delete in all environments
                     }
+
                     return $record->delete();
                 }),
 
@@ -57,7 +80,6 @@ class EditItem extends EditRecord
     {
         return 'Item updated';
     }
-
 
     // protected function afterFill(): void
     // {
@@ -94,7 +116,7 @@ class EditItem extends EditRecord
         if ($this->modifiersConfig !== null) {
             $syncData = [];
             foreach ($this->modifiersConfig as $config) {
-                if (!empty($config['modifier_id'])) {
+                if (! empty($config['modifier_id'])) {
                     $syncData[$config['modifier_id']] = [
                         'required_num' => $config['required_num'] ?? null,
                     ];
@@ -112,18 +134,18 @@ class EditItem extends EditRecord
             $item->enableTracking($this->originalVariantOptionJson);
 
             // Clean up orphaned inventories when switching modes
-            if ($nowVariantsEnabled && !$wasVariantsEnabled) {
+            if ($nowVariantsEnabled && ! $wasVariantsEnabled) {
                 // Switching FROM simple TO variants: disable old item-level inventory
                 if ($this->originalInventoryId && $this->originalInventoryId !== $item->inventory_id) {
                     Inventory::where('id', $this->originalInventoryId)
                         ->update(['is_enabled' => false]);
                 }
-            } elseif (!$nowVariantsEnabled && $wasVariantsEnabled) {
+            } elseif (! $nowVariantsEnabled && $wasVariantsEnabled) {
                 // Switching FROM variants TO simple: disable old variant inventories
                 $oldVariantInventoryIds = array_filter(
                     array_column($this->originalVariantOptionJson ?? [], 'inventory_id')
                 );
-                if (!empty($oldVariantInventoryIds)) {
+                if (! empty($oldVariantInventoryIds)) {
                     Inventory::whereIn('id', $oldVariantInventoryIds)
                         ->update(['is_enabled' => false]);
                 }
@@ -136,14 +158,14 @@ class EditItem extends EditRecord
                 $inventoryIds[] = $item->inventory_id;
             }
             // Also include the original inventory_id in case it was changed
-            if ($this->originalInventoryId && !in_array($this->originalInventoryId, $inventoryIds)) {
+            if ($this->originalInventoryId && ! in_array($this->originalInventoryId, $inventoryIds)) {
                 $inventoryIds[] = $this->originalInventoryId;
             }
 
             // Filter out null/empty values
             $inventoryIds = array_filter($inventoryIds);
 
-            if (!empty($inventoryIds)) {
+            if (! empty($inventoryIds)) {
                 Inventory::whereIn('id', $inventoryIds)
                     ->update(['is_enabled' => false]);
             }

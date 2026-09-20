@@ -2,26 +2,22 @@
 
 namespace App\Filament\Admin\Resources\Companies\RelationManagers;
 
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Group;
-use Filament\Schemas\Components\Grid;
-use Filament\Actions\CreateAction;
-use Filament\Actions\EditAction;
-use Filament\Actions\DeleteAction;
 use App\Enums\RoleEnum;
 use App\Filament\Components\OtpInput;
 use App\Models\RoleGroup;
-use Filament\Forms;
+use App\Support\DeletionImpact;
+use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
 use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Tables;
+use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Facades\Hash;
 
 class StaffsRelationManager extends RelationManager
@@ -54,21 +50,20 @@ class StaffsRelationManager extends RelationManager
                                 ->tel(),
 
                             TextInput::make('password')
-                                ->required(fn(string $context): bool => $context === 'create')
+                                ->required(fn (string $context): bool => $context === 'create')
                                 ->confirmed()
                                 ->password()
-                                ->placeholder(fn(string $context) => $context === 'create' ? 'Password' : '(Unchanged)')
-                                ->dehydrateStateUsing(fn(string $state): string => Hash::make($state))
-                                ->dehydrated(fn(?string $state): bool => filled($state))
+                                ->placeholder(fn (string $context) => $context === 'create' ? 'Password' : '(Unchanged)')
+                                ->dehydrateStateUsing(fn (string $state): string => Hash::make($state))
+                                ->dehydrated(fn (?string $state): bool => filled($state))
                                 ->revealable(),
 
                             TextInput::make('password_confirmation')
                                 ->dehydrated(false)
-                                ->required(fn(string $context): bool => $context === 'create')
-                                ->placeholder(fn(string $context) => $context === 'create' ? 'Password Confirmation' : '(Unchanged)')
+                                ->required(fn (string $context): bool => $context === 'create')
+                                ->placeholder(fn (string $context) => $context === 'create' ? 'Password Confirmation' : '(Unchanged)')
                                 ->password()
                                 ->revealable(),
-
 
                             Hidden::make('email_verified_at')
                                 ->default(now()),
@@ -87,7 +82,7 @@ class StaffsRelationManager extends RelationManager
                         'unique' => 'The pin has already been taken.',
                     ])
                     ->live()
-                    ->formatStateUsing(fn($state, $set) =>  $set('pin', $state))
+                    ->formatStateUsing(fn ($state, $set) => $set('pin', $state))
                     ->required()
                     ->label('POS Pin'),
 
@@ -154,8 +149,29 @@ class StaffsRelationManager extends RelationManager
                         $user->syncPermissions($roles);
                     }),
                 DeleteAction::make()
+                    ->modalContent(fn ($record) => DeletionImpact::view($record, [
+                        'g0' => [
+                            'label' => 'Staff data',
+                            'relations' => [
+                                'Sales' => 'sales',
+                                'Receipts' => 'receipts',
+                                'Timecards' => 'timecards',
+                                'Cash managements' => 'cashManagements',
+                                'Shifts opened' => 'shiftsOpened',
+                                'Shifts closed' => 'shiftsClosed',
+                                'Inventory transactions' => 'inventoryTransactions',
+                            ],
+                        ],
+                        'g1' => [
+                            'label' => 'Links to this staff',
+                            'note' => 'Only the link is removed. The outlets themselves are kept.',
+                            'relations' => [
+                                'Outlets' => 'outlets',
+                            ],
+                        ],
+                    ]))
                     ->modalHeading(function ($record) {
-                        return 'Delete ' . $record->user->name . '?';
+                        return 'Delete '.$record->user->name.'?';
                     })
                     // ->visible(function ($record) {
                     //     if (

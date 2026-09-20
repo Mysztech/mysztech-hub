@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Admins\Pages;
 
 use App\Filament\Admin\Resources\Admins\AdminResource;
+use App\Support\DeletionImpact;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 use Spatie\Permission\Models\Role;
@@ -16,7 +17,17 @@ class EditAdmin extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
-            DeleteAction::make(),
+            DeleteAction::make()
+                ->modalContent(fn ($record) => DeletionImpact::view($record, [
+                    'g0' => [
+                        'label' => 'Account data',
+                        'relations' => [
+                            'Staff profile' => 'staff',
+                            'Registered companies' => 'registeredCompanies',
+                            'Error logs' => 'errorLogs',
+                        ],
+                    ],
+                ])),
         ];
     }
 
@@ -24,6 +35,7 @@ class EditAdmin extends EditRecord
     {
         $this->selectedRole = $data['role'] ?? null;
         unset($data['role']);
+
         return $data;
     }
 
