@@ -159,12 +159,20 @@ class DataSyncServiceProvider extends ServiceProvider
                 static::$flushRegistered = false;
 
                 foreach ($pending as $entry) {
-                    // Get a fresh instance with all relationships loaded
-                    $freshModel = $entry['model']->fresh();
-                    if ($freshModel) {
-
-                        app(DataChangeEventService::class)
-                            ->dispatchDataChangeEvent($freshModel, $entry['event']);
+                    // This runs after the COMMIT, so the data is already saved. A failure here must
+                    // not surface as a failed request (the client would re-send a batch that was
+                    // persisted) or stop the remaining events from notifying other devices.
+                    try {
+                        // Get a fresh instance with all relationships loaded
+                        $freshModel = $entry['model']->fresh();
+                        if ($freshModel) {
+                            app(DataChangeEventService::class)
+                                ->dispatchDataChangeEvent($freshModel, $entry['event']);
+                        }
+                    } catch (\Throwable $e) {
+                        Log::error("Failed to dispatch data change event '{$entry['event']}' for ".get_class($entry['model']).': '.$e->getMessage(), [
+                            'model_key' => $entry['model']->getKey(),
+                        ]);
                     }
                 }
             });

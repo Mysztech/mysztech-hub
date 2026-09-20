@@ -8,6 +8,7 @@ use App\Models\PendingChangeTrace;
 use App\Models\Receipt;
 use Exception;
 use Filament\Support\Exceptions\Halt;
+use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Database\UniqueConstraintViolationException;
