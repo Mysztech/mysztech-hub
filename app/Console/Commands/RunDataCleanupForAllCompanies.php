@@ -45,10 +45,10 @@ class RunDataCleanupForAllCompanies extends Command
             return self::SUCCESS;
         }
 
-        $commands = collect(config('data-cleanup.commands', []))->pluck('command')->implode(', ');
+        $commands = collect(config('data-cleanup.commands', []))->pluck('command');
         $mode = $this->option('sync') ? 'run inline' : 'queued';
 
-        $this->line("Commands per company: {$commands}");
+        $this->line("Commands per company: {$commands->implode(', ')}");
 
         if (! $this->option('force') && ! $this->confirm("Clean up {$companyIds->count()} company(ies) ({$mode})? This deletes data.")) {
             $this->warn('Aborted.');
@@ -58,17 +58,21 @@ class RunDataCleanupForAllCompanies extends Command
 
         foreach ($companyIds as $companyId) {
             if ($this->option('sync')) {
-                CleanupCompanyDataJob::dispatchSync((string) $companyId);
+                foreach (CleanupCompanyDataJob::forCompany((string) $companyId) as $job) {
+                    dispatch_sync($job);
+                }
             } else {
-                CleanupCompanyDataJob::dispatch((string) $companyId);
+                CleanupCompanyDataJob::dispatchForCompany((string) $companyId);
             }
 
             $this->line("  {$companyId}");
         }
 
+        $jobCount = $companyIds->count() * $commands->count();
+
         $this->info($this->option('sync')
             ? "Cleaned up {$companyIds->count()} company(ies)."
-            : "Queued cleanup for {$companyIds->count()} company(ies). Results are in the log.");
+            : "Queued {$jobCount} job(s): one per command for {$companyIds->count()} company(ies). Results are in the log.");
 
         return self::SUCCESS;
     }

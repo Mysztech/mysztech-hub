@@ -41,7 +41,13 @@ test('an authenticated user queues a cleanup for their own company and gets a 20
         ->assertJsonPath('is_success', true)
         ->assertJsonPath('data.company_id', 'company-1');
 
-    Queue::assertPushed(CleanupCompanyDataJob::class, 1);
+    // One job per configured command, each for the caller's company.
+    $commands = collect(config('data-cleanup.commands'))->pluck('command')->all();
+
+    Queue::assertPushed(CleanupCompanyDataJob::class, count($commands));
+
+    expect(Queue::pushed(CleanupCompanyDataJob::class)->map(fn (CleanupCompanyDataJob $job) => $job->uniqueId())->all())
+        ->toBe(array_map(fn (string $command) => "company-1|{$command}", $commands));
 });
 
 test('a user without a company cannot queue a cleanup', function () {
@@ -55,20 +61,46 @@ test('a user without a company cannot queue a cleanup', function () {
     Queue::assertNothingPushed();
 });
 
-test('the cleanup job is unique per company', function () {
-    $job = new CleanupCompanyDataJob('company-1');
+test('the cleanup job is unique per company and command', function () {
+    $job = new CleanupCompanyDataJob('company-1', 'test:cleanup');
 
-    expect($job->uniqueId())->toBe('company-1')
+    expect($job->uniqueId())->toBe('company-1|test:cleanup')
+        ->and((new CleanupCompanyDataJob('company-1', 'test:other'))->uniqueId())->not->toBe($job->uniqueId())
+        ->and((new CleanupCompanyDataJob('company-2', 'test:cleanup'))->uniqueId())->not->toBe($job->uniqueId())
         ->and($job->tries)->toBe(1);
 });
 
-test('the job does nothing when no commands are configured', function () {
+test('nothing is queued when no commands are configured', function () {
+    config(['data-cleanup.commands' => []]);
+    Queue::fake();
+
+    expect(CleanupCompanyDataJob::dispatchForCompany('company-1'))->toBe(0);
+
+    Queue::assertNothingPushed();
+});
+
+test('a job only runs its own command', function () {
+    config(['data-cleanup.commands' => [
+        ['command' => 'test:first', 'company_parameter' => '--company', 'parameters' => []],
+        ['command' => 'test:second', 'company_parameter' => '--company', 'parameters' => []],
+    ]]);
+    Artisan::spy();
+    Artisan::shouldReceive('call')->once()->with('test:second', ['--company' => 'company-1'])->andReturn(0);
+    Artisan::shouldReceive('output')->andReturn('');
+    Log::spy();
+
+    (new CleanupCompanyDataJob('company-1', 'test:second'))->handle();
+});
+
+test('a job for a command that is no longer configured runs nothing', function () {
     config(['data-cleanup.commands' => []]);
     Artisan::spy();
+    Log::spy();
 
-    (new CleanupCompanyDataJob('company-1'))->handle();
+    (new CleanupCompanyDataJob('company-1', 'test:removed'))->handle();
 
     Artisan::shouldNotHaveReceived('call');
+    Log::shouldHaveReceived('warning')->once();
 });
 
 test('the job passes the company id to each command and keeps going when one fails', function () {
@@ -86,7 +118,7 @@ test('the job passes the company id to each command and keeps going when one fai
 
     Log::spy();
 
-    $job = new CleanupCompanyDataJob('company-1');
+    $job = new CleanupCompanyDataJob('company-1', 'test:cleanup-ok');
     $runCommand = new ReflectionMethod($job, 'runCommand');
 
     foreach ([
@@ -112,7 +144,8 @@ test('the job refuses a command that does not declare how the company is passed'
     Artisan::spy();
     Log::spy();
 
-    (new CleanupCompanyDataJob('company-1'))->handle();
+    (new CleanupCompanyDataJob('company-1', 'test:no-company-parameter'))->handle();
+    (new CleanupCompanyDataJob('company-1', 'test:missing-key'))->handle();
 
     Artisan::shouldNotHaveReceived('call');
     Log::shouldHaveReceived('error')->twice();

@@ -19,11 +19,48 @@ class CleanupCompanyDataJob implements ShouldBeUnique, ShouldQueue
     // Cleanups mutate data; never retry a run that may have half-finished.
     public int $tries = 1;
 
-    public function __construct(protected string $companyId) {}
+    public function __construct(protected string $companyId, protected string $command) {}
+
+    /**
+     * Queue one job per configured command for the company, in config order.
+     * Each command runs (and can fail or be retried) on its own, instead of all
+     * of them sharing one job's timeout and one job's fate.
+     *
+     * @return int the number of jobs queued
+     */
+    public static function dispatchForCompany(string $companyId): int
+    {
+        $jobs = self::forCompany($companyId);
+
+        if ($jobs === []) {
+            Log::info('Company data cleanup requested but no commands are configured', [
+                'company_id' => $companyId,
+            ]);
+        }
+
+        foreach ($jobs as $job) {
+            dispatch($job);
+        }
+
+        return count($jobs);
+    }
+
+    /**
+     * One job per configured command for the company, in config order.
+     *
+     * @return array<int, self>
+     */
+    public static function forCompany(string $companyId): array
+    {
+        return collect(config('data-cleanup.commands', []))
+            ->map(fn (array $entry): self => new self($companyId, $entry['command']))
+            ->values()
+            ->all();
+    }
 
     public function uniqueId(): string
     {
-        return $this->companyId;
+        return $this->companyId.'|'.$this->command;
     }
 
     public function uniqueFor(): int
@@ -33,25 +70,25 @@ class CleanupCompanyDataJob implements ShouldBeUnique, ShouldQueue
 
     public function handle(): void
     {
-        $commands = config('data-cleanup.commands', []);
+        $entry = collect(config('data-cleanup.commands', []))->firstWhere('command', $this->command);
 
-        if ($commands === []) {
-            Log::info('Company data cleanup requested but no commands are configured', [
+        if ($entry === null) {
+            Log::warning('Company data cleanup command is no longer configured, skipping', [
                 'company_id' => $this->companyId,
+                'command' => $this->command,
             ]);
 
             return;
         }
 
-        foreach ($commands as $entry) {
-            $this->runCommand($entry);
-        }
+        $this->runCommand($entry);
     }
 
     public function failed(Throwable $exception): void
     {
         Log::error('Company data cleanup failed', [
             'company_id' => $this->companyId,
+            'command' => $this->command,
             'error' => $exception->getMessage(),
         ]);
 
@@ -80,7 +117,7 @@ class CleanupCompanyDataJob implements ShouldBeUnique, ShouldQueue
         $parameters = $entry['parameters'] ?? [];
         $parameters[$entry['company_parameter']] = $this->companyId;
 
-        // One failing command must not stop the rest of the company's cleanup.
+        // A command that throws is logged and reported instead of failing the job.
         try {
             $exitCode = Artisan::call($command, $parameters);
 
