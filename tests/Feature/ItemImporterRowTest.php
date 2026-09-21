@@ -566,3 +566,43 @@ it('sends the user to their newest import page after starting an import', functi
     expect($latestImportUrl->invoke($page))->toBe($expected)
         ->and((new ReflectionProperty($importAction, 'successRedirectUrl'))->getValue($importAction)())->toBe($expected);
 });
+
+it('keeps the open import page in step and shows the failed rows the moment the import finishes', function () {
+    openCustomerPanel($this);
+
+    $this->import->update(['processing_status' => 'processing', 'processed_rows' => 1, 'total_rows' => 3]);
+
+    $page = Livewire::actingAs($this->user)
+        ->test(ViewImport::class, ['record' => $this->import->getKey()])
+        ->assertDontSee('Failed Rows')
+        // What the browser polls: re-render the keyed wrapper that holds every section.
+        ->assertSeeHtml('wire:poll.3s')
+        ->assertSeeHtml('partiallyRenderSchemaComponent');
+
+    $rows = [
+        ['Item Name' => 'Good', 'Outlets' => 'All Outlets'],
+        ['Item Name' => 'Broken', 'Outlets' => 'Nowhere'],
+        ['Item Name' => 'Broken 2', 'Outlets' => 'Nowhere'],
+    ];
+
+    // Still running: the poll re-renders with the latest counters and keeps polling.
+    $this->import->update(['processed_rows' => 2, 'successful_rows' => 1]);
+    $page->call('partiallyRenderSchemaComponent', 'infolist.import-details');
+    $running = $page->effects['partials']['schema-component::infolist.import-details'];
+
+    expect($running)->toContain('wire:poll.3s')
+        ->and($running)->not->toContain('Failed Rows');
+
+    // The import finishes while the page is open; the next poll must reveal the failures.
+    runImport($this, $rows);
+    $this->import->update(['processing_status' => 'completed', 'completed_at' => now()]);
+    auth()->setUser($this->user);
+
+    $page->call('partiallyRenderSchemaComponent', 'infolist.import-details');
+    $finished = $page->effects['partials']['schema-component::infolist.import-details'];
+
+    expect($finished)->toContain('Failed Rows')
+        ->and($finished)->toContain('Outlets not found: Nowhere.')
+        ->and($finished)->toContain('Showing all 2 failed rows')
+        ->and($finished)->not->toContain('wire:poll');
+});
