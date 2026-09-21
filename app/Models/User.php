@@ -127,10 +127,18 @@ class User extends Authenticatable implements FilamentUser
 
     /**
      * Only users who can actually sign in to the customer panel may be impersonated.
+     *
+     * Mirrors canAccessPanel() for the customer panel, but names the guard: this runs inside an
+     * admin-panel request, where 'admin' is the default guard and staff permissions (on 'web')
+     * would not be found.
      */
     public function canBeImpersonated(): bool
     {
-        return $this->canAccessPanel(Filament::getPanel('customer'));
+        return ! $this->isAdminPanelUser()
+            && $this->checkPermissionTo(
+                PermissionEnum::AccessBackOffice()->value,
+                Filament::getPanel('customer')->getAuthGuard(),
+            );
     }
 
     /**

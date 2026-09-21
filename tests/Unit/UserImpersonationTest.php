@@ -1,44 +1,76 @@
 <?php
 
+use App\Enums\PermissionEnum;
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
-/**
- * A user whose role/permission lookups are stubbed, so no database is needed.
- */
-function impersonationUser(bool $isAdminPanelUser, bool $canAccessBackOffice = false): User
+beforeEach(function () {
+    $this->createdPermissionTables = false;
+
+    if (! Schema::hasTable('permissions')) {
+        (require database_path('migrations/2024_05_21_181138_create_permission_tables.php'))->up();
+        $this->createdPermissionTables = true;
+    }
+
+    // Everything below is rolled back, so a run against a pre-migrated database leaves nothing behind.
+    DB::beginTransaction();
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    // Inside an admin-panel request Filament makes 'admin' the default guard; staff permissions live on 'web'.
+    Auth::shouldUse('admin');
+
+    $this->backOffice = Permission::firstOrCreate([
+        'name' => PermissionEnum::AccessBackOffice()->value,
+        'guard_name' => 'web',
+    ]);
+});
+
+afterEach(function () {
+    DB::rollBack();
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    if ($this->createdPermissionTables) {
+        (require database_path('migrations/2024_05_21_181138_create_permission_tables.php'))->down();
+    }
+});
+
+function impersonationUser(int $id): User
 {
-    $user = new class extends User
-    {
-        public bool $adminPanelUser = false;
-
-        public bool $backOffice = false;
-
-        public function isAdminPanelUser(): bool
-        {
-            return $this->adminPanelUser;
-        }
-
-        public function can($abilities, $arguments = []): bool
-        {
-            return $this->backOffice;
-        }
-    };
-
-    $user->adminPanelUser = $isAdminPanelUser;
-    $user->backOffice = $canAccessBackOffice;
+    $user = new User;
+    $user->id = $id;
+    $user->exists = true;
 
     return $user;
 }
 
 it('lets only platform admins impersonate', function () {
-    expect(impersonationUser(isAdminPanelUser: true)->canImpersonate())->toBeTrue()
-        ->and(impersonationUser(isAdminPanelUser: false, canAccessBackOffice: true)->canImpersonate())->toBeFalse();
+    $admin = impersonationUser(900001);
+    $admin->assignRole(Role::firstOrCreate(['name' => 'Impersonation Test Admin', 'guard_name' => 'admin']));
+
+    expect($admin->canImpersonate())->toBeTrue()
+        ->and(impersonationUser(900002)->canImpersonate())->toBeFalse();
 });
 
-it('only lets a user be impersonated if they can sign in to the customer panel', function () {
-    expect(impersonationUser(isAdminPanelUser: false, canAccessBackOffice: true)->canBeImpersonated())->toBeTrue()
-        // Staff without back-office access would only land on a 403.
-        ->and(impersonationUser(isAdminPanelUser: false, canAccessBackOffice: false)->canBeImpersonated())->toBeFalse()
-        // Platform admins can never be impersonated, even with the permission.
-        ->and(impersonationUser(isAdminPanelUser: true, canAccessBackOffice: true)->canBeImpersonated())->toBeFalse();
+it('can impersonate staff who have back-office access even though the admin guard is the default', function () {
+    $staff = impersonationUser(900003);
+    $staff->givePermissionTo($this->backOffice);
+
+    expect($staff->canBeImpersonated())->toBeTrue();
+});
+
+it('cannot impersonate staff without back-office access', function () {
+    expect(impersonationUser(900004)->canBeImpersonated())->toBeFalse();
+});
+
+it('cannot impersonate a platform admin, even one holding the permission', function () {
+    $admin = impersonationUser(900005);
+    $admin->assignRole(Role::firstOrCreate(['name' => 'Impersonation Test Admin', 'guard_name' => 'admin']));
+    $admin->givePermissionTo($this->backOffice);
+
+    expect($admin->canBeImpersonated())->toBeFalse();
 });
