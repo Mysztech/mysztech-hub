@@ -89,6 +89,7 @@ class DiscountResource extends Resource
                                         if ($get('option') == DiscountOptionEnum::ToWholeOrder()->value) {
                                             return [DiscountTypeEnum::Percentage()->value => 'Percentage'];
                                         }
+
                                         return DiscountTypeEnum::toArray();
                                     })
                                     ->gridDirection(gridDirection: 'row')
@@ -97,11 +98,11 @@ class DiscountResource extends Resource
                                 TextInput::make('value')
                                     ->placeholder('0')
                                     ->required()
-                                    ->disabled(fn($get) => $get('type') == null)
-                                    ->suffix(fn($get) => $get('type') == DiscountTypeEnum::Percentage()->value ? '%' : false)
-                                    ->prefix(fn($get) => $get('type') == DiscountTypeEnum::Amount()->value ? 'RM' : false)
-                                    ->mask(fn($get) => $get('type') == DiscountTypeEnum::Amount()->value ? RawJs::make('$money($input)') : false)
-                                    ->stripCharacters(fn($get) => $get('type') == DiscountTypeEnum::Amount()->value ? ',' : false)
+                                    ->disabled(fn ($get) => $get('type') == null)
+                                    ->suffix(fn ($get) => $get('type') == DiscountTypeEnum::Percentage()->value ? '%' : false)
+                                    ->prefix(fn ($get) => $get('type') == DiscountTypeEnum::Amount()->value ? 'RM' : false)
+                                    ->mask(fn ($get) => $get('type') == DiscountTypeEnum::Amount()->value ? RawJs::make('$money($input)') : false)
+                                    ->stripCharacters(fn ($get) => $get('type') == DiscountTypeEnum::Amount()->value ? ',' : false)
                                     ->numeric(),
 
                                 DateTimePicker::make('valid_from')
@@ -111,7 +112,7 @@ class DiscountResource extends Resource
                                     // ->minDate(now())
                                     ->prefixIcon('heroicon-o-calendar')
                                     ->live(onBlur: true)
-                                    ->afterStateUpdated(fn($set) => $set('valid_to', null))
+                                    ->afterStateUpdated(fn ($set) => $set('valid_to', null))
                                     ->placeholder('Pick date')
                                     ->displayFormat('d/m/Y H:i'),
 
@@ -120,7 +121,7 @@ class DiscountResource extends Resource
                                     ->seconds(false)
                                     // ->native(false)
                                     ->required()
-                                    ->minDate(fn($get) => $get('valid_from'))
+                                    ->minDate(fn ($get) => $get('valid_from'))
                                     ->prefixIcon('heroicon-o-calendar')
                                     ->displayFormat('d/m/Y H:i'),
                             ]),
@@ -155,7 +156,7 @@ class DiscountResource extends Resource
                                             ->bulkToggleable()
                                             ->required()
                                             ->selectAllAction(
-                                                fn($action) => $action->label('Select all outlets'),
+                                                fn ($action) => $action->label('Select all outlets'),
                                             )->afterStateUpdated(function ($set, $component) {
                                                 $set('item_options', null);
 
@@ -183,7 +184,7 @@ class DiscountResource extends Resource
 
                 Section::make('Categories')
                     ->icon('fas-tags')
-                    ->visible(fn($get) => $get('option') == DiscountOptionEnum::ToSelectedCategories()->value)
+                    ->visible(fn ($get) => $get('option') == DiscountOptionEnum::ToSelectedCategories()->value)
                     ->collapsible()
                     ->columnSpanFull()
                     ->schema([
@@ -207,13 +208,13 @@ class DiscountResource extends Resource
                             ->bulkToggleable()
                             ->searchable()
                             ->selectAllAction(
-                                fn($action) => $action->label('Select all categories'),
+                                fn ($action) => $action->label('Select all categories'),
                             ),
                     ])->key('categorySection'),
 
                 Section::make('Items')
                     ->icon('fas-boxes')
-                    ->visible(fn($get) => $get('option') == DiscountOptionEnum::ToSelectedItems()->value)
+                    ->visible(fn ($get) => $get('option') == DiscountOptionEnum::ToSelectedItems()->value)
                     ->collapsible()
                     ->columnSpanFull()
                     ->schema([
@@ -233,14 +234,13 @@ class DiscountResource extends Resource
                             ->relationship(
                                 'items',
                                 'name',
-                                modifyQueryUsing: fn(Builder $query, $get) => $query->whereHas(
+                                modifyQueryUsing: fn (Builder $query, $get) => $query->whereHas(
                                     'outlets',
                                     function ($query) use ($get) {
                                         $query->whereIn('outlets.id', $get('outlet_options'));
                                     },
                                 )
                             )
-                            ->getOptionLabelFromRecordUsing(fn($record) => "{$record->name}")
                             ->gridDirection('row')
                             ->columnSpanFull()
                             ->columns(4)
@@ -266,7 +266,7 @@ class DiscountResource extends Resource
                 TextColumn::make('value')
                     ->alignCenter()
                     ->formatStateUsing(function ($state, $record) {
-                        return $record->type == DiscountTypeEnum::Amount() ? 'RM ' . number_format($state, 2) : (int) $state . '%';
+                        return $record->type == DiscountTypeEnum::Amount() ? 'RM '.number_format($state, 2) : (int) $state.'%';
                     }),
 
                 TextColumn::make('valid_from')
@@ -276,7 +276,7 @@ class DiscountResource extends Resource
                     ->dateTime('d/m/Y h:i'),
 
                 TextColumn::make('option')
-                    ->formatStateUsing(fn($state) => DiscountOptionEnum::from($state)->label),
+                    ->formatStateUsing(fn ($state) => DiscountOptionEnum::from($state)->label),
 
                 TextColumn::make('outlets.name')
                     ->wrap()
