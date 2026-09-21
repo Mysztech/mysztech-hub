@@ -69,6 +69,9 @@ class ErrorLogResource extends Resource
                     ->searchable()
                     ->formatStateUsing(fn (?string $state): string => static::summarize($state))
                     ->limit(50)
+                    ->copyable()
+                    ->copyableState(fn (ErrorLog $record): string => static::formatDescription($record->description))
+                    ->copyMessage('Error description copied')
                     ->tooltip(function (TextColumn $column): ?string {
                         $summary = static::summarize($column->getState());
                         if (strlen($summary) > 50) {
@@ -159,56 +162,11 @@ class ErrorLogResource extends Resource
                                 TextEntry::make('description')
                                     ->label('Error Description')
                                     ->columnSpanFull()
-                                    ->formatStateUsing(function ($state) {
-                                        if (empty($state)) {
-                                            return '<div style="background-color: #1e1e1e; color: #d4d4d4; padding: 1rem; border-radius: 0.5rem; font-family: monospace; font-size: 0.875rem;">N/A</div>';
-                                        }
-
-                                        $decoded = null;
-                                        $workingState = $state;
-
-                                        // Keep decoding until we get an array or can't decode anymore
-                                        // This handles multiple levels of JSON encoding
-                                        $maxAttempts = 5; // Prevent infinite loops
-                                        $attempts = 0;
-
-                                        while ($attempts < $maxAttempts) {
-                                            $attempts++;
-
-                                            // Try to decode the current state
-                                            $result = json_decode($workingState, true);
-
-                                            if (json_last_error() === JSON_ERROR_NONE) {
-                                                if (is_array($result)) {
-                                                    // Successfully decoded to an array - we're done!
-                                                    $decoded = $result;
-                                                    break;
-                                                } elseif (is_string($result)) {
-                                                    // Decoded to a string - it might be JSON-encoded again
-                                                    $workingState = $result;
-
-                                                    continue;
-                                                } else {
-                                                    // Decoded to something else (null, bool, number) - stop
-                                                    break;
-                                                }
-                                            } else {
-                                                // Failed to decode - stop trying
-                                                break;
-                                            }
-                                        }
-
-                                        // If we successfully decoded JSON, format it nicely
-                                        if (is_array($decoded)) {
-                                            // Format as pretty JSON
-                                            $formatted = json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-                                            $escaped = htmlspecialchars($formatted, ENT_QUOTES, 'UTF-8');
-
-                                            return '<div style="background-color: #1e1e1e; color: #d4d4d4; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-family: monospace; font-size: 0.875rem;">'.$escaped.'</div>';
-                                        }
-
-                                        // Return as-is if not valid JSON
-                                        $escaped = htmlspecialchars($state, ENT_QUOTES, 'UTF-8');
+                                    ->copyable()
+                                    ->copyableState(fn (ErrorLog $record): string => static::formatDescription($record->description))
+                                    ->copyMessage('Error description copied')
+                                    ->formatStateUsing(function (?string $state): string {
+                                        $escaped = htmlspecialchars(static::formatDescription($state) ?: 'N/A', ENT_QUOTES, 'UTF-8');
 
                                         return '<div style="background-color: #1e1e1e; color: #d4d4d4; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-family: monospace; font-size: 0.875rem;">'.$escaped.'</div>';
                                     })
@@ -266,6 +224,39 @@ class ErrorLogResource extends Resource
         }
 
         return (string) $description;
+    }
+
+    /**
+     * The full description as plain text: JSON (even when encoded several
+     * times over) is pretty-printed, anything else is returned untouched.
+     */
+    public static function formatDescription(?string $description): string
+    {
+        if (blank($description)) {
+            return '';
+        }
+
+        $working = $description;
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $result = json_decode($working, true);
+
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                break;
+            }
+
+            if (is_array($result)) {
+                return json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            }
+
+            if (! is_string($result)) {
+                break;
+            }
+
+            $working = $result;
+        }
+
+        return $description;
     }
 
     public static function getRelations(): array

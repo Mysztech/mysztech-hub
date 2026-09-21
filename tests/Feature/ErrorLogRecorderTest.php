@@ -149,3 +149,13 @@ it('shows the message rather than the raw JSON in the table summary', function (
         ->and(ErrorLogResource::summarize('{"code":42}'))->toBe('{"code":42}')
         ->and(ErrorLogResource::summarize(null))->toBe('');
 });
+
+it('copies the full description, pretty-printing JSON even when encoded twice', function () {
+    $json = json_encode(['message' => 'Server said no', 'path' => '/api/v1/sales']);
+    $pretty = json_encode(['message' => 'Server said no', 'path' => '/api/v1/sales'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+
+    expect(ErrorLogResource::formatDescription($json))->toBe($pretty)
+        ->and(ErrorLogResource::formatDescription(json_encode($json)))->toBe($pretty)
+        ->and(ErrorLogResource::formatDescription('Printer offline'))->toBe('Printer offline')
+        ->and(ErrorLogResource::formatDescription(null))->toBe('');
+});
