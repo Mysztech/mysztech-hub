@@ -8,7 +8,7 @@ use App\Filament\Exports\ShiftExporter;
 use App\Models\PosDevice;
 use App\Models\Staff;
 use App\Traits\HasDashboardFilter;
-use Filament\Actions\ExportAction;
+use App\Filament\Actions\ReportExportAction;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Dashboard\Concerns\HasFiltersAction;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -98,7 +98,7 @@ class Shifts extends BaseDashboard
                 appendLabel: [$this, 'appendLabel']
             ),
 
-            ExportAction::make()
+            ReportExportAction::make()
                 ->exporter(ShiftExporter::class)
                 ->label('Export')
                 ->icon('heroicon-o-document-arrow-down')

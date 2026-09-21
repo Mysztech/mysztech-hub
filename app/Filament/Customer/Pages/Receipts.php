@@ -8,7 +8,7 @@ use App\Filament\Customer\Widgets\ReceiptsStats;
 use App\Filament\Exports\ReceiptExporter;
 use App\Models\Receipt;
 use App\Traits\HasDashboardFilter;
-use Filament\Actions\ExportAction;
+use App\Filament\Actions\ReportExportAction;
 use Filament\Pages\Dashboard\Concerns\HasFiltersAction;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Illuminate\Contracts\Support\Htmlable;
@@ -50,7 +50,7 @@ class Receipts extends BaseDashboard
 
         return [
             ...$this->dashboardFilters(Receipt::class),
-            ExportAction::make()
+            ReportExportAction::make()
                 ->exporter(ReceiptExporter::class)
                 ->label('Export')
                 ->icon('heroicon-o-document-arrow-down')

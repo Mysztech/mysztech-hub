@@ -10,7 +10,7 @@ use App\Models\Staff;
 use App\Traits\HasDashboardFilter;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
-use Filament\Actions\ExportAction;
+use App\Filament\Actions\ReportExportAction;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Pages\Page;
@@ -64,7 +64,7 @@ class SalesByEmployee extends Page implements HasForms, HasTable
     {
         return [
             ...$this->dashboardFilters(Staff::class),
-            ExportAction::make()
+            ReportExportAction::make()
                 ->exporter(SalesByStaffExporter::class)
                 ->icon('heroicon-o-document-arrow-down')
                 ->color('primary')

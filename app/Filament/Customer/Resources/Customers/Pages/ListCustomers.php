@@ -6,7 +6,7 @@ use Filament\Actions\CreateAction;
 use App\Filament\Customer\Resources\Customers\CustomerResource;
 use App\Filament\Customer\Resources\Customers\Exports\CustomerExporter;
 use Filament\Actions;
-use Filament\Actions\ExportAction;
+use App\Filament\Actions\ReportExportAction;
 use Filament\Resources\Pages\ListRecords;
 
 class ListCustomers extends ListRecords
@@ -18,7 +18,7 @@ class ListCustomers extends ListRecords
         return [
             CreateAction::make()
                 ->icon('heroicon-o-plus'),
-            ExportAction::make()
+            ReportExportAction::make()
                 ->exporter(CustomerExporter::class)
                 ->icon('heroicon-o-document-arrow-down')
                 ->label('Export')

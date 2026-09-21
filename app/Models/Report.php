@@ -28,7 +28,9 @@ class Report extends Model
         'filename',
         'disk',
         'path',
+        'csv_path',
         'filters',
+        'payload',
         'total_rows',
         'error',
         'completed_at',
@@ -117,17 +119,35 @@ class Report extends Model
         return $this->hasFile() && Storage::disk($this->disk)->exists($this->path);
     }
 
+    /**
+     * Whether a CSV copy is kept next to the main file (data exports keep both XLSX and CSV).
+     */
+    public function hasCsv(): bool
+    {
+        return $this->status === ReportStatusEnum::Completed && filled($this->disk) && filled($this->csv_path);
+    }
+
+    public function csvExists(): bool
+    {
+        return $this->hasCsv() && Storage::disk($this->disk)->exists($this->csv_path);
+    }
+
+    /**
+     * Delete every file the report stored.
+     */
     public function deleteFile(): void
     {
-        if (blank($this->disk) || blank($this->path)) {
+        if (blank($this->disk)) {
             return;
         }
 
-        try {
-            Storage::disk($this->disk)->delete($this->path);
-        } catch (\Throwable $exception) {
-            // The report is going away regardless; a file that could not be removed is only logged.
-            report($exception);
+        foreach (array_filter([$this->path, $this->csv_path]) as $path) {
+            try {
+                Storage::disk($this->disk)->delete($path);
+            } catch (\Throwable $exception) {
+                // The report is going away regardless; a file that could not be removed is only logged.
+                report($exception);
+            }
         }
     }
 }

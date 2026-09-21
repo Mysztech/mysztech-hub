@@ -8,7 +8,7 @@ use App\Filament\Exports\SalesByItemExporter;
 use App\Models\Item;
 use App\Traits\HasDashboardFilter;
 use Carbon\Carbon;
-use Filament\Actions\ExportAction;
+use App\Filament\Actions\ReportExportAction;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Pages\Page;
@@ -51,7 +51,7 @@ class SalesByItem extends Page implements HasForms, HasTable
     {
         return [
             ...$this->dashboardFilters(Item::class),
-            ExportAction::make()
+            ReportExportAction::make()
                 ->exporter(SalesByItemExporter::class)
                 ->icon('heroicon-o-document-arrow-down')
                 ->color('primary')

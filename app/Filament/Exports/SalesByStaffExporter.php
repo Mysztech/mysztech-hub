@@ -17,7 +17,14 @@ class SalesByStaffExporter extends Exporter
 
     public static function modifyQuery(Builder $query): Builder
     {
-        $filterData = session()->get(SalesByEmployee::getSharedFiltersSessionKey());
+        return static::queryForFilters($query, session()->get(SalesByEmployee::getSharedFiltersSessionKey()));
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $filterData  the dashboard filters, from the page's session or the Create Report form
+     */
+    public static function queryForFilters(Builder $query, ?array $filterData): Builder
+    {
         return SalesByEmployee::generateQuery($filterData);
     }
 

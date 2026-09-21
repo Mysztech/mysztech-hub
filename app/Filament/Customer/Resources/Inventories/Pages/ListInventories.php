@@ -12,7 +12,7 @@ use App\Models\Inventory;
 use App\Models\Item;
 use App\Models\Supplier;
 use Filament\Actions\Action;
-use Filament\Actions\ExportAction;
+use App\Filament\Actions\ReportExportAction;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -32,7 +32,7 @@ class ListInventories extends ListRecords
     protected function getHeaderActions(): array
     {
         return [
-            ExportAction::make()
+            ReportExportAction::make()
                 ->exporter(InventoryExporter::class),
 
             Action::make('recalculateStock')

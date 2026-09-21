@@ -582,8 +582,8 @@ it('lets a role that can manage items open the Reports page instead of sending i
         ->toContain('filament.customer.resources.reports.index');
 });
 
-it('still keeps a role that cannot manage items out of the Reports page', function () {
-    $response = reportsRouteGuardResponse($this, [PermissionEnum::AccessBackOffice()->value, PermissionEnum::ViewSalesReport()->value]);
+it('still keeps a role that cannot start any export out of the Reports page', function () {
+    $response = reportsRouteGuardResponse($this, [PermissionEnum::AccessBackOffice()->value, PermissionEnum::ManageEmployee()->value]);
 
     expect($response->isRedirection())->toBeTrue();
 });

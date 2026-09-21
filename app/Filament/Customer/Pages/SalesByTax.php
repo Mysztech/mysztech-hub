@@ -9,7 +9,7 @@ use App\Filament\Customer\Widgets\SalesByTaxTable;
 use App\Filament\Exports\SalesByPaymentTypeExporter;
 use App\Filament\Exports\SalesByTaxExporter;
 use App\Traits\HasDashboardFilter;
-use Filament\Actions\ExportAction;
+use App\Filament\Actions\ReportExportAction;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersAction;
 use Illuminate\Contracts\Support\Htmlable;
@@ -53,7 +53,7 @@ class SalesByTax extends BaseDashboard
 
         return [
             ...$this->dashboardFilters(Receipt::class),
-            ExportAction::make()
+            ReportExportAction::make()
                 ->exporter(SalesByTaxExporter::class)
                 ->options(function () {
                     // Get current filter data when export is triggered

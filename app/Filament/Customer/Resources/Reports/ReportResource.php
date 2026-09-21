@@ -5,8 +5,8 @@ namespace App\Filament\Customer\Resources\Reports;
 use App\Enums\ReportStatusEnum;
 use App\Enums\ReportTypeEnum;
 use App\Filament\Customer\Resources\Reports\Pages\ListReports;
-use App\Models\Item;
 use App\Models\Report;
+use App\Services\Reports\DataExport;
 use App\Services\Reports\ItemsExport;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Every generated report (currently items exports) is kept here so it can be downloaded again later.
+ * Every generated report (the items export and the data exports of the sales, customer and inventory
+ * pages) is kept here so it can be downloaded again later.
  */
 class ReportResource extends Resource
 {
@@ -34,16 +35,33 @@ class ReportResource extends Resource
 
     protected static ?string $slug = 'reports';
 
+    /**
+     * The permissions that let a user start an export somewhere in the panel: items, the sales pages
+     * (sales, receipts, shifts), customers and inventory. Keep config/permission-routes.php in step,
+     * since its route guard sends anyone else away from this page.
+     *
+     * @return array<int, string>
+     */
+    public static function exportPermissions(): array
+    {
+        return collect(ReportTypeEnum::cases())
+            ->map(fn (ReportTypeEnum $type): string => $type->permission())
+            ->unique()
+            ->values()
+            ->all();
+    }
+
     public static function canAccess(): bool
     {
-        // Reports are the exports of item data, so they follow who may manage items (the same rule
-        // as the item import); each user only ever sees the reports they generated themselves.
-        return (bool) Auth::user()?->can('create', Item::class);
+        // Anyone who can start an export can open the page their reports land on; each user only
+        // ever sees the reports they generated themselves.
+        return (bool) Auth::user()?->hasAnyPermission(static::exportPermissions());
     }
 
     public static function canCreate(): bool
     {
-        // Reports are generated from the page that owns the data (e.g. Items), never created here.
+        // There is no create page: a report is made with the Create New Report action on the list,
+        // or with the Export button on the page that owns the data.
         return false;
     }
 
@@ -80,7 +98,7 @@ class ReportResource extends Resource
             ->poll(fn (): ?string => static::hasActiveReports() ? '3s' : null)
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No reports yet')
-            ->emptyStateDescription('Reports you generate, such as an items export from the Items page, are kept here so you can download them again.')
+            ->emptyStateDescription('Use Create New Report to make one. Reports, and exports started from the other pages, are kept here so you can download them again.')
             ->columns([
                 TextColumn::make('created_at')
                     ->label('Requested')
@@ -112,26 +130,22 @@ class ReportResource extends Resource
             ])
             ->recordActions([
                 Action::make('download')
-                    ->label('Download')
+                    ->label(fn (Report $record): string => 'Download '.strtoupper(pathinfo((string) $record->path, PATHINFO_EXTENSION)))
                     ->icon('heroicon-o-arrow-down-tray')
                     ->visible(fn (Report $record): bool => $record->hasFile())
-                    ->action(function (Report $record): ?StreamedResponse {
-                        if (! $record->fileExists()) {
-                            Notification::make()
-                                ->title('File not available')
-                                ->body('This report\'s file is no longer in storage. Regenerate it to get a new one.')
-                                ->danger()
-                                ->send();
+                    ->action(fn (Report $record): ?StreamedResponse => static::download($record, $record->path, $record->filename)),
 
-                            return null;
-                        }
-
-                        return Storage::disk($record->disk)->download(
-                            $record->path,
-                            $record->filename,
-                            ['Content-Type' => 'text/csv; charset=UTF-8'],
-                        );
-                    }),
+                // Data exports keep a CSV next to the XLSX, as Filament's exports offered both.
+                Action::make('downloadCsv')
+                    ->label('Download CSV')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->color('gray')
+                    ->visible(fn (Report $record): bool => $record->hasCsv())
+                    ->action(fn (Report $record): ?StreamedResponse => static::download(
+                        $record,
+                        $record->csv_path,
+                        pathinfo((string) $record->filename, PATHINFO_FILENAME).'.csv',
+                    )),
 
                 Action::make('regenerate')
                     ->label('Regenerate')
@@ -153,7 +167,9 @@ class ReportResource extends Resource
                             return;
                         }
 
-                        ItemsExport::request(Auth::user(), $record->filters ?? []);
+                        $record->type->isDataExport()
+                            ? DataExport::regenerate($record, Auth::user())
+                            : ItemsExport::request(Auth::user(), $record->filters ?? []);
 
                         Notification::make()
                             ->title('Report is being generated')
@@ -166,6 +182,27 @@ class ReportResource extends Resource
                     ->modalDescription('The report and its file are deleted permanently.')
                     ->visible(fn (Report $record): bool => ! $record->isGenerating()),
             ]);
+    }
+
+    /**
+     * Stream one of the report's stored files to the browser, or say it is gone. Checked once per
+     * download rather than per row of the list, since on a bucket it is a request.
+     */
+    private static function download(Report $record, string $path, string $filename): ?StreamedResponse
+    {
+        $disk = Storage::disk($record->disk);
+
+        if (! $disk->exists($path)) {
+            Notification::make()
+                ->title('File not available')
+                ->body('This report\'s file is no longer in storage. Regenerate it to get a new one.')
+                ->danger()
+                ->send();
+
+            return null;
+        }
+
+        return $disk->download($path, $filename);
     }
 
     public static function getPages(): array

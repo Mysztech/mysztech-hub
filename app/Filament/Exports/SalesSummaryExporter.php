@@ -82,7 +82,8 @@ class SalesSummaryExporter extends Exporter
             return $this->dailyTotals;
         }
 
-        $filterData = session()->get(SalesSummary::getSharedFiltersSessionKey(), []);
+        // Passed in with the export's options: this runs in a queue worker, which has no session.
+        $filterData = $this->options['filterData'] ?? session()->get(SalesSummary::getSharedFiltersSessionKey(), []);
 
         $rows = static::applyFilters(Receipt::query(), $filterData)
             ->selectRaw('DATE(created_at) as summary_date')
@@ -128,7 +129,15 @@ class SalesSummaryExporter extends Exporter
 
     public static function modifyQuery(Builder $query): Builder
     {
-        $filterData = session()->get(SalesSummary::getSharedFiltersSessionKey(), []);
+        return static::queryForFilters($query, session()->get(SalesSummary::getSharedFiltersSessionKey(), []));
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $filterData  the dashboard filters, from the page's session or the Create Report form
+     */
+    public static function queryForFilters(Builder $query, ?array $filterData): Builder
+    {
+        $filterData ??= [];
 
         $query = static::applyFilters($query, $filterData);
 

@@ -15,8 +15,14 @@ class SalesByOutletExporter extends Exporter
 
     public static function modifyQuery(Builder $query): Builder
     {
-        $filterData = session()->get(SalesByOutlet::getSharedFiltersSessionKey());
+        return static::queryForFilters($query, session()->get(SalesByOutlet::getSharedFiltersSessionKey()));
+    }
 
+    /**
+     * @param  array<string, mixed>|null  $filterData  the dashboard filters, from the page's session or the Create Report form
+     */
+    public static function queryForFilters(Builder $query, ?array $filterData): Builder
+    {
         return SalesByOutlet::generateQuery($filterData);
     }
 
