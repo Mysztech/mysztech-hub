@@ -35,7 +35,7 @@ class RecalculateInventoryStockJob implements ShouldQueue
 
         Artisan::call('inventory:recalculate-quantities', [
             '--fix-transactions' => true,
-            '--limit' => 0,
+            '--limit' => 500,
         ]);
 
         Notification::make()
