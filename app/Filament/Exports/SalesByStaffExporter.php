@@ -15,13 +15,8 @@ class SalesByStaffExporter extends Exporter
 {
     protected static ?string $model = Staff::class;
 
-    public static function modifyQuery(Builder $query): Builder
-    {
-        return static::queryForFilters($query, session()->get(SalesByEmployee::getSharedFiltersSessionKey()));
-    }
-
     /**
-     * @param  array<string, mixed>|null  $filterData  the dashboard filters, from the page's session or the Create Report form
+     * @param  array<string, mixed>|null  $filterData  the dashboard filters chosen in the Create New Report form
      */
     public static function queryForFilters(Builder $query, ?array $filterData): Builder
     {

@@ -3,7 +3,6 @@
 namespace App\Filament\Exports;
 
 use App\Enums\CashManagementTypeEnum;
-use App\Filament\Customer\Pages\Shifts;
 use App\Filament\Customer\Widgets\ShiftsListTable;
 use App\Models\Shift;
 use Carbon\Carbon;
@@ -16,13 +15,8 @@ class ShiftExporter extends Exporter
 {
     protected static ?string $model = Shift::class;
 
-    public static function modifyQuery(Builder $query): Builder
-    {
-        return static::queryForFilters($query, session()->get(Shifts::getSharedFiltersSessionKey()));
-    }
-
     /**
-     * @param  array<string, mixed>|null  $filterData  the dashboard filters, from the page's session or the Create Report form
+     * @param  array<string, mixed>|null  $filterData  the dashboard filters chosen in the Create New Report form
      */
     public static function queryForFilters(Builder $query, ?array $filterData): Builder
     {

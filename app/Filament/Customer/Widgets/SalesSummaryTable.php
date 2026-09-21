@@ -3,11 +3,8 @@
 namespace App\Filament\Customer\Widgets;
 
 use App\Enums\ReceiptStatusEnum;
-use App\Filament\Exports\SalesSummaryExporter;
 use App\Models\Receipt;
 use Carbon\Carbon;
-use App\Filament\Actions\ReportExportAction;
-use App\Filament\Customer\Pages\SalesSummary;
 use Filament\Tables\Columns\Summarizers\Count;
 use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
@@ -199,16 +196,6 @@ class SalesSummaryTable extends BaseWidget
                             thousandsSeparator: ',',
                         )->label(''),
                     ]),
-            ])
-            ->toolbarActions([
-                ReportExportAction::make()
-                    ->exporter(SalesSummaryExporter::class)
-                    // The daily totals are worked out while the file is written, in a queue worker with no session.
-                    ->options(fn (): array => ['filterData' => session()->get(SalesSummary::getSharedFiltersSessionKey(), [])])
-                    ->icon('heroicon-o-document-arrow-down')
-                    ->color('primary')
-                    ->label('Export')
-                    ->maxRows(100000),
             ]);
     }
 }

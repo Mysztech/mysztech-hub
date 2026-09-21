@@ -118,7 +118,7 @@ class ReportFilterForm
                 ->native(false)
                 ->placeholder('All outlets'),
 
-            static::note('The file uses the items import template layout, so it can be edited and uploaded again with Import Items.'),
+            static::note('One row per item, or one row per variant, in the same layout as the import template. To update items in bulk, edit the file and upload it with Import Items, ticking "Update existing items". Items are matched by SKU, then barcode, then name, so give an item a SKU or barcode before renaming it in the file. Importing only adds or updates outlets, taxes, modifiers and variants; it never removes them.'),
         ];
     }
 

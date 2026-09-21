@@ -4,12 +4,10 @@ namespace App\Filament\Customer\Pages;
 
 use App\Enums\PermissionEnum;
 use App\Enums\ReceiptStatusEnum;
-use App\Filament\Exports\SalesByOutletExporter;
 use App\Models\Outlet;
 use App\Models\Receipt;
 use App\Traits\HasDashboardFilter;
 use Carbon\Carbon;
-use App\Filament\Actions\ReportExportAction;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Pages\Page;
@@ -57,12 +55,6 @@ class SalesByOutlet extends Page implements HasForms, HasTable
     {
         return [
             ...$this->dashboardFilters(Outlet::class),
-            ReportExportAction::make()
-                ->exporter(SalesByOutletExporter::class)
-                ->icon('heroicon-o-document-arrow-down')
-                ->color('primary')
-                ->label('Export')
-                ->maxRows(100000),
         ];
     }
 

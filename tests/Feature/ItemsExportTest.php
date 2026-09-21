@@ -529,28 +529,42 @@ it('does not offer reports to someone who may not manage items', function () {
     expect(ReportResource::canAccess())->toBeFalse();
 });
 
-it('starts an export from the items page, and refuses a second one while it is still generating', function () {
+it('creates an items export from the Create New Report form, and refuses a second one while it is still generating', function () {
     itemsExportOpenReportsPanel($this);
     Queue::fake();
 
     Livewire::actingAs($this->user)
-        ->test(ListItems::class)
-        ->assertActionVisible('exportItems')
-        ->callAction('exportItems', ['category_ids' => [$this->foodId], 'outlet_ids' => []])
+        ->test(ListReports::class)
+        ->assertActionVisible('createReport')
+        ->callAction('createReport', [
+            'type' => 'items_export',
+            'filters' => ['items_export' => ['category_ids' => [$this->foodId], 'outlet_ids' => []]],
+        ])
         ->assertHasNoActionErrors()
-        ->assertRedirect();
+        ->assertNotified('Report is being generated');
 
     $report = Report::withoutGlobalScopes()->sole();
 
-    expect($report->status)->toBe(ReportStatusEnum::Generating)
+    expect($report->type)->toBe(ReportTypeEnum::ItemsExport)
+        ->and($report->status)->toBe(ReportStatusEnum::Generating)
         ->and($report->filters['category_ids'])->toBe([$this->foodId]);
 
     Livewire::actingAs($this->user)
-        ->test(ListItems::class)
-        ->callAction('exportItems', ['category_ids' => [], 'outlet_ids' => []]);
+        ->test(ListReports::class)
+        ->callAction('createReport', ['type' => 'items_export'])
+        ->assertNotified('Cannot create this report');
 
     expect(Report::withoutGlobalScopes()->count())->toBe(1);
     Queue::assertPushed(GenerateItemsExportReport::class, 1);
+});
+
+it('no longer offers an export on the items page, which points to Reports for editing existing items', function () {
+    itemsExportOpenReportsPanel($this);
+
+    Livewire::actingAs($this->user)
+        ->test(ListItems::class)
+        ->assertActionDoesNotExist('exportItems')
+        ->assertActionExists('import');
 });
 
 /**

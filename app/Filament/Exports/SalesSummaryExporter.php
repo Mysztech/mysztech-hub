@@ -3,7 +3,6 @@
 namespace App\Filament\Exports;
 
 use App\Enums\ReceiptStatusEnum;
-use App\Filament\Customer\Pages\SalesSummary;
 use App\Models\Receipt;
 use Carbon\Carbon;
 use Filament\Actions\Exports\ExportColumn;
@@ -83,7 +82,7 @@ class SalesSummaryExporter extends Exporter
         }
 
         // Passed in with the export's options: this runs in a queue worker, which has no session.
-        $filterData = $this->options['filterData'] ?? session()->get(SalesSummary::getSharedFiltersSessionKey(), []);
+        $filterData = $this->options['filterData'] ?? [];
 
         $rows = static::applyFilters(Receipt::query(), $filterData)
             ->selectRaw('DATE(created_at) as summary_date')
@@ -127,13 +126,8 @@ class SalesSummaryExporter extends Exporter
         return (float) ($this->getDailyTotals()[$date][$field] ?? 0);
     }
 
-    public static function modifyQuery(Builder $query): Builder
-    {
-        return static::queryForFilters($query, session()->get(SalesSummary::getSharedFiltersSessionKey(), []));
-    }
-
     /**
-     * @param  array<string, mixed>|null  $filterData  the dashboard filters, from the page's session or the Create Report form
+     * @param  array<string, mixed>|null  $filterData  the dashboard filters chosen in the Create New Report form
      */
     public static function queryForFilters(Builder $query, ?array $filterData): Builder
     {

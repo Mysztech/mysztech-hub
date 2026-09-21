@@ -2,7 +2,6 @@
 
 namespace App\Filament\Exports;
 
-use App\Filament\Customer\Pages\SalesByTax;
 use App\Filament\Customer\Widgets\SalesByTaxTable;
 use App\Helper;
 use App\Models\Item;
@@ -25,13 +24,8 @@ class SalesByTaxExporter extends Exporter
 {
     protected static ?string $model = TaxSummary::class;
 
-    public static function modifyQuery(Builder $query): Builder
-    {
-        return static::queryForFilters($query, session()->get(SalesByTax::getSharedFiltersSessionKey()));
-    }
-
     /**
-     * @param  array<string, mixed>|null  $filterData  the dashboard filters, from the page's session or the Create Report form
+     * @param  array<string, mixed>|null  $filterData  the dashboard filters chosen in the Create New Report form
      */
     public static function queryForFilters(Builder $query, ?array $filterData): Builder
     {

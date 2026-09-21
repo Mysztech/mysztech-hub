@@ -20,8 +20,8 @@ use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Every generated report (the items export and the data exports of the sales, customer and inventory
- * pages) is kept here so it can be downloaded again later.
+ * The one place to export data: every report (the items export and the sales, receipt, shift, customer
+ * and inventory exports) is made with Create New Report and kept here so it can be downloaded again later.
  */
 class ReportResource extends Resource
 {
@@ -60,8 +60,8 @@ class ReportResource extends Resource
 
     public static function canCreate(): bool
     {
-        // There is no create page: a report is made with the Create New Report action on the list,
-        // or with the Export button on the page that owns the data.
+        // There is no create page: every report, and so every export in the panel, is made with the
+        // Create New Report action on the list.
         return false;
     }
 
@@ -98,7 +98,7 @@ class ReportResource extends Resource
             ->poll(fn (): ?string => static::hasActiveReports() ? '3s' : null)
             ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No reports yet')
-            ->emptyStateDescription('Use Create New Report to make one. Reports, and exports started from the other pages, are kept here so you can download them again.')
+            ->emptyStateDescription('Use Create New Report to export data. Every report is kept here so you can download it again.')
             ->columns([
                 TextColumn::make('created_at')
                     ->label('Requested')

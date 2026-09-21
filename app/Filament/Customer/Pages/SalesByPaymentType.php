@@ -3,8 +3,6 @@
 namespace App\Filament\Customer\Pages;
 
 use App\Enums\PermissionEnum;
-use App\Filament\Actions\ReportExportAction;
-use App\Filament\Exports\SalesByPaymentTypeExporter;
 use App\Models\Receipt;
 use App\Filament\Customer\Widgets\SalesByPaymentTypeTable;
 use App\Traits\HasDashboardFilter;
@@ -52,13 +50,6 @@ class SalesByPaymentType extends BaseDashboard
     {
         return [
             ...$this->dashboardFilters(Receipt::class),
-            ReportExportAction::make()
-                ->exporter(SalesByPaymentTypeExporter::class)
-                ->options(fn (): array => ['filterData' => $this->filters ?? []])
-                ->icon('heroicon-o-document-arrow-down')
-                ->color('primary')
-                ->label('Export')
-                ->maxRows(100000),
         ];
     }
 

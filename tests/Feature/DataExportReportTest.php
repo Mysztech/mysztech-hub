@@ -31,6 +31,7 @@ use App\Services\Reports\ReportRequestException;
 use Filament\Actions\Exports\Models\Export;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -125,39 +126,17 @@ afterEach(function () {
 });
 
 /**
- * The modal's column picker for the customers export: only these columns are switched on.
- *
- * @param  array<string, string>  $enabled  column => header
- * @return array<string, array<string, mixed>>
+ * Create the customers report from the Create New Report form as the logged-in user, with the queue
+ * faked so the job has not run yet.
  */
-function customerColumnPicker(array $enabled): array
+function createCustomerReportQueued(object $test): Report
 {
-    $picker = [];
+    Queue::fake();
 
-    foreach (CustomerExporter::getVisibleColumns() as $column) {
-        $picker[$column->getName()] = [
-            'isEnabled' => array_key_exists($column->getName(), $enabled),
-            'label' => $enabled[$column->getName()] ?? $column->getLabel(),
-        ];
-    }
-
-    return ['columnMap' => $picker];
-}
-
-/**
- * Click Export on the customers page as the logged-in user and return the report it stored.
- *
- * @param  array<string, string>  $columns
- */
-function clickCustomerExport(object $test, array $columns = ['name' => 'Customer name', 'email' => 'Email'], ?string $search = null): Report
-{
-    $page = Livewire::actingAs($test->user)->test(ListCustomers::class);
-
-    if ($search !== null) {
-        $page->searchTable($search);
-    }
-
-    $page->callAction('export', customerColumnPicker($columns))->assertHasNoActionErrors();
+    Livewire::actingAs($test->user)
+        ->test(ListReports::class)
+        ->callAction('createReport', ['type' => 'customers'])
+        ->assertHasNoActionErrors();
 
     return Report::withoutGlobalScopes()->latest('id')->firstOrFail();
 }
@@ -241,10 +220,8 @@ it('lets someone who can only manage customers open the Reports page their expor
     expect(ReportResource::canAccess())->toBeFalse();
 });
 
-it('stores the export as a report with the chosen columns instead of using Filament\'s export queue', function () {
-    Queue::fake();
-
-    $report = clickCustomerExport($this);
+it('stores the export as a report instead of using Filament\'s export queue', function () {
+    $report = createCustomerReportQueued($this);
 
     Queue::assertPushed(GenerateDataExportReport::class, fn ($job) => $job->reportId === $report->getKey());
 
@@ -252,7 +229,8 @@ it('stores the export as a report with the chosen columns instead of using Filam
         ->and($report->status)->toBe(ReportStatusEnum::Generating)
         ->and($report->company_id)->toBe($this->companyId)
         ->and($report->user_id)->toBe($this->user->id)
-        ->and($report->filters['column_map'])->toBe(['name' => 'Customer name', 'email' => 'Email'])
+        ->and($report->filters['column_map']['name'])->toBe('Name')
+        ->and($report->filters['column_map']['email'])->toBe('Email')
         ->and($report->filters['total_rows'])->toBe(3)
         ->and($report->payload)->not->toBeNull()
         ->and($report->filename)->toStartWith("customer-list-{$report->getKey()}-")->toEndWith('.xlsx')
@@ -260,7 +238,7 @@ it('stores the export as a report with the chosen columns instead of using Filam
 });
 
 it('writes the XLSX and CSV as the user who asked, so only their company\'s rows are in them', function () {
-    $report = runExportJob(clickCustomerExportQueued($this));
+    $report = runExportJob(createCustomerReportQueued($this));
 
     expect($report->status)->toBe(ReportStatusEnum::Completed)
         ->and($report->total_rows)->toBe(3)
@@ -271,48 +249,40 @@ it('writes the XLSX and CSV as the user who asked, so only their company\'s rows
         ->and($report->csv_path)->toEndWith('.csv');
 
     $csv = Storage::disk('local')->get($report->csv_path);
-    $xlsx = xlsxRows(Storage::disk('local')->get($report->path));
+    $rows = csvRows($csv);
 
     expect($csv)->toStartWith("\xEF\xBB\xBF")
-        ->and(csvRows($csv))->toBe([
-            ['Customer name', 'Email'],
-            ['Alice', 'alice@example.test'],
-            ['Bob', 'bob@example.test'],
-            ['Carol', 'carol@example.test'],
-        ])
-        ->and($xlsx)->toBe(csvRows($csv))
+        ->and(array_slice($rows[0], 0, 2))->toBe(['Name', 'Email'])
+        ->and(collect($rows)->pluck(0)->all())->toBe(['Name', 'Alice', 'Bob', 'Carol'])
+        ->and(collect($rows)->pluck(1)->all())->toBe(['Email', 'alice@example.test', 'bob@example.test', 'carol@example.test'])
+        ->and(xlsxRows(Storage::disk('local')->get($report->path)))->toBe($rows)
         ->and($csv)->not->toContain('Mallory');
 });
 
-/**
- * The customers export, clicked with the queue faked so the job has not run yet.
- */
-function clickCustomerExportQueued(object $test, array $columns = ['name' => 'Customer name', 'email' => 'Email'], ?string $search = null): Report
-{
-    Queue::fake();
+it('has no Export button on any page: the Reports page is the only place to export', function () {
+    Livewire::actingAs($this->user)->test(ListCustomers::class)->assertActionDoesNotExist('export');
 
-    return clickCustomerExport($test, $columns, $search);
-}
+    $offenders = collect(File::allFiles(app_path('Filament')))
+        ->filter(fn (SplFileInfo $file): bool => $file->getExtension() === 'php'
+            && preg_match('/\b(ExportAction|ExportBulkAction)\b/', file_get_contents($file->getPathname())) === 1)
+        ->map(fn (SplFileInfo $file): string => $file->getFilename())
+        ->values()
+        ->all();
 
-it('keeps the table\'s search when the export is clicked', function () {
-    $report = runExportJob(clickCustomerExportQueued($this, ['name' => 'Name'], search: 'Bob'));
-
-    expect(csvRows(Storage::disk('local')->get($report->csv_path)))->toBe([['Name'], ['Bob']])
-        ->and($report->filters['total_rows'])->toBe(1);
+    expect($offenders)->toBe([]);
 });
 
 it('keeps the export logged out and the previous user logged in around the job', function () {
-    $report = clickCustomerExportQueued($this);
+    $report = createCustomerReportQueued($this);
 
     (new GenerateDataExportReport($report->getKey()))->handle();
 
     expect(auth()->user()->id)->toBe($this->user->id);
 });
 
-it('regenerates a report from the Reports page with the same columns and filters but current data', function () {
-    $first = runExportJob(clickCustomerExportQueued($this, ['name' => 'Name'], search: 'Alice'));
+it('regenerates a report from the Reports page with the same columns and query but current data', function () {
+    $first = runExportJob(createCustomerReportQueued($this));
 
-    Customer::forceCreate(['company_id' => $this->companyId, 'name' => 'Alice Two', 'email' => 'alice.two@example.test']);
     Customer::forceCreate(['company_id' => $this->companyId, 'name' => 'Dana', 'email' => 'dana@example.test']);
 
     Queue::fake();
@@ -326,17 +296,16 @@ it('regenerates a report from the Reports page with the same columns and filters
 
     expect($second->getKey())->not->toBe($first->getKey())
         ->and($second->payload)->toBe($first->payload)
-        ->and($second->filters['column_map'])->toBe($first->filters['column_map']);
+        ->and($second->filters['column_map'])->toBe($first->filters['column_map'])
+        ->and($second->filters['total_rows'])->toBe(4);
 
     $second = runExportJob($second);
 
-    // The search ("Alice") is replayed, so the new Alice Two is in it and Dana, who does not match, is not.
-    expect(collect(csvRows(Storage::disk('local')->get($second->csv_path)))->flatten()->all())
-        ->toBe(['Name', 'Alice', 'Alice Two']);
+    expect(collect(csvRows(Storage::disk('local')->get($second->csv_path)))->pluck(0)->all())
+        ->toBe(['Name', 'Alice', 'Bob', 'Carol', 'Dana']);
 });
-
 it('lets the user download the XLSX and the CSV from the Reports page, and deleting removes both files', function () {
-    $report = runExportJob(clickCustomerExportQueued($this));
+    $report = runExportJob(createCustomerReportQueued($this));
 
     Livewire::actingAs($this->user)
         ->test(ListReports::class)
@@ -357,7 +326,7 @@ it('lets the user download the XLSX and the CSV from the Reports page, and delet
 });
 
 it('marks the report failed when the stored query cannot be replayed', function () {
-    $report = clickCustomerExportQueued($this);
+    $report = createCustomerReportQueued($this);
     $report->update(['payload' => 'not a serialized query']);
 
     $job = new GenerateDataExportReport($report->getKey());
@@ -395,7 +364,7 @@ it('formats the payment type export like the old hand-written CSV did', function
 });
 
 it('names the file like Filament named its own exports', function () {
-    $report = clickCustomerExportQueued($this);
+    $report = createCustomerReportQueued($this);
 
     expect(DataExportWriter::baseFileName($report))->toStartWith("customer-list-{$report->getKey()}-");
 });
