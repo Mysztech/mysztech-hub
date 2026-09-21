@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Companies\RelationManagers;
 
 use App\Enums\RoleEnum;
+use App\Filament\Actions\ImpersonateCustomer;
 use App\Filament\Components\OtpInput;
 use App\Models\RoleGroup;
 use App\Models\Staff;
@@ -11,7 +12,6 @@ use App\Support\DeletionImpact;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
-use Filament\Facades\Filament;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -22,7 +22,6 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Hash;
-use STS\FilamentImpersonate\Actions\Impersonate;
 
 class StaffsRelationManager extends RelationManager
 {
@@ -147,11 +146,8 @@ class StaffsRelationManager extends RelationManager
             ])
             ->recordActions([
                 // The row is a Staff, not the authenticatable: sign in as its user on the customer panel's guard.
-                Impersonate::make()
-                    ->impersonateRecord(fn (Staff $record): ?User => $record->user)
-                    ->guard('web')
-                    ->redirectTo(fn (): string => Filament::getPanel('customer')->getUrl())
-                    ->withoutSpa(),
+                ImpersonateCustomer::make()
+                    ->impersonateRecord(fn (Staff $record): ?User => $record->user),
                 EditAction::make()
                     ->after(function ($record, $data) {
                         $roles = RoleGroup::find($data['role_group_id'])->roles;

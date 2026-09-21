@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Users\Pages;
 
+use App\Filament\Actions\ImpersonateCustomer;
 use App\Filament\Admin\Resources\Users\UserResource;
 use App\Support\DeletionImpact;
 use Filament\Actions\DeleteAction;
@@ -14,6 +15,7 @@ class EditUser extends EditRecord
     protected function getHeaderActions(): array
     {
         return [
+            ImpersonateCustomer::make()->record($this->getRecord()),
             DeleteAction::make()
                 ->modalContent(fn ($record) => DeletionImpact::view($record, [
                     'g0' => [
