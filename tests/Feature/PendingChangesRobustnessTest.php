@@ -118,6 +118,56 @@ test('a PHP error in one change does not abort the rest of the batch', function 
         ->and($payload['data']['errors'][0]['error'])->toContain('outlets() on null');
 });
 
+test('a create that loses a race on the primary key is applied over the row that won', function () {
+    Schema::dropIfExists('racy_creates');
+    Schema::create('racy_creates', function (Blueprint $table) {
+        $table->string('id')->primary();
+        $table->integer('sort')->default(0);
+        $table->timestamps();
+    });
+
+    // Another request commits the same create between our lookup and our insert
+    DB::table('racy_creates')->insert(['id' => 'row-1', 'sort' => 1]);
+
+    $modelClass = get_class(new class extends Model
+    {
+        protected $table = 'racy_creates';
+
+        protected $guarded = [];
+
+        public $incrementing = false;
+
+        protected $keyType = 'string';
+
+        public static int $lookups = 0;
+
+        public static function findExistingForCreate($data, $modelId = null)
+        {
+            // The first lookup runs before the other request commits, so it misses
+            return self::$lookups++ === 0
+                ? null
+                : self::withoutGlobalScopes()->where('id', $modelId)->first();
+        }
+    });
+    $modelClass::$lookups = 0;
+
+    $service = new class extends PendingChangesService
+    {
+        public function create(string $modelClass, array $data, string $modelId)
+        {
+            return DB::transaction(fn () => $this->handleCreate($modelClass, $data, $modelId));
+        }
+    };
+
+    $model = $service->create($modelClass, ['sort' => 9], 'row-1');
+
+    expect($model->id)->toBe('row-1')
+        ->and(DB::table('racy_creates')->count())->toBe(1)
+        ->and((int) DB::table('racy_creates')->where('id', 'row-1')->value('sort'))->toBe(9);
+
+    Schema::dropIfExists('racy_creates');
+});
+
 test('an InventoryOutlet pivot can be reloaded with fresh() by its composite key', function () {
     Schema::dropIfExists('inventory_outlet');
     Schema::create('inventory_outlet', function (Blueprint $table) {

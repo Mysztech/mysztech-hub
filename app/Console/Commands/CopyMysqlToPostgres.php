@@ -297,7 +297,8 @@ class CopyMysqlToPostgres extends Command
      * the target column's actual type rather than hardcoded per table:
      *
      *  - MySQL's zero-date ('0000-00-00...') has no PostgreSQL equivalent.
-     *  - A json/jsonb target column rejects '' — this is the same class of
+     *  - A boolean target column rejects MySQL's tinyint(1) 0/1 integers.
+     *  - A json/jsonb target column rejects ''— this is the same class of
      *    bug found in notifications.data (source was plain text, could in
      *    principle hold ''); handled generally rather than as a special case.
      *  - print_receipt_cache.status is the one genuine one-off: MySQL's
@@ -334,6 +335,14 @@ class CopyMysqlToPostgres extends Command
             if (is_string($value) && str_starts_with($value, '0000-00-00')
                 && in_array($type, ['date', 'timestamp without time zone', 'timestamp with time zone'], true)) {
                 $row[$column] = null;
+
+                continue;
+            }
+
+            // MySQL stores booleans as tinyint(1) and returns 0/1; PostgreSQL
+            // will not implicitly cast an integer parameter to boolean.
+            if ($type === 'boolean' && (is_int($value) || (is_string($value) && is_numeric($value)))) {
+                $row[$column] = (int) $value !== 0;
 
                 continue;
             }
