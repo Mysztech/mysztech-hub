@@ -4,6 +4,9 @@ namespace App\Providers;
 
 use App\Database\PostgresConnection;
 use App\Http\Responses\LogoutResponse;
+use App\Listeners\UpdateImportProcessingStatus;
+use Filament\Actions\Imports\Events\ImportCompleted;
+use Filament\Actions\Imports\Events\ImportStarted;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as ContractsLogoutResponse;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
@@ -16,6 +19,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
 use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -74,6 +78,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('viewApiDocs', function (User $user) {
             return true;
         });
+
+        // Keep imports.processing_status in step with Filament's queued import lifecycle.
+        Event::listen(ImportStarted::class, [UpdateImportProcessingStatus::class, 'handleStarted']);
+        Event::listen(ImportCompleted::class, [UpdateImportProcessingStatus::class, 'handleCompleted']);
 
         Table::configureUsing(fn (Table $table) => $table->defaultDateDisplayFormat('d/m/Y'));
 

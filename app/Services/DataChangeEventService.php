@@ -49,6 +49,11 @@ class DataChangeEventService
         }
     }
 
+    public static function isSuppressed(): bool
+    {
+        return self::$suppressed;
+    }
+
     /**
      * Dispatch data change event if user is authenticated.
      *
