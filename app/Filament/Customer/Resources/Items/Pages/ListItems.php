@@ -54,7 +54,8 @@ class ListItems extends ListRecords
                 ->modalSubmitActionLabel('Import')
                 ->successNotificationTitle('Import Started')
                 ->failureNotificationTitle('Import Failed')
-                ->visible(fn (): bool => Auth::user()->can('create', Item::class))
+                ->successRedirectUrl(fn (): ?string => $this->latestImportUrl())
+                ->visible(fn (): bool => (bool) Auth::user()?->can('create', Item::class))
                 ->disabled($hasActiveImport)
                 ->tooltip($hasActiveImport ? 'An import is already running. Please wait until it finishes.' : null)
                 ->maxRows(10000)
@@ -62,6 +63,21 @@ class ListItems extends ListRecords
 
             Actions\CreateAction::make()->icon('heroicon-o-plus'),
         ];
+    }
+
+    /**
+     * Where to send the user once an import has started: the page that follows its progress.
+     * Starting is blocked while one is active, so the user's latest import is the one just created.
+     */
+    protected function latestImportUrl(): ?string
+    {
+        $importId = Import::query()
+            ->where('importer', ItemImporter::class)
+            ->where('user_id', Auth::id())
+            ->latest('id')
+            ->value('id');
+
+        return $importId ? ImportResource::getUrl('view', ['record' => $importId]) : null;
     }
 
     /**

@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Customer\Resources\ImportResource;
 use App\Filament\Customer\Resources\ImportResource\Pages\ListImports;
 use App\Filament\Customer\Resources\ImportResource\Pages\ViewImport;
 use App\Filament\Customer\Resources\Items\Pages\ListItems;
@@ -525,4 +526,43 @@ it('offers an update existing option in the import modal', function () {
 
     expect($components)->toHaveCount(1)
         ->and($components[0]->getName())->toBe('updateExisting');
+});
+
+it('refreshes the import page while the import runs and stops once it finishes', function () {
+    openCustomerPanel($this);
+
+    $this->import->update(['processing_status' => 'processing', 'processed_rows' => 3, 'total_rows' => 10]);
+
+    Livewire::actingAs($this->user)
+        ->test(ViewImport::class, ['record' => $this->import->getKey()])
+        ->assertSeeHtml('wire:poll.3s');
+
+    $this->import->update(['processing_status' => 'completed', 'completed_at' => now()]);
+
+    Livewire::actingAs($this->user)
+        ->test(ViewImport::class, ['record' => $this->import->getKey()])
+        ->assertDontSeeHtml('wire:poll');
+});
+
+it('sends the user to their newest import page after starting an import', function () {
+    openCustomerPanel($this);
+    Permission::create(['name' => 'web::manage_item', 'guard_name' => 'web']);
+    $this->user->givePermissionTo('web::manage_item');
+    $this->import->update(['processing_status' => 'completed', 'completed_at' => now()]);
+
+    $page = Livewire::actingAs($this->user)
+        ->test(ListItems::class)
+        ->instance();
+
+    $attributes = ['file_name' => 'items.csv', 'file_path' => 'imports/items.csv', 'importer' => ItemImporter::class, 'total_rows' => 1];
+    $newest = Import::forceCreate($attributes + ['user_id' => $this->user->id]);
+    Import::forceCreate($attributes + ['user_id' => User::forceCreate(['name' => 'Other', 'email' => 'o@example.test', 'password' => 'x'])->id]);
+
+    $expected = ImportResource::getUrl('view', ['record' => $newest->id]);
+    $latestImportUrl = new ReflectionMethod($page, 'latestImportUrl');
+
+    $importAction = collect($page->getCachedHeaderActions())->first(fn ($action) => $action->getName() === 'import');
+
+    expect($latestImportUrl->invoke($page))->toBe($expected)
+        ->and((new ReflectionProperty($importAction, 'successRedirectUrl'))->getValue($importAction)())->toBe($expected);
 });
