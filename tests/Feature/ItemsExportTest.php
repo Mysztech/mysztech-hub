@@ -1,21 +1,26 @@
 <?php
 
+use App\Enums\PermissionEnum;
 use App\Enums\ReportStatusEnum;
 use App\Enums\ReportTypeEnum;
 use App\Filament\Customer\Resources\Items\Pages\ListItems;
 use App\Filament\Customer\Resources\Reports\Pages\ListReports;
 use App\Filament\Customer\Resources\Reports\ReportResource;
 use App\Filament\Imports\ItemImporter;
+use App\Http\Middleware\CheckRouteAccess;
 use App\Jobs\GenerateItemsExportReport;
 use App\Models\Category;
 use App\Models\Item;
 use App\Models\Report;
+use App\Models\RoleGroup;
 use App\Models\User;
 use App\Services\DataChangeEventService;
 use App\Services\Reports\ItemsExport;
 use Filament\Actions\Imports\Jobs\ImportCsv;
 use Filament\Actions\Imports\Models\Import;
 use Filament\Facades\Filament;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
@@ -24,6 +29,7 @@ use Illuminate\Support\Str;
 use League\Csv\Reader;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
+use Symfony\Component\HttpFoundation\Response;
 
 /*
  * These build a small bare schema, so they only run on an empty SQLite database and never touch
@@ -55,6 +61,14 @@ beforeEach(function () {
         $table->string('id')->primary();
         $table->unsignedBigInteger('user_id')->nullable();
         $table->string('company_id')->nullable();
+        $table->string('role_group_id')->nullable();
+        $table->timestamps();
+    });
+    Schema::create('role_groups', function ($table) {
+        $table->string('id')->primary();
+        $table->string('company_id')->nullable();
+        $table->string('name')->nullable();
+        $table->json('roles')->nullable();
         $table->timestamps();
     });
     Schema::create('outlets', function ($table) {
@@ -537,4 +551,39 @@ it('starts an export from the items page, and refuses a second one while it is s
 
     expect(Report::withoutGlobalScopes()->count())->toBe(1);
     Queue::assertPushed(GenerateItemsExportReport::class, 1);
+});
+
+/**
+ * Send a request for the Reports page through the customer panel's route guard as a user whose
+ * role group holds exactly the given permissions.
+ *
+ * @param  array<int, string>  $permissions
+ */
+function reportsRouteGuardResponse(object $test, array $permissions): Response
+{
+    $roleGroup = RoleGroup::withoutGlobalScopes()->forceCreate([
+        'id' => (string) Str::ulid(), 'company_id' => $test->companyId, 'name' => 'Role', 'roles' => $permissions,
+    ]);
+    DB::table('staff')->where('id', $test->staffId)->update(['role_group_id' => $roleGroup->id]);
+    $test->user->unsetRelation('staff');
+
+    $request = Request::create('/reports');
+    $request->setRouteResolver(fn () => (new Route('GET', '/reports', []))->name('filament.customer.resources.reports.index'));
+
+    return (new CheckRouteAccess)->handle($request, fn () => response('reports page'));
+}
+
+it('lets a role that can manage items open the Reports page instead of sending it to the dashboard', function () {
+    $response = reportsRouteGuardResponse($this, [PermissionEnum::AccessBackOffice()->value, PermissionEnum::ManageItem()->value]);
+
+    expect($response->isRedirection())->toBeFalse()
+        ->and($response->getContent())->toBe('reports page')
+        ->and(config('permission-routes.permission_routes.'.PermissionEnum::ManageItem()->value))
+        ->toContain('filament.customer.resources.reports.index');
+});
+
+it('still keeps a role that cannot manage items out of the Reports page', function () {
+    $response = reportsRouteGuardResponse($this, [PermissionEnum::AccessBackOffice()->value, PermissionEnum::ViewSalesReport()->value]);
+
+    expect($response->isRedirection())->toBeTrue();
 });

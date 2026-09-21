@@ -41,6 +41,7 @@ return [
             'filament.customer.resources.discounts.index',
             'filament.customer.resources.discounts.create',
             'filament.customer.resources.discounts.edit',
+            'filament.customer.resources.reports.index',
         ],
         PermissionEnum::ManageEmployee()->value => [
             'filament.customer.resources.staff.index',
