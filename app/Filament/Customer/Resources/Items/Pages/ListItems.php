@@ -2,14 +2,22 @@
 
 namespace App\Filament\Customer\Resources\Items\Pages;
 
+use App\Enums\ReportTypeEnum;
 use App\Filament\Customer\Resources\ImportResource;
 use App\Filament\Customer\Resources\Items\ItemResource;
+use App\Filament\Customer\Resources\Reports\ReportResource;
 use App\Filament\Imports\ItemImporter;
+use App\Models\Category;
 use App\Models\Item;
+use App\Models\Outlet;
+use App\Models\Report;
+use App\Services\Reports\ItemsExport;
 use Filament\Actions;
 use Filament\Actions\Action;
 use Filament\Actions\ImportAction;
 use Filament\Actions\Imports\Models\Import;
+use Filament\Forms\Components\Select;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ListRecords;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
@@ -61,8 +69,71 @@ class ListItems extends ListRecords
                 ->maxRows(10000)
                 ->chunkSize(100),
 
+            $this->exportAction(),
+
             Actions\CreateAction::make()->icon('heroicon-o-plus'),
         ];
+    }
+
+    /**
+     * Generates a CSV in the import template's layout in the background; it is kept under Reports
+     * so it can be downloaded again, edited and uploaded through Import Items to update in bulk.
+     */
+    protected function exportAction(): Action
+    {
+        return Action::make('exportItems')
+            ->label('Export Items')
+            ->icon('heroicon-o-arrow-down-tray')
+            ->color('gray')
+            ->outlined()
+            ->modalHeading('Export Items')
+            ->modalDescription(new HtmlString('
+                <p>Generates a <strong>.csv</strong> file in the same layout as the import template, with one row per item (or one row per variant). It is generated in the background and kept under <strong>Reports</strong>, where you can download it at any time.</p>
+                <p style="margin-top: 8px;">To update items in bulk: edit the file, then upload it with <strong>Import Items</strong> and tick "Update existing items".</p>
+                <p style="margin-top: 8px; color: #9ca3af; font-size: 13px;">Items are matched by SKU, then barcode, then name, so give an item a SKU or barcode before renaming it in the file. Importing never removes outlets, taxes, modifiers or variants; it only adds or updates them.</p>
+            '))
+            ->modalSubmitActionLabel('Generate export')
+            ->schema([
+                Select::make('category_ids')
+                    ->label('Categories')
+                    ->options(fn (): array => Category::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->multiple()
+                    ->searchable()
+                    ->preload()
+                    ->native(false)
+                    ->placeholder('All categories'),
+
+                Select::make('outlet_ids')
+                    ->label('Outlets')
+                    ->options(fn (): array => Outlet::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->multiple()
+                    ->searchable()
+                    ->preload()
+                    ->native(false)
+                    ->placeholder('All outlets'),
+            ])
+            ->visible(fn (): bool => (bool) Auth::user()?->can('create', Item::class))
+            ->action(function (array $data, self $livewire): void {
+                if (Report::hasActive(Auth::id(), ReportTypeEnum::ItemsExport)) {
+                    Notification::make()
+                        ->title('An export is already being generated')
+                        ->body('Please wait until it finishes, or open Reports to follow it.')
+                        ->warning()
+                        ->send();
+
+                    return;
+                }
+
+                ItemsExport::request(Auth::user(), $data);
+
+                Notification::make()
+                    ->title('Export started')
+                    ->body('The file will be ready under Reports shortly.')
+                    ->success()
+                    ->send();
+
+                $livewire->redirect(ReportResource::getUrl('index'));
+            });
     }
 
     /**
