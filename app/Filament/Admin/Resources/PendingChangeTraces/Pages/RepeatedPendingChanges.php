@@ -201,9 +201,7 @@ class RepeatedPendingChanges extends Page implements HasForms, HasTable
                             text: PendingChangeTraceReport::forGroup($record->model_name, $record->model_id, $record->operation),
                         );
                     }),
-            ])
-            ->paginated([10, 25, 50, 100])
-            ->defaultPaginationPageOption(25);
+            ]);
     }
 
     /**

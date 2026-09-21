@@ -91,6 +91,7 @@ class AppServiceProvider extends ServiceProvider
                 ->persistSortInSession()
                 ->persistSearchInSession()
                 ->persistFiltersInSession()
+                ->paginationPageOptions([10, 50, 100, 200])
                 ->striped();
         });
 
