@@ -1122,24 +1122,7 @@ class PendingChangesService extends Controller
                 // Use hook method to find existing model
                 $existingModel = $this->findExistingModelForCreate($modelClass, $data, $modelId);
 
-                if ($existingModel) {
-                    $this->assertOwnedByCallerCompany($existingModel);
-
-                    if ($this->isStaleChange($existingModel, $data)) {
-                        $this->noteStaleChange('Ignoring stale pending create; touching record to notify devices of the newer data', $modelClass, $modelId, $existingModel, $data);
-
-                        $existingModel->touch();
-
-                        return $existingModel;
-                    }
-
-                    // Update existing model
-                    $this->markOutcome(PendingChangeTrace::OUTCOME_CREATE_OVER_EXISTING, null, $this->conflictContext($existingModel, $data) + $this->existingRowMeta($existingModel));
-                    $existingModel->fill($data);
-                    $existingModel->save();
-
-                    return $existingModel;
-                } else {
+                if (! $existingModel) {
                     // A missing/empty model_id would otherwise silently insert
                     // a row with id = '' on ULID-keyed tables instead of
                     // failing with a clear, attributable error.
@@ -1151,10 +1134,44 @@ class PendingChangesService extends Controller
                     // Use array_merge with $data first so $modelId takes precedence
                     $newData = array_merge($data, ['id' => $modelId]);
                     $newModel = new $modelClass($newData);
-                    $newModel->save();
 
-                    return $newModel;
+                    try {
+                        // Own SAVEPOINT: on Postgres a failed INSERT aborts the
+                        // surrounding transaction, so it must be rolled back
+                        // before we can run the lookup below.
+                        DB::transaction(fn () => $newModel->save());
+
+                        return $newModel;
+                    } catch (UniqueConstraintViolationException $e) {
+                        // The same create was applied concurrently (e.g. the
+                        // device retried a request that was still in flight):
+                        // both lookups above found nothing, and the other one
+                        // committed first. The row exists now, so fall through
+                        // and apply this create over it like any other replay.
+                        $existingModel = $this->findExistingModelForCreate($modelClass, $data, $modelId);
+
+                        if (! $existingModel) {
+                            throw $e;
+                        }
+                    }
                 }
+
+                $this->assertOwnedByCallerCompany($existingModel);
+
+                if ($this->isStaleChange($existingModel, $data)) {
+                    $this->noteStaleChange('Ignoring stale pending create; touching record to notify devices of the newer data', $modelClass, $modelId, $existingModel, $data);
+
+                    $existingModel->touch();
+
+                    return $existingModel;
+                }
+
+                // Update existing model
+                $this->markOutcome(PendingChangeTrace::OUTCOME_CREATE_OVER_EXISTING, null, $this->conflictContext($existingModel, $data) + $this->existingRowMeta($existingModel));
+                $existingModel->fill($data);
+                $existingModel->save();
+
+                return $existingModel;
             }
         } catch (Throwable $e) {
             // Catch Throwable, not just Exception -- a PHP Error (TypeError, Error,
