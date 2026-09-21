@@ -4,16 +4,12 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 
-use Althinect\FilamentSpatieRolesPermissions\Concerns\HasSuperAdmin;
 use App\Enums\PermissionEnum;
-use App\Observers\UserObserver;
 use BezhanSalleh\FilamentShield\Traits\HasPanelShield;
+use Filament\Facades\Filament;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
-
-use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -23,9 +19,10 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements FilamentUser
 {
-    use HasFactory, Notifiable, HasRoles, HasApiTokens;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable;
     use KeepsDeletedModels;
-    //use HasPanelShield;
+
+    // use HasPanelShield;
     public function canAccessPanel(Panel $panel): bool
     {
         if ($panel->getId() === 'admin') {
@@ -37,6 +34,7 @@ class User extends Authenticatable implements FilamentUser
             if ($this->isAdminPanelUser()) {
                 return false;
             }
+
             return $this->can(PermissionEnum::AccessBackOffice()->value);
         }
 
@@ -97,8 +95,9 @@ class User extends Authenticatable implements FilamentUser
         $perms = array_filter($perms, function ($perm) {
             return str_starts_with($perm, 'pos::');
         });
-        //fix array keys
+        // fix array keys
         $perms = array_values($perms);
+
         return $perms;
     }
 
@@ -116,6 +115,22 @@ class User extends Authenticatable implements FilamentUser
     public function isAdminPanelUser(): bool
     {
         return $this->roles()->where('guard_name', 'admin')->exists();
+    }
+
+    /**
+     * Only platform admins may impersonate (stechstudio/filament-impersonate).
+     */
+    public function canImpersonate(): bool
+    {
+        return $this->isAdminPanelUser();
+    }
+
+    /**
+     * Only users who can actually sign in to the customer panel may be impersonated.
+     */
+    public function canBeImpersonated(): bool
+    {
+        return $this->canAccessPanel(Filament::getPanel('customer'));
     }
 
     /**
