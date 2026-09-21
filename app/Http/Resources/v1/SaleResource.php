@@ -29,6 +29,9 @@ class SaleResource extends BaseResource
             'remarks' => $this->remarks,
             'total_price' => $this->total_price,
             'charged_at' => $this->charged_at,
+            'sale_items' => $this->sale_items != null ? json_encode($this->sale_items) : null,
+            'sale_modifiers' => $this->sale_modifiers != null ? json_encode($this->sale_modifiers) : null,
+            'sale_modifier_options' => $this->sale_modifier_options != null ? json_encode($this->sale_modifier_options) : null,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

@@ -59,6 +59,9 @@ class Sale extends Model
         'remarks',
         'total_price',
         'charged_at',
+        'sale_items',
+        'sale_modifiers',
+        'sale_modifier_options',
         'created_at',
         'updated_at',
     ];
@@ -71,6 +74,9 @@ class Sale extends Model
         'charged_at' => 'datetime',
         'sale_item_ids_to_print' => 'array',
         'sale_item_ids_to_print_void' => 'array',
+        'sale_items' => 'array',
+        'sale_modifiers' => 'array',
+        'sale_modifier_options' => 'array',
     ];
 
     /**
