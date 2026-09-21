@@ -135,6 +135,13 @@ class DataSyncServiceProvider extends ServiceProvider
      */
     protected function dispatchDataChangeEvent($model, string $event): void
     {
+        // Decide at change time, not at flush time: the flush below runs in
+        // DB::afterCommit, which for a queued import chunk fires only after the
+        // chunk's outer transaction commits -- long after withoutSync() ended.
+        if (DataChangeEventService::isSuppressed()) {
+            return;
+        }
+
         // For deleted events, we need to dispatch immediately before the model is gone
         if ($event === 'deleted') {
 
