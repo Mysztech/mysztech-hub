@@ -6,10 +6,21 @@ use App\Models\Inventory;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
+use Illuminate\Database\Eloquent\Builder;
 
 class InventoryExporter extends Exporter
 {
     protected static ?string $model = Inventory::class;
+
+    /**
+     * The same rows and order as the Inventory list with no filter applied: enabled inventory, by name.
+     *
+     * @param  array<string, mixed>|null  $filterData
+     */
+    public static function queryForFilters(Builder $query, ?array $filterData): Builder
+    {
+        return $query->where('is_enabled', true)->orderBy('name');
+    }
 
     public static function getColumns(): array
     {

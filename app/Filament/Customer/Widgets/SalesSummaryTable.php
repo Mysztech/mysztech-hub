@@ -3,10 +3,8 @@
 namespace App\Filament\Customer\Widgets;
 
 use App\Enums\ReceiptStatusEnum;
-use App\Filament\Exports\SalesSummaryExporter;
 use App\Models\Receipt;
 use Carbon\Carbon;
-use Filament\Actions\ExportAction;
 use Filament\Tables\Columns\Summarizers\Count;
 use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
@@ -198,14 +196,6 @@ class SalesSummaryTable extends BaseWidget
                             thousandsSeparator: ',',
                         )->label(''),
                     ]),
-            ])
-            ->toolbarActions([
-                ExportAction::make()
-                    ->exporter(SalesSummaryExporter::class)
-                    ->icon('heroicon-o-document-arrow-down')
-                    ->color('primary')
-                    ->label('Export')
-                    ->maxRows(100000),
             ]);
     }
 }

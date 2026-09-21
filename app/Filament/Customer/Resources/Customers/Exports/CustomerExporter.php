@@ -6,10 +6,21 @@ use App\Models\Customer;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
+use Illuminate\Database\Eloquent\Builder;
 
 class CustomerExporter extends Exporter
 {
     protected static ?string $model = Customer::class;
+
+    /**
+     * The customers list has no filters of its own (only search), so a report is every customer.
+     *
+     * @param  array<string, mixed>|null  $filterData
+     */
+    public static function queryForFilters(Builder $query, ?array $filterData): Builder
+    {
+        return $query;
+    }
 
     public static function getColumns(): array
     {

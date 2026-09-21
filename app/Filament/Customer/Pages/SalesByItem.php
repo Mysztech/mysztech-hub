@@ -4,11 +4,9 @@ namespace App\Filament\Customer\Pages;
 
 use App\Enums\ItemSoldByEnum;
 use App\Enums\PermissionEnum;
-use App\Filament\Exports\SalesByItemExporter;
 use App\Models\Item;
 use App\Traits\HasDashboardFilter;
 use Carbon\Carbon;
-use Filament\Actions\ExportAction;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Pages\Page;
@@ -51,12 +49,6 @@ class SalesByItem extends Page implements HasForms, HasTable
     {
         return [
             ...$this->dashboardFilters(Item::class),
-            ExportAction::make()
-                ->exporter(SalesByItemExporter::class)
-                ->icon('heroicon-o-document-arrow-down')
-                ->color('primary')
-                ->label('Export')
-                ->maxRows(100000),
         ];
     }
 

@@ -74,6 +74,15 @@ When changing a model that participates in sync or tenancy, check both `config/d
 - `app/Providers/Filament/CustomerPanelProvider.php` — panel id `customer`, per-company back office (outlets, items, categories, modifiers, discounts, taxes, staff, role groups, printers, receipts, timecards, POS devices, etc.).
 - Resources for each panel live under `app/Filament/Admin/Resources` and `app/Filament/Customer/Resources` respectively — mirror the existing resource's structure (Form/Table/Pages subclasses) when adding new ones rather than inventing a new pattern.
 
+### Exports and stored reports
+
+**The Reports page (Customer panel → Report → Reports) is the only place to export data.** There are no Export buttons on the other pages, and none should be added: use **Create New Report** there (`ReportFilterForm`, `ReportBuilder`). Every export is a stored, re-downloadable `Report` (XLSX + CSV, or CSV for the items export), never a Filament `Export`/`ExportAction`.
+
+- A report type is a `ReportTypeEnum` case with its `permission()` and, for data exports, the Filament `Exporter` that defines the columns and formats. The exporter also defines a static `queryForFilters(Builder $query, ?array $filterData)` that builds its query from the form's filters (or, for a page that shows computed rows rather than a query, a static `reportRecords(array $options)`; see `SalesByPaymentTypeExporter`). The filters themselves are declared in `ReportFilterForm`. The sales reports reuse the dashboard pages' filter names, so their values feed those pages' own `generateQuery()`.
+- `ReportBuilder::create()` counts the rows (refusing none, or more than 100,000), serializes the query into `reports.payload`, and queues `GenerateDataExportReport`. `DataExportWriter` replays it in the queue worker **as the requesting user** (the tenancy scopes read the logged-in user) and writes the files to the default disk (`FILESYSTEM_DISK`; a bucket on Laravel Cloud). A queue worker has no session, so an exporter must never read `session()` while writing rows; pass anything it needs through the report's `options`.
+- The items export (`ItemsExport`, `GenerateItemsExportReport`) writes a CSV in the item import template's layout so it can be edited and re-imported through Import Items.
+- The Reports page is gated by `ReportResource::exportPermissions()` (every report type's permission); the panel's `CheckRouteAccess` middleware also needs the route listed under those permissions in `config/permission-routes.php`, or users are silently redirected to the dashboard. Any new panel page/resource needs its route listed there too.
+
 ### Other structural notes
 
 - `app/Models` is large (~75 models) and mostly maps 1:1 to Filament resources and API controllers of the same name; pivot-like join models (e.g. `ItemOutlet`, `OutletStaff`, `CategoryTax`) represent scoped many-to-many relationships used heavily by the tenancy/sync scopes above.

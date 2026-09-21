@@ -14,9 +14,11 @@ class SalesByItemExporter extends Exporter
 {
     protected static ?string $model = Item::class;
 
-    public static function modifyQuery(Builder $query): Builder
+    /**
+     * @param  array<string, mixed>|null  $filterData  the dashboard filters chosen in the Create New Report form
+     */
+    public static function queryForFilters(Builder $query, ?array $filterData): Builder
     {
-        $filterData = session()->get(SalesByItem::getSharedFiltersSessionKey());
         return SalesByItem::generateQuery($filterData)
             ->orderBy('name');
     }

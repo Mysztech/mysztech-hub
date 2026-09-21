@@ -4,13 +4,11 @@ namespace App\Filament\Customer\Pages;
 
 use App\Enums\PermissionEnum;
 use App\Enums\ReceiptStatusEnum;
-use App\Filament\Exports\SalesByStaffExporter;
 use App\Models\Outlet;
 use App\Models\Staff;
 use App\Traits\HasDashboardFilter;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
-use Filament\Actions\ExportAction;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Pages\Page;
@@ -64,12 +62,6 @@ class SalesByEmployee extends Page implements HasForms, HasTable
     {
         return [
             ...$this->dashboardFilters(Staff::class),
-            ExportAction::make()
-                ->exporter(SalesByStaffExporter::class)
-                ->icon('heroicon-o-document-arrow-down')
-                ->color('primary')
-                ->label('Export')
-                ->maxRows(100000),
         ];
     }
 
