@@ -190,12 +190,16 @@ class TaxResource extends Resource
                                     ->relationship(
                                         'items',
                                         'name',
-                                        modifyQueryUsing: fn (Builder $query, $get) => $query->whereHas(
-                                            'outlets',
-                                            function ($query) use ($get) {
-                                                $query->whereIn('id', $get('outlet_options'));
-                                            },
-                                        )
+                                        // Filament runs `select distinct items.*` for BelongsToMany options, and
+                                        // PostgreSQL cannot DISTINCT the json column (variant_option_json).
+                                        modifyQueryUsing: fn (Builder $query, $get) => $query
+                                            ->select(['items.id', 'items.name'])
+                                            ->whereHas(
+                                                'outlets',
+                                                function ($query) use ($get) {
+                                                    $query->whereIn('id', $get('outlet_options'));
+                                                },
+                                            )
                                     )
                                     ->gridDirection('row')
                                     ->columns(4)
