@@ -19,14 +19,13 @@ class ViewImport extends ViewRecord
 {
     protected static string $resource = ImportResource::class;
 
-    // Auto-refresh every 3 seconds while the import is still running
-    public function getPollingInterval(): ?string
+    /**
+     * True while the import is still running, i.e. while this page should keep refreshing itself.
+     */
+    protected function isActive(): bool
     {
-        if (! $this->record->completed_at && in_array($this->record->processing_status, ImportResource::ACTIVE_STATUSES, true)) {
-            return '3s';
-        }
-
-        return null;
+        return ! $this->record->completed_at
+            && in_array($this->record->processing_status, ImportResource::ACTIVE_STATUSES, true);
     }
 
     protected function getHeaderActions(): array
@@ -56,6 +55,8 @@ class ViewImport extends ViewRecord
             ->components([
                 Section::make('Import Information')
                     ->columnSpanFull()
+                    // Refresh every 3 seconds while the import runs; the poll drops off once it finishes.
+                    ->poll(fn (): ?string => $this->isActive() ? '3s' : null)
                     ->schema([
                         Grid::make(4)
                             ->schema([
