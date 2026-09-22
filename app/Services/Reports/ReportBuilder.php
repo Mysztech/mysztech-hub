@@ -75,7 +75,9 @@ class ReportBuilder
             $exporter,
             static::columnMap($exporter),
             $options,
-            $query ? EloquentSerializeFacade::serialize($query) : null,
+            // base64-encoded: the raw serialize() output isn't valid UTF-8, and MySQL silently
+            // truncates it when written to a utf8mb4 text column instead of erroring.
+            $query ? base64_encode(EloquentSerializeFacade::serialize($query)) : null,
             $totalRows,
         );
     }

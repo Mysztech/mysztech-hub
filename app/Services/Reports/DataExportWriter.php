@@ -147,8 +147,9 @@ class DataExportWriter
         }
 
         // Unserialized twice, as Filament does in its two jobs: paging the keys changes the query.
-        $keyQuery = EloquentSerializeFacade::unserialize($this->report->payload);
-        $loadQuery = EloquentSerializeFacade::unserialize($this->report->payload);
+        $payload = base64_decode($this->report->payload);
+        $keyQuery = EloquentSerializeFacade::unserialize($payload);
+        $loadQuery = EloquentSerializeFacade::unserialize($payload);
 
         foreach ($exporter->getCachedColumns() as $column) {
             $column->applyRelationshipAggregates($loadQuery);

@@ -64,7 +64,7 @@ class DataExport
         $exporter = $filters['exporter'];
 
         $totalRows = $source->payload !== null
-            ? EloquentSerializeFacade::unserialize($source->payload)->toBase()->getCountForPagination()
+            ? EloquentSerializeFacade::unserialize(base64_decode($source->payload))->toBase()->getCountForPagination()
             : $exporter::reportRecords($filters['options'] ?? [])->count();
 
         return static::request(
