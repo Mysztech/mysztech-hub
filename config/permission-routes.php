@@ -42,7 +42,6 @@ return [
             'filament.customer.resources.discounts.index',
             'filament.customer.resources.discounts.create',
             'filament.customer.resources.discounts.edit',
-            'filament.customer.resources.reports.index',
         ],
         PermissionEnum::ManageEmployee()->value => [
             'filament.customer.resources.staff.index',
@@ -54,7 +53,6 @@ return [
             'filament.customer.resources.customers.index',
             'filament.customer.resources.customers.create',
             'filament.customer.resources.customers.edit',
-            'filament.customer.resources.reports.index',
         ],
         PermissionEnum::ManageInventory()->value => [
             'filament.customer.resources.inventories.index',
@@ -62,8 +60,6 @@ return [
             'filament.customer.resources.suppliers.index',
             'filament.customer.resources.suppliers.create',
             'filament.customer.resources.suppliers.edit',
-            'filament.customer.resources.reports.index',
-
         ],
         PermissionEnum::EditGeneralSettings()->value => [
             'filament.customer.resources.outlets.index',

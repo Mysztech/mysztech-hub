@@ -2,6 +2,7 @@
 
 namespace App\Filament\Customer\Resources\Reports;
 
+use App\Enums\PermissionEnum;
 use App\Enums\ReportStatusEnum;
 use App\Enums\ReportTypeEnum;
 use App\Filament\Customer\Resources\Reports\Pages\ListReports;
@@ -35,27 +36,11 @@ class ReportResource extends Resource
 
     protected static ?string $slug = 'reports';
 
-    /**
-     * The permissions that let a user start an export somewhere in the panel: items, the sales pages
-     * (sales, receipts, shifts), customers and inventory. Keep config/permission-routes.php in step,
-     * since its route guard sends anyone else away from this page.
-     *
-     * @return array<int, string>
-     */
-    public static function exportPermissions(): array
-    {
-        return collect(ReportTypeEnum::cases())
-            ->map(fn (ReportTypeEnum $type): string => $type->permission())
-            ->unique()
-            ->values()
-            ->all();
-    }
-
     public static function canAccess(): bool
     {
-        // Anyone who can start an export can open the page their reports land on; each user only
-        // ever sees the reports they generated themselves.
-        return (bool) Auth::user()?->hasAnyPermission(static::exportPermissions());
+        // Restricted to sales-report viewers only; each user only ever sees the reports they
+        // generated themselves.
+        return (bool) Auth::user()?->can(PermissionEnum::ViewSalesReport()->value);
     }
 
     public static function canCreate(): bool
