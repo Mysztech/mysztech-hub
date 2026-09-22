@@ -137,3 +137,33 @@ it('never returns an empty reason', function () {
 it('tells the user to repeat the item name on every variant row', function () {
     expect(makeItemImporter()->getValidationMessages()['item_name.required'])->toContain('every row');
 });
+
+/**
+ * Mirrors Laravel's Worker::markJobAsFailedIfAlreadyExceedsMaxAttempts exactly: a chunk that
+ * Filament's WithoutOverlapping lock released back to the queue (because a sibling chunk of the
+ * same import was already running) is popped again as attempt #2. Without a future retryUntil,
+ * this is judged solely against --tries, and a low --tries (this project's dev script uses 1)
+ * discards the chunk before it has processed a single row.
+ */
+function wouldBeDiscardedBeforeRunning(?DateTimeInterface $retryUntil, int $attempts, int $maxTries): bool
+{
+    if ($retryUntil && time() <= $retryUntil->getTimestamp()) {
+        return false;
+    }
+
+    return ! (! $retryUntil && ($maxTries === 0 || $attempts <= $maxTries));
+}
+
+it('keeps a chunk alive after WithoutOverlapping releases it once, even on a low --tries worker', function () {
+    $retryUntil = makeItemImporter()->getJobRetryUntil();
+
+    // Attempt #2: the chunk's first pop lost the lock race against a sibling chunk of the same
+    // import and was released; this is the very next pop, before it has run any of its rows.
+    expect(wouldBeDiscardedBeforeRunning($retryUntil, attempts: 2, maxTries: 1))->toBeFalse();
+});
+
+it('documents why returning null from getJobRetryUntil silently drops most of a large import', function () {
+    // The bug this project shipped: relying only on --tries=1 (this project's dev script) with
+    // no retryUntil kills a chunk the moment it loses the lock race once -- before any row runs.
+    expect(wouldBeDiscardedBeforeRunning(retryUntil: null, attempts: 2, maxTries: 1))->toBeTrue();
+});

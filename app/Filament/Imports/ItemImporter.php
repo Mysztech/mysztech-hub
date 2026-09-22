@@ -12,7 +12,6 @@ use App\Models\Staff;
 use App\Models\Tax;
 use App\Rules\UniqueBarcodeInCompany;
 use App\Services\DataChangeEventService;
-use Carbon\CarbonInterface;
 use Filament\Actions\Action;
 use Filament\Actions\Imports\Exceptions\RowImportFailedException;
 use Filament\Actions\Imports\ImportColumn;
@@ -200,12 +199,18 @@ class ItemImporter extends Importer
         ];
     }
 
-    public function getJobRetryUntil(): ?CarbonInterface
-    {
-        // Rows are processed once; a retried chunk would only repeat the same failures.
-        return null;
-    }
-
+    /**
+     * Deliberately NOT overridden to return null. Filament's base Importer serializes every
+     * chunk of one import through a shared WithoutOverlapping("import{id}") lock, so with more
+     * than one chunk (or more than one queue worker), a chunk waiting for its turn is released
+     * and re-queued before it has processed a single row. On a worker started with a low
+     * --tries (this project's dev script uses --tries=1), a re-queued job is attempt #2, which
+     * immediately exceeds tries=1 and gets discarded -- silently, before it reaches any of our
+     * code, so it produces no failed-row entry either. Only the chunk that wins the lock on its
+     * very first attempt survives; every other chunk's rows are dropped. Filament's own default
+     * (now()->addDay()) keeps a released chunk retryable regardless of --tries, which is what
+     * lets every chunk eventually get its turn. See ImportHistoryTest for a regression test.
+     */
     public static function getCompletedNotificationBody(Import $import): string
     {
         $failedRows = $import->getFailedRowsCount();
