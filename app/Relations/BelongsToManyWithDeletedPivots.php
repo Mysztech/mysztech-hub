@@ -146,8 +146,13 @@ class BelongsToManyWithDeletedPivots extends BelongsToMany
         // Normalize the IDs to sync
         $idsToSync = array_keys($parent->normalizePivotIds($ids));
 
-        // Find IDs that will be removed
-        $idsToRemove = array_diff($currentIds, $idsToSync);
+        // Find IDs that will be removed. array_diff() preserves the keys of the
+        // first array, so the result must be re-indexed with array_values():
+        // otherwise the leftover numeric offsets (e.g. [14 => '01k...']) are later
+        // mistaken for the related keys themselves and bound to the query, which
+        // blows up on PostgreSQL with
+        // "operator does not exist: character = integer".
+        $idsToRemove = array_values(array_diff($currentIds, $idsToSync));
 
         if (empty($idsToRemove)) {
             return;
