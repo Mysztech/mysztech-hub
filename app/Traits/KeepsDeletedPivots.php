@@ -167,11 +167,35 @@ trait KeepsDeletedPivots
             ->where($relation->getForeignPivotKeyName(), $this->getKey());
 
         if ($ids !== null) {
-            $ids = $this->normalizePivotIds($ids);
-            $query->whereIn($relation->getRelatedPivotKeyName(), array_keys($ids));
+            $relatedIds = $this->castPivotKeys(
+                array_keys($this->normalizePivotIds($ids)),
+                $relation->getRelated()->getKeyType()
+            );
+
+            $query->whereIn($relation->getRelatedPivotKeyName(), $relatedIds);
         }
 
         return $query->get();
+    }
+
+    /**
+     * Cast pivot keys to the key type of the model they belong to.
+     *
+     * PHP silently casts numeric array keys to integers, and PostgreSQL refuses
+     * to compare a character/varchar column against an integer binding
+     * ("operator does not exist: character = integer"), so string keys such as
+     * ULIDs must be bound as strings.
+     *
+     * @param  array<int, mixed>  $keys
+     * @return array<int, mixed>
+     */
+    protected function castPivotKeys(array $keys, string $keyType): array
+    {
+        if ($keyType !== 'string') {
+            return $keys;
+        }
+
+        return array_map(static fn ($key) => is_null($key) ? $key : (string) $key, $keys);
     }
 
     /**
@@ -179,6 +203,10 @@ trait KeepsDeletedPivots
      */
     public function normalizePivotIds(mixed $ids): array
     {
+        if ($ids instanceof Model) {
+            $ids = [$ids->getKey()];
+        }
+
         if ($ids instanceof Collection) {
             $ids = $ids->all();
         }
@@ -187,8 +215,15 @@ trait KeepsDeletedPivots
             $ids = [$ids];
         }
 
+        // detach()/sync() also accept models, so resolve them to their keys
+        // before they are used as array keys below.
+        $ids = array_map(
+            static fn ($id) => $id instanceof Model ? $id->getKey() : $id,
+            $ids
+        );
+
         // If it's a list (sequential array), convert to associative
-        if (array_keys($ids) === range(0, count($ids) - 1)) {
+        if (array_is_list($ids)) {
             $ids = array_fill_keys($ids, []);
         }
 
