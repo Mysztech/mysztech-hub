@@ -130,12 +130,7 @@ class DataSyncServiceProvider extends ServiceProvider
      */
     protected function dispatchDataChangeEvent($model, string $event): void
     {
-        // Decide at change time, not at flush time: the flush below runs in
-        // DB::afterCommit, which for a queued import chunk fires only after the
-        // chunk's outer transaction commits -- long after withoutSync() ended.
-        if (DataChangeEventService::isSuppressed()) {
-            return;
-        }
+        $modelClass = get_class($model);
 
         // For deleted events, we need to dispatch immediately before the model is gone
         if ($event === 'deleted') {
@@ -150,28 +145,9 @@ class DataSyncServiceProvider extends ServiceProvider
         $key = get_class($model) . ':' . ($model->getKey() ?? spl_object_id($model)) . ':' . $event;
         static::$pendingModelEvents[$key] = ['model' => $model, 'event' => $event];
 
-        if (! static::$flushRegistered) {
-            static::$flushRegistered = true;
-
-            DB::afterCommit(function () {
-                $pending = static::$pendingModelEvents;
-                static::$pendingModelEvents = [];
-                static::$flushRegistered = false;
-
-                foreach ($pending as $entry) {
-                    try {
-                        $freshModel = $entry['model']->fresh();
-                        if ($freshModel) {
-                            app(DataChangeEventService::class)
-                                ->dispatchDataChangeEvent($freshModel, $entry['event']);
-                        }
-                    } catch (\Throwable $e) {
-                        Log::error("Failed to dispatch data change event '{$entry['event']}' for ".get_class($entry['model']).': '.$e->getMessage(), [
-                            'model_key' => $entry['model']->getKey(),
-                        ]);
-                    }
-                }
-            });
-        }
+                app(DataChangeEventService::class)
+                    ->dispatchDataChangeEvent($freshModel, $event);
+            }
+        });
     }
 }

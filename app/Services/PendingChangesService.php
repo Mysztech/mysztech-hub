@@ -411,36 +411,27 @@ class PendingChangesService extends Controller
                             continue;
                         }
 
-                        if (! in_array($operation, ['created', 'updated', 'deleted'], true)) {
-                            $errors[] = [
-                                'id' => $id,
-                                'model_name' => $modelName,
-                                'model_id' => $modelId,
-                                'operation' => $operation,
-                                'error' => "Unknown operation: {$operation}",
-                            ];
-                            $this->traceChange($change, PendingChangeTrace::OUTCOME_REJECTED, "Unknown operation: {$operation}", [], $modelClass, $traceData);
-
-                            continue;
+                        $result = null;
+                        switch ($operation) {
+                            case 'created':
+                                $result = $this->handleCreate($modelClass, $data, $modelId);
+                                break;
+                            case 'updated':
+                                $result = $this->handleUpdate($modelClass, $modelId, $data);
+                                break;
+                            case 'deleted':
+                                $result = $this->handleDelete($modelClass, $modelId);
+                                break;
+                            default:
+                                $errors[] = [
+                                    'id' => $id,
+                                    'model_name' => $modelName,
+                                    'model_id' => $modelId,
+                                    'operation' => $operation,
+                                    'error' => "Unknown operation: {$operation}",
+                                ];
+                                break;
                         }
-
-                        // Run each change in its own nested transaction (a SAVEPOINT on
-                        // Postgres/MySQL) so a single failing change only rolls back its
-                        // own statements instead of poisoning the whole batch. Postgres
-                        // aborts the entire transaction on any statement error and rejects
-                        // every subsequent query until rollback, unlike MySQL.
-                        $result = DB::transaction(function () use ($operation, $modelClass, $data, $modelId) {
-                            switch ($operation) {
-                                case 'created':
-                                    return $this->handleCreate($modelClass, $data, $modelId);
-                                case 'updated':
-                                    return $this->handleUpdate($modelClass, $modelId, $data);
-                                case 'deleted':
-                                    return $this->handleDelete($modelClass, $modelId, $data);
-                            }
-                        });
-
-                        $this->traceChange($change, $this->changeOutcome, $this->changeDetail, $this->changeMeta, $modelClass, $traceData);
 
                         if ($result !== false) {
                             $processedChange = [

@@ -14,8 +14,12 @@ class ReceiptCreatedWebhookPayload
      *
      * @return array<string, mixed>
      */
-    public function make(Receipt $receipt, string $eventId): array
-    {
+    public function make(
+        Receipt $receipt,
+        string $eventId,
+        string $event = 'receipt.created',
+        array $affectedReceiptItemIds = [],
+    ): array {
         $receipt->loadMissing([
             'customer',
             'outlet.company',
@@ -23,10 +27,10 @@ class ReceiptCreatedWebhookPayload
         ]);
 
         return [
-            'event' => 'receipt.created',
-            'event_version' => '1',
+            'event' => $event,
+            'event_version' => '2',
             'event_id' => $eventId,
-            'occurred_at' => $receipt->created_at?->copy()
+            'occurred_at' => ($event === 'receipt.created' ? $receipt->created_at : $receipt->updated_at)?->copy()
                 ->setTimezone(config('app.timezone'))
                 ->toIso8601String(),
             'data' => [
@@ -108,6 +112,9 @@ class ReceiptCreatedWebhookPayload
                         ])
                         ->values()
                         ->all(),
+                ],
+                'change' => $affectedReceiptItemIds === [] ? null : [
+                    'receipt_item_ids' => array_values(array_unique($affectedReceiptItemIds)),
                 ],
             ],
         ];

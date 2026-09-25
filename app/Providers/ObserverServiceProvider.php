@@ -17,6 +17,7 @@ use App\Models\Outlet;
 use App\Models\PaymentType;
 use App\Models\PosDevice;
 use App\Models\Receipt;
+use App\Models\ReceiptItem;
 use App\Models\RoleGroup;
 use App\Models\Shift;
 use App\Models\Staff;
@@ -37,6 +38,7 @@ use App\Observers\OrderOptionObserver;
 use App\Observers\OutletObserver;
 use App\Observers\PaymentTypeObserver;
 use App\Observers\PosDeviceObserver;
+use App\Observers\ReceiptItemWebhookObserver;
 use App\Observers\ReceiptWebhookObserver;
 use App\Observers\RoleGroupObserver;
 use App\Observers\ShiftObserver;
@@ -44,6 +46,9 @@ use App\Observers\StaffObserver;
 use App\Observers\SupplierObserver;
 use App\Observers\TaxObserver;
 use App\Observers\VariantObserver;
+use App\Services\Webhooks\ReceiptWebhookDispatcher;
+use Illuminate\Database\Events\TransactionRolledBack;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
 class ObserverServiceProvider extends ServiceProvider
@@ -81,6 +86,9 @@ class ObserverServiceProvider extends ServiceProvider
         PosDevice::observe(PosDeviceObserver::class);
         InventoryTransaction::observe(InventoryTransactionObserver::class);
         Receipt::observe(ReceiptWebhookObserver::class);
+        ReceiptItem::observe(ReceiptItemWebhookObserver::class);
         Shift::observe(ShiftObserver::class);
+
+        Event::listen(TransactionRolledBack::class, [ReceiptWebhookDispatcher::class, 'discardRolledBack']);
     }
 }
