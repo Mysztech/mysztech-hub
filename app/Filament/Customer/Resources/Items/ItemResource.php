@@ -188,6 +188,17 @@ class ItemResource extends Resource
                         Toggle::make('tracking_enabled')
                             ->label('Enable Inventory Tracking')
                             ->helperText('When enabled, inventory entries for this item will have tracking enabled')
+                            ->live()
+                            ->columnSpanFull(),
+
+                        TextInput::make('low_stock_threshold')
+                            ->label('Low Stock Threshold')
+                            ->helperText('Applied to every outlet this item is stocked in')
+                            ->numeric()
+                            ->minValue(0)
+                            ->default(0)
+                            ->placeholder('0')
+                            ->visible(fn (Get $get): bool => (bool) $get('tracking_enabled'))
                             ->columnSpanFull(),
                     ]),
 
