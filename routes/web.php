@@ -30,7 +30,8 @@ Route::get('/img/receipt/serve/{path}', [FileAccessController::class, 'receiptSe
 // Route::get('/img/receipt/serve/{fileName}', [FileAccessController::class, 'receiptServe']);
 Route::get('/img/item-rep/serve/{fileName}', [FileAccessController::class, 'itemRep'])
     ->where('fileName', '.*');
-Route::get('/img/slideshow/serve/{fileName}', [FileAccessController::class, 'slideShowServe']);
+Route::get('/img/slideshow/serve/{fileName}', [FileAccessController::class, 'slideshowServe'])
+    ->where('fileName', '.*');
 Route::get('/img/online-ordering/serve/{path}', [FileAccessController::class, 'onlineOrderingServe'])->where('path', '.*');
 
 // Debug report logs: admin panel login + debug-report permission (checked in the controller,
