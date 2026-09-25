@@ -109,11 +109,10 @@ class InventoryTransactionResource extends Resource
                     ->label('Transaction Type')
                     ->alignCenter()
                     ->toggleable()
-                    ->formatStateUsing(function ($state, InventoryTransaction $record) {
-                        $type = TransactionTypeEnum::from($state)->label;
-
-                        return "{$type}";
-                    })
+                    // Read the raw value so a malformed legacy row cannot make
+                    // Eloquent's enum cast abort rendering the entire table.
+                    ->getStateUsing(fn (InventoryTransaction $record) => $record->getRawOriginal('type'))
+                    ->formatStateUsing(fn ($state) => TransactionTypeEnum::tryFrom($state)?->label ?? 'Unknown')
                     ->sortable(),
 
                 TextColumn::make('quantity')
