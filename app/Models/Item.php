@@ -377,11 +377,15 @@ class Item extends Model
             return;
         }
 
+        // Saved one model at a time on purpose: a builder update() would skip
+        // InventoryOutletObserver (and the tracked-model sync behind it), so the
+        // new threshold would never reach the POS devices.
         InventoryOutlet::whereIn('inventory_id', $inventoryIds)
-            ->update([
-                'low_stock_threshold' => $threshold ?? 0,
-                'updated_at' => now(),
-            ]);
+            ->get()
+            ->each(function (InventoryOutlet $inventoryOutlet) use ($threshold) {
+                $inventoryOutlet->low_stock_threshold = $threshold ?? 0;
+                $inventoryOutlet->save();
+            });
     }
 
     /**
