@@ -78,7 +78,7 @@ class DataSyncServiceProvider extends ServiceProvider
                 return;
             }
 
-            $this->dispatchDataChangeEvent($model, 'created');
+            static::dispatchDataChangeEvent($model, 'created');
         });
 
         // Register updated event
@@ -88,7 +88,7 @@ class DataSyncServiceProvider extends ServiceProvider
                 return;
             }
 
-            $this->dispatchDataChangeEvent($model, 'updated');
+            static::dispatchDataChangeEvent($model, 'updated');
         });
 
         // Register deleted event
@@ -100,7 +100,7 @@ class DataSyncServiceProvider extends ServiceProvider
                 return;
             }
 
-            $this->dispatchDataChangeEvent($model, 'deleted');
+            static::dispatchDataChangeEvent($model, 'deleted');
         });
     }
 
@@ -127,13 +127,21 @@ class DataSyncServiceProvider extends ServiceProvider
     }
 
     /**
-     * Dispatch data change event
+     * Queue a data change event for broadcasting (debounced, flushed after commit).
+     *
+     * Public and static so that callers the automatic model-event listeners
+     * above deliberately skip -- Filament requests, where those listeners bail
+     * out and FilamentDataSyncProvider only broadcasts the page's own record --
+     * can push a related model (e.g. the inventory_outlet pivots behind an
+     * item) through the very same pipeline. The debounce key is per model
+     * instance + event, so queueing a model that the listeners already queued
+     * still results in a single broadcast.
      *
      * @param Model $model
      * @param string $event
      * @return void
      */
-    protected function dispatchDataChangeEvent($model, string $event): void
+    public static function dispatchDataChangeEvent($model, string $event): void
     {
         // Decide at change time, not at flush time: the flush below runs in
         // DB::afterCommit, which for a queued import chunk fires only after the

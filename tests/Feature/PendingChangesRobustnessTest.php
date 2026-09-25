@@ -205,7 +205,7 @@ test('a failing data-change callback after commit does not fail the transaction'
     $dispatch = (new ReflectionMethod($provider, 'dispatchDataChangeEvent'));
 
     $result = DB::transaction(function () use ($provider, $dispatch, $failing) {
-        $dispatch->invoke($provider, $failing, 'updated');
+        $dispatch->invoke(null, $failing, 'updated');
 
         return 'committed';
     });
