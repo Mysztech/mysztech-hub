@@ -1,6 +1,6 @@
 {
   "resources/css/app.css": {
-    "file": "assets/app-teJ-NXZl.css",
+    "file": "assets/app-BPlSpLdB.css",
     "src": "resources/css/app.css",
     "isEntry": true,
     "name": "app",
@@ -9,11 +9,11 @@
     ]
   },
   "resources/css/filament/admin/theme.css": {
-    "file": "assets/theme-vmRiEiol.css",
+    "file": "assets/theme-sT12mEo1.css",
     "src": "resources/css/filament/admin/theme.css"
   },
   "resources/css/filament/customer/theme.css": {
-    "file": "assets/theme-Y8jakpYJ.css",
+    "file": "assets/theme-BrZco_9e.css",
     "src": "resources/css/filament/customer/theme.css",
     "isEntry": true,
     "name": "theme",
@@ -22,7 +22,7 @@
     ]
   },
   "resources/js/app.js": {
-    "file": "assets/app-CHKcOUhE.js",
+    "file": "assets/app-D4fM8eVQ.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true
