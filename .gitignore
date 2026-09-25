@@ -13,7 +13,7 @@
 /.zed
 /auth.json
 /node_modules
-# /bootstrap/cache
+/bootstrap/cache
 #/public/build
 /public/hot
 /public/storage
