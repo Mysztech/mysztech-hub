@@ -323,6 +323,68 @@ class Item extends Model
     }
 
     /**
+     * Every inventory outlet row of this item's own (non variant) inventory.
+     */
+    public function inventoryOutlets(): HasMany
+    {
+        return $this->hasMany(InventoryOutlet::class, 'inventory_id', 'inventory_id');
+    }
+
+    /**
+     * Every inventory id linked to this item, item level and variant level.
+     *
+     * @return array<int, string>
+     */
+    public function allInventoryIds(): array
+    {
+        $inventoryIds = array_column($this->variant_option_json ?? [], 'inventory_id');
+
+        if ($this->inventory_id) {
+            $inventoryIds[] = $this->inventory_id;
+        }
+
+        return array_values(array_unique(array_filter($inventoryIds)));
+    }
+
+    /**
+     * The low stock threshold currently stored on this item's inventory outlets.
+     * The value is shared by every outlet, so the first one found is returned.
+     */
+    public function getLowStockThreshold(): ?float
+    {
+        $inventoryIds = $this->allInventoryIds();
+
+        if (empty($inventoryIds)) {
+            return null;
+        }
+
+        $threshold = InventoryOutlet::whereIn('inventory_id', $inventoryIds)
+            ->whereNotNull('low_stock_threshold')
+            ->value('low_stock_threshold');
+
+        return $threshold === null ? null : (float) $threshold;
+    }
+
+    /**
+     * Apply a single low stock threshold to every inventory outlet of this item.
+     * The column stays on the inventory_outlet pivot, the form just edits them all at once.
+     */
+    public function applyLowStockThreshold(mixed $threshold): void
+    {
+        $inventoryIds = $this->allInventoryIds();
+
+        if (empty($inventoryIds)) {
+            return;
+        }
+
+        InventoryOutlet::whereIn('inventory_id', $inventoryIds)
+            ->update([
+                'low_stock_threshold' => $threshold ?? 0,
+                'updated_at' => now(),
+            ]);
+    }
+
+    /**
      * Sync inventory names when item name changes.
      */
     protected function syncInventoryNames(bool $hasVariants, array $inventoryIds): void

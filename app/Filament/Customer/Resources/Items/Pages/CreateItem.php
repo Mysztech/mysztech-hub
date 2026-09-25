@@ -14,6 +14,8 @@ class CreateItem extends CreateRecord
 
     protected ?array $modifiersConfig = null;
 
+    protected mixed $lowStockThreshold = null;
+
     protected function getHeaderActions(): array
     {
         return [
@@ -39,6 +41,10 @@ class CreateItem extends CreateRecord
         // Extract modifiers_config before saving (it's not a database column)
         $this->modifiersConfig = $data['modifiers_config'] ?? [];
         unset($data['modifiers_config']);
+
+        // low_stock_threshold lives on the inventory_outlet pivot, not on the item
+        $this->lowStockThreshold = $data['low_stock_threshold'] ?? null;
+        unset($data['low_stock_threshold']);
 
         return $data;
     }
@@ -101,6 +107,9 @@ class CreateItem extends CreateRecord
                 $item->inventory_id = $inventory->id;
                 $item->save();
             }
+
+            // One threshold for the whole item, applied to every inventory outlet
+            $item->applyLowStockThreshold($this->lowStockThreshold);
         });
     }
 }

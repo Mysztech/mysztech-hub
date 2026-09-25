@@ -21,6 +21,8 @@ class EditItem extends EditRecord
 
     protected ?array $modifiersConfig = null;
 
+    protected mixed $lowStockThreshold = null;
+
     protected function getHeaderActions(): array
     {
         return [
@@ -88,7 +90,10 @@ class EditItem extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        // No transformation needed - use variants_enabled directly
+        // low_stock_threshold is stored per inventory outlet, but edited as a single value
+        $data['low_stock_threshold'] = $this->record->getLowStockThreshold();
+
+        // No other transformation needed - use variants_enabled directly
         return $data;
     }
 
@@ -97,6 +102,10 @@ class EditItem extends EditRecord
         // Extract modifiers_config before saving (it's not a database column)
         $this->modifiersConfig = $data['modifiers_config'] ?? [];
         unset($data['modifiers_config']);
+
+        // low_stock_threshold lives on the inventory_outlet pivot, not on the item
+        $this->lowStockThreshold = $data['low_stock_threshold'] ?? null;
+        unset($data['low_stock_threshold']);
 
         return $data;
     }
@@ -132,6 +141,9 @@ class EditItem extends EditRecord
         if ($currentTrackingState) {
             // Handle inventory when tracking is enabled
             $item->enableTracking($this->originalVariantOptionJson);
+
+            // One threshold for the whole item, applied to every inventory outlet
+            $item->applyLowStockThreshold($this->lowStockThreshold);
 
             // Clean up orphaned inventories when switching modes
             if ($nowVariantsEnabled && ! $wasVariantsEnabled) {
