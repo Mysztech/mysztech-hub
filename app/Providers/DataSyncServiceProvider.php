@@ -2,10 +2,10 @@
 
 namespace App\Providers;
 
-use Illuminate\Support\Facades\Log;
 use App\Services\DataChangeEventService;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 
 class DataSyncServiceProvider extends ServiceProvider
@@ -36,7 +36,7 @@ class DataSyncServiceProvider extends ServiceProvider
     {
         // Publish the configuration file
         $this->publishes([
-            __DIR__ . '/../../config/data-sync.php' => config_path('data-sync.php'),
+            __DIR__.'/../../config/data-sync.php' => config_path('data-sync.php'),
         ], 'config');
 
         // Apply the TracksDataChanges trait to all configured models
@@ -64,9 +64,6 @@ class DataSyncServiceProvider extends ServiceProvider
 
     /**
      * Register model events for data change tracking
-     *
-     * @param string $modelClass
-     * @return void
      */
     protected function registerModelEvents(string $modelClass): void
     {
@@ -101,12 +98,10 @@ class DataSyncServiceProvider extends ServiceProvider
 
     /**
      * Check if the current request is from Filament
-     *
-     * @return bool
      */
     protected function isFilamentRequest(): bool
     {
-        if (!app()->has('request')) {
+        if (! app()->has('request')) {
             return false;
         }
 
@@ -124,30 +119,55 @@ class DataSyncServiceProvider extends ServiceProvider
     /**
      * Dispatch data change event
      *
-     * @param Model $model
-     * @param string $event
-     * @return void
+     * @param  Model  $model
      */
     protected function dispatchDataChangeEvent($model, string $event): void
     {
-        $modelClass = get_class($model);
+        // Evaluate suppression now: an after-commit callback may run after an
+        // import's scoped suppression has ended.
+        if (DataChangeEventService::isSuppressed()) {
+            return;
+        }
 
         // For deleted events, we need to dispatch immediately before the model is gone
         if ($event === 'deleted') {
 
             app(DataChangeEventService::class)
                 ->dispatchDataChangeEvent($model, $event);
+
             return;
         }
 
         // Debounce events so a model saved more than once in a transaction is
         // broadcast only once, after related records have also been saved.
-        $key = get_class($model) . ':' . ($model->getKey() ?? spl_object_id($model)) . ':' . $event;
+        $key = get_class($model).':'.($model->getKey() ?? spl_object_id($model)).':'.$event;
         static::$pendingModelEvents[$key] = ['model' => $model, 'event' => $event];
 
-                app(DataChangeEventService::class)
-                    ->dispatchDataChangeEvent($freshModel, $event);
+        if (! static::$flushRegistered) {
+            static::$flushRegistered = true;
+
+            DB::afterCommit(function () {
+                $pendingEvents = static::$pendingModelEvents;
+                static::$pendingModelEvents = [];
+                static::$flushRegistered = false;
+
+                foreach ($pendingEvents as $entry) {
+                    try {
+                        $freshModel = $entry['model']->fresh();
+
+                        if ($freshModel) {
+                            app(DataChangeEventService::class)
+                                ->dispatchDataChangeEvent($freshModel, $entry['event']);
+                        }
+                    } catch (\Throwable $e) {
+                        Log::error(
+                            "Failed to dispatch data change event '{$entry['event']}' for ".get_class($entry['model']).': '.$e->getMessage(),
+                            ['model_key' => $entry['model']->getKey()]
+                        );
+                    }
+                }
             }
-        });
+            );
+        }
     }
 }
