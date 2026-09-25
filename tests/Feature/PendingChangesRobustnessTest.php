@@ -81,6 +81,22 @@ test('updating stock_after on an inventory transaction whose inventory is gone d
     expect((float) $transaction->fresh()->stock_after)->toBe(9.0);
 });
 
+test('a malformed transaction type does not crash its derived quantity accessors', function () {
+    createInventoryTransactionsTable();
+
+    DB::table('inventory_transactions')->insert([
+        'id' => 'malformed-type',
+        'type' => '',
+        'counted_quantity' => 3,
+        'difference_quantity' => -3,
+    ]);
+
+    $transaction = InventoryTransaction::withoutGlobalScopes()->findOrFail('malformed-type');
+
+    expect($transaction->additions)->toBeNull()
+        ->and($transaction->deductions)->toBeNull();
+});
+
 test('a PHP error in one change does not abort the rest of the batch', function () {
     $service = new class extends PendingChangesService
     {

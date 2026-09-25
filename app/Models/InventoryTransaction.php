@@ -88,13 +88,15 @@ class InventoryTransaction extends Model
      */
     public function getAdditionsAttribute(): ?float
     {
+        $type = TransactionTypeEnum::tryFrom($this->getRawOriginal('type'));
+
         // Stock In - use counted_quantity
-        if ($this->type === TransactionTypeEnum::In()) {
+        if ($type === TransactionTypeEnum::In()) {
             return (float) $this->counted_quantity;
         }
 
         // Stock Adjustment with positive difference
-        if ($this->type === TransactionTypeEnum::Adjustment() && $this->difference_quantity > 0) {
+        if ($type === TransactionTypeEnum::Adjustment() && $this->difference_quantity > 0) {
             return (float) $this->difference_quantity;
         }
 
@@ -107,13 +109,15 @@ class InventoryTransaction extends Model
      */
     public function getDeductionsAttribute(): ?float
     {
+        $type = TransactionTypeEnum::tryFrom($this->getRawOriginal('type'));
+
         // Stock Out - use absolute value
-        if ($this->type === TransactionTypeEnum::Out()) {
+        if ($type === TransactionTypeEnum::Out()) {
             return abs((float) $this->difference_quantity);
         }
 
         // Stock Adjustment with negative difference
-        if ($this->type === TransactionTypeEnum::Adjustment() && $this->difference_quantity < 0) {
+        if ($type === TransactionTypeEnum::Adjustment() && $this->difference_quantity < 0) {
             return abs((float) $this->difference_quantity);
         }
 
