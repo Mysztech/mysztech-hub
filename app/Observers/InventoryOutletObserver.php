@@ -16,10 +16,20 @@ class InventoryOutletObserver
      * it out of sync with the ledger it's supposed to mirror. If no
      * transaction exists yet for this pair (e.g. brand new pairing), the
      * incoming value is left alone.
+     *
+     * Saves that don't touch current_quantity at all (e.g. the bulk
+     * low_stock_threshold update from the item form) are left alone too:
+     * there is no incoming quantity to reconcile, and rewriting the stored
+     * one from the ledger would drag unrelated drift into an edit that never
+     * asked for it.
      */
     public function saving(InventoryOutlet $pivot): void
     {
         if (! $pivot->inventory_id || ! $pivot->outlet_id) {
+            return;
+        }
+
+        if ($pivot->exists && ! $pivot->isDirty('current_quantity')) {
             return;
         }
 
@@ -39,9 +49,15 @@ class InventoryOutletObserver
     /**
      * Handle the InventoryOutlet "saved" event.
      * Keep the parent inventory's total (sum across outlets) in sync too.
+     * Only the quantity feeds that total, so a save that left it untouched
+     * (threshold-only edits and friends) needs no re-sum.
      */
     public function saved(InventoryOutlet $pivot): void
     {
+        if (! $pivot->wasRecentlyCreated && ! $pivot->wasChanged('current_quantity')) {
+            return;
+        }
+
         $inventory = $pivot->inventory;
 
         if (! $inventory) {
