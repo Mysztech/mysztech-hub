@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Models\InventoryOutlet;
 use App\Models\InventoryTransaction;
+use App\Providers\DataSyncServiceProvider;
 
 class InventoryOutletObserver
 {
@@ -44,6 +45,24 @@ class InventoryOutletObserver
         if ($latestTransaction) {
             $pivot->current_quantity = $latestTransaction->stock_after;
         }
+    }
+
+    /**
+     * Handle the InventoryOutlet "updated" event.
+     *
+     * Push the pivot to the POS devices of its outlet, whatever changed on it
+     * -- the low_stock_threshold the item form bulk-applies just as much as
+     * the quantity. DataSyncServiceProvider's tracked-model listener already
+     * does this for API/console writes, but it bails out on Filament requests
+     * (FilamentDataSyncProvider takes over there, and that one only broadcasts
+     * the record the page itself edits -- the Item, never the pivots behind
+     * it). Queueing here covers that gap; the queue is keyed per model
+     * instance + event, so the writes the listener does handle still broadcast
+     * exactly once, once per affected outlet.
+     */
+    public function updated(InventoryOutlet $pivot): void
+    {
+        DataSyncServiceProvider::dispatchDataChangeEvent($pivot, 'updated');
     }
 
     /**
