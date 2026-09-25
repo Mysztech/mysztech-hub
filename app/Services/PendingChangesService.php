@@ -411,30 +411,6 @@ class PendingChangesService extends Controller
                             continue;
                         }
 
-<<<<<<< HEAD
-                        $result = null;
-                        switch ($operation) {
-                            case 'created':
-                                $result = $this->handleCreate($modelClass, $data, $modelId);
-                                break;
-                            case 'updated':
-                                $result = $this->handleUpdate($modelClass, $modelId, $data);
-                                break;
-                            case 'deleted':
-                                $result = $this->handleDelete($modelClass, $modelId);
-                                break;
-                            default:
-                                $errors[] = [
-                                    'id' => $id,
-                                    'model_name' => $modelName,
-                                    'model_id' => $modelId,
-                                    'operation' => $operation,
-                                    'error' => "Unknown operation: {$operation}",
-                                ];
-                                break;
-                        }
-
-=======
                         if (! in_array($operation, ['created', 'updated', 'deleted'], true)) {
                             $errors[] = [
                                 'id' => $id,
@@ -466,7 +442,6 @@ class PendingChangesService extends Controller
 
                         $this->traceChange($change, $this->changeOutcome, $this->changeDetail, $this->changeMeta, $modelClass, $traceData);
 
->>>>>>> fb140a70441cc55547783a88dd6b5fc82f59026c
                         if ($result !== false) {
                             $processedChange = [
                                 'id' => $id,
@@ -1476,33 +1451,12 @@ class PendingChangesService extends Controller
                     return true;
                 }
 
-<<<<<<< HEAD
-                // Check if it's already tracked in deleted_models to prevent 1062 exception
-                // which dooms the DB::transaction even if caught!
-                $deletedModelClass = config('deleted-models.model', \Spatie\DeletedModels\Models\DeletedModel::class);
-                if (class_exists($deletedModelClass) && method_exists($model, 'deleteWithoutKeeping')) {
-                    $alreadyTracked = $deletedModelClass::where('model', $model->getMorphClass())
-                        ->where('key', $model->getKey())
-                        ->exists();
-                        
-                    if ($alreadyTracked) {
-                        Log::info('Deletion already tracked in deleted_models, using deleteWithoutKeeping to prevent 1062 constraint violation.', [
-                            'modelClass' => $modelClass,
-                            'modelId' => $modelId,
-                        ]);
-                        return $model->deleteWithoutKeeping();
-                    }
-                }
-
-                return $model->delete();
-=======
                 $this->assertOwnedByCallerCompany($model);
 
                 $this->changeMeta['modelPosDeviceId'] = $model->getAttribute('pos_device_id');
                 $this->rememberRowBeforeChange($modelClass, $model);
 
                 return $this->deleteInSavepoint($model);
->>>>>>> 4b6d20c5e7a1f0fc191a5f68dfe82ebaf473ea4c
             }
         } catch (Throwable $e) {
             // Laravel normalizes unique-constraint violations into

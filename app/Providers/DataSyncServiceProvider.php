@@ -34,7 +34,7 @@ class DataSyncServiceProvider extends ServiceProvider
 
     /**
      * Apply the TracksDataChanges trait to all configured models
-     * 
+     *
      * Note: We don't actually apply the trait here since traits must be used
      * with the 'use' keyword in the class definition. Instead, we just register
      * the model events for each tracked model.
@@ -53,7 +53,7 @@ class DataSyncServiceProvider extends ServiceProvider
 
     /**
      * Register model events for data change tracking
-     * 
+     *
      * @param string $modelClass
      * @return void
      */
@@ -90,7 +90,7 @@ class DataSyncServiceProvider extends ServiceProvider
 
     /**
      * Check if the current request is from Filament
-     * 
+     *
      * @return bool
      */
     protected function isFilamentRequest(): bool
@@ -119,16 +119,12 @@ class DataSyncServiceProvider extends ServiceProvider
      */
     protected function dispatchDataChangeEvent($model, string $event): void
     {
-<<<<<<< HEAD
-        $modelClass = get_class($model);
-=======
         // Decide at change time, not at flush time: the flush below runs in
         // DB::afterCommit, which for a queued import chunk fires only after the
         // chunk's outer transaction commits -- long after withoutSync() ended.
         if (DataChangeEventService::isSuppressed()) {
             return;
         }
->>>>>>> fb140a70441cc55547783a88dd6b5fc82f59026c
 
         // For deleted events, we need to dispatch immediately before the model is gone
         if ($event === 'deleted') {
@@ -144,12 +140,6 @@ class DataSyncServiceProvider extends ServiceProvider
             $freshModel = $model->fresh();
             if ($freshModel) {
 
-<<<<<<< HEAD
-                app(DataChangeEventService::class)
-                    ->dispatchDataChangeEvent($freshModel, $event);
-            }
-        });
-=======
         if (! static::$flushRegistered) {
             static::$flushRegistered = true;
 
@@ -178,6 +168,5 @@ class DataSyncServiceProvider extends ServiceProvider
                 }
             });
         }
->>>>>>> fb140a70441cc55547783a88dd6b5fc82f59026c
     }
 }

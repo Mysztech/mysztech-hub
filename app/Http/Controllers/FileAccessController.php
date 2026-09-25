@@ -42,27 +42,12 @@ class FileAccessController extends Controller
         return response()->file($this->resolveFile('item', $fileName, extensions: self::PUBLIC_EXTENSIONS));
     }
 
-<<<<<<< HEAD
-    public function onlineOrderingServe($path)
-    {
-        $filepath = Storage::disk("online_ordering")->path($path);
-
-        if (!file_exists($filepath)) {
-            abort(404);
-        }
-
-        return response()->file($filepath);
-    }
-
-    public function debugReportServe($path)
-=======
     /**
      * Debug report logs come from devices and can contain sensitive data, so
      * unlike the image routes this one needs an admin-panel login with the
      * same permission as viewing debug reports in the panel.
      */
     public function debugReportServe($path): BinaryFileResponse|RedirectResponse
->>>>>>> 4b6d20c5e7a1f0fc191a5f68dfe82ebaf473ea4c
     {
         // Same guard the admin panel uses, so permission checks resolve identically.
         Auth::shouldUse('admin');

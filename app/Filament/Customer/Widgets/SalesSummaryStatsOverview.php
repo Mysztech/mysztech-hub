@@ -301,24 +301,15 @@ class SalesSummaryStatsOverview extends BaseWidget
                     $cancelledStatus,
                     $refundedStatus,
                 ])
-<<<<<<< HEAD
-                ->selectRaw('MONTH(created_at) as period, ' . $normalSelect);
-=======
                 ->selectRaw('EXTRACT(MONTH FROM created_at)::int as period, '.$normalSelect);
->>>>>>> fb140a70441cc55547783a88dd6b5fc82f59026c
             $normalQuery = $this->applyCommonFilters($normalQuery, false, false);
             $normalResults = $normalQuery->groupBy('period')->get()->keyBy('period');
 
             // Refunded receipts - ONE query for all fields
             $refundedQuery = Receipt::query()
                 ->whereYear('created_at', $year)
-<<<<<<< HEAD
-                ->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
-                ->selectRaw('MONTH(created_at) as period, ' . $refundedSelect);
-=======
                 ->where('receipt_status', $refundedStatus)
                 ->selectRaw('EXTRACT(MONTH FROM created_at)::int as period, '.$refundedSelect);
->>>>>>> fb140a70441cc55547783a88dd6b5fc82f59026c
             $refundedQuery = $this->applyCommonFilters($refundedQuery, false, false);
             $refundedResults = $refundedQuery->groupBy('period')->get()->keyBy('period');
 
@@ -364,24 +355,15 @@ class SalesSummaryStatsOverview extends BaseWidget
                         $cancelledStatus,
                         $refundedStatus,
                     ])
-<<<<<<< HEAD
-                    ->selectRaw('HOUR(created_at) as period, ' . $normalSelect);
-=======
                     ->selectRaw('EXTRACT(HOUR FROM created_at)::int as period, '.$normalSelect);
->>>>>>> fb140a70441cc55547783a88dd6b5fc82f59026c
                 $normalQuery = $this->applyCommonFilters($normalQuery, false, false);
                 $normalResults = $normalQuery->groupBy('period')->get()->keyBy('period');
 
                 // Refunded receipts - ONE query
                 $refundedQuery = Receipt::query()
                     ->whereDate('created_at', $cStart)
-<<<<<<< HEAD
-                    ->where('receipt_status', ReceiptStatusEnum::Refunded()->value)
-                    ->selectRaw('HOUR(created_at) as period, ' . $refundedSelect);
-=======
                     ->where('receipt_status', $refundedStatus)
                     ->selectRaw('EXTRACT(HOUR FROM created_at)::int as period, '.$refundedSelect);
->>>>>>> fb140a70441cc55547783a88dd6b5fc82f59026c
                 $refundedQuery = $this->applyCommonFilters($refundedQuery, false, false);
                 $refundedResults = $refundedQuery->groupBy('period')->get()->keyBy('period');
 

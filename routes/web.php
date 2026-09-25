@@ -5,12 +5,6 @@ use App\Http\Controllers\api\v1\EmailController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DigitalReceiptController;
 use App\Http\Controllers\FileAccessController;
-<<<<<<< HEAD
-use App\Http\Controllers\OnlineOrdering\OnlineOrderTrackingController;
-use App\Http\Controllers\PusherTestController;
-use App\Http\Controllers\QueueTestController;
-=======
->>>>>>> 4b6d20c5e7a1f0fc191a5f68dfe82ebaf473ea4c
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -30,13 +24,8 @@ Route::get('/track-order/{publicToken}', [OnlineOrderTrackingController::class, 
 
 Route::post('/contact', [ContactController::class, 'submit'])->name('contact.submit');
 
-<<<<<<< HEAD
-
-// to access file payment attachment
-=======
 // Public image serving (logos, item pictures, slideshow slides). The controller only
 // hands out image files that resolve inside the storage root — see FileAccessController.
->>>>>>> 4b6d20c5e7a1f0fc191a5f68dfe82ebaf473ea4c
 Route::get('/img/receipt/serve/{path}', [FileAccessController::class, 'receiptServe'])->where('path', '.*');
 // Route::get('/img/receipt/serve/{fileName}', [FileAccessController::class, 'receiptServe']);
 Route::get('/img/item-rep/serve/{fileName}', [FileAccessController::class, 'itemRep'])

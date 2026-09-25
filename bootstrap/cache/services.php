@@ -1,5 +1,5 @@
 <?php return array (
-  'providers' => 
+  'providers' =>
   array (
     0 => 'Illuminate\\Auth\\AuthServiceProvider',
     1 => 'Illuminate\\Broadcasting\\BroadcastServiceProvider',
@@ -45,44 +45,6 @@
     41 => 'JaOcero\\RadioDeck\\RadioDeckServiceProvider',
     42 => 'Khsing\\World\\WorldServiceProvider',
     43 => 'Kirschbaum\\PowerJoins\\PowerJoinsServiceProvider',
-<<<<<<< HEAD
-    44 => 'Laravel\\Boost\\BoostServiceProvider',
-    45 => 'Laravel\\Mcp\\Server\\McpServiceProvider',
-    46 => 'Laravel\\Nightwatch\\NightwatchServiceProvider',
-    47 => 'Laravel\\Octane\\OctaneServiceProvider',
-    48 => 'Laravel\\Pail\\PailServiceProvider',
-    49 => 'Laravel\\Reverb\\ApplicationManagerServiceProvider',
-    50 => 'Laravel\\Reverb\\ReverbServiceProvider',
-    51 => 'Laravel\\Roster\\RosterServiceProvider',
-    52 => 'Laravel\\Sail\\SailServiceProvider',
-    53 => 'Laravel\\Sanctum\\SanctumServiceProvider',
-    54 => 'Laravel\\Tinker\\TinkerServiceProvider',
-    55 => 'Livewire\\LivewireServiceProvider',
-    56 => 'Maatwebsite\\Excel\\ExcelServiceProvider',
-    57 => 'Malzariey\\FilamentDaterangepickerFilter\\FilamentDaterangepickerFilterServiceProvider',
-    58 => 'Carbon\\Laravel\\ServiceProvider',
-    59 => 'NunoMaduro\\Collision\\Adapters\\Laravel\\CollisionServiceProvider',
-    60 => 'Termwind\\Laravel\\TermwindServiceProvider',
-    61 => 'OwenVoke\\BladeFontAwesome\\BladeFontAwesomeServiceProvider',
-    62 => 'Pest\\Laravel\\PestServiceProvider',
-    63 => '\\pxlrbt\\FilamentEnvironmentIndicator\\FilamentEnvironmentIndicatorServiceProvider',
-    64 => 'pxlrbt\\FilamentSpotlight\\SpotlightServiceProvider',
-    65 => 'RyanChandler\\BladeCaptureDirective\\BladeCaptureDirectiveServiceProvider',
-    66 => 'Seshac\\Otp\\OtpServiceProvider',
-    67 => 'Spatie\\EloquentSortable\\EloquentSortableServiceProvider',
-    68 => 'Spatie\\Activitylog\\ActivitylogServiceProvider',
-    69 => 'Spatie\\DeletedModels\\DeletedModelsServiceProvider',
-    70 => 'Spatie\\Enum\\Laravel\\EnumServiceProvider',
-    71 => 'Spatie\\Permission\\PermissionServiceProvider',
-    72 => 'Waguilar\\FilamentGuardian\\FilamentGuardianServiceProvider',
-    73 => 'LivewireUI\\Spotlight\\SpotlightServiceProvider',
-    74 => 'App\\Providers\\AppServiceProvider',
-    75 => 'App\\Providers\\Filament\\AdminPanelProvider',
-    76 => 'App\\Providers\\Filament\\CustomerPanelProvider',
-    77 => 'App\\Providers\\Filament\\StorefrontPanelProvider',
-    78 => 'App\\Providers\\PendingChangesServiceProvider',
-    79 => 'App\\Providers\\ObserverServiceProvider',
-=======
     44 => 'LaraMint\\LaravelBrain\\LaravelBrainServiceProvider',
     45 => 'LaraMint\\LaravelStress\\LaravelStressServiceProvider',
     46 => 'Laravel\\Boost\\BoostServiceProvider',
@@ -121,9 +83,8 @@
     79 => 'App\\Providers\\Filament\\CustomerPanelProvider',
     80 => 'App\\Providers\\PendingChangesServiceProvider',
     81 => 'App\\Providers\\ObserverServiceProvider',
->>>>>>> 4b6d20c5e7a1f0fc191a5f68dfe82ebaf473ea4c
   ),
-  'eager' => 
+  'eager' =>
   array (
     0 => 'Illuminate\\Auth\\AuthServiceProvider',
     1 => 'Illuminate\\Cookie\\CookieServiceProvider',
@@ -156,41 +117,6 @@
     28 => 'JaOcero\\RadioDeck\\RadioDeckServiceProvider',
     29 => 'Khsing\\World\\WorldServiceProvider',
     30 => 'Kirschbaum\\PowerJoins\\PowerJoinsServiceProvider',
-<<<<<<< HEAD
-    31 => 'Laravel\\Boost\\BoostServiceProvider',
-    32 => 'Laravel\\Mcp\\Server\\McpServiceProvider',
-    33 => 'Laravel\\Nightwatch\\NightwatchServiceProvider',
-    34 => 'Laravel\\Octane\\OctaneServiceProvider',
-    35 => 'Laravel\\Pail\\PailServiceProvider',
-    36 => 'Laravel\\Reverb\\ReverbServiceProvider',
-    37 => 'Laravel\\Roster\\RosterServiceProvider',
-    38 => 'Laravel\\Sanctum\\SanctumServiceProvider',
-    39 => 'Livewire\\LivewireServiceProvider',
-    40 => 'Maatwebsite\\Excel\\ExcelServiceProvider',
-    41 => 'Malzariey\\FilamentDaterangepickerFilter\\FilamentDaterangepickerFilterServiceProvider',
-    42 => 'Carbon\\Laravel\\ServiceProvider',
-    43 => 'NunoMaduro\\Collision\\Adapters\\Laravel\\CollisionServiceProvider',
-    44 => 'Termwind\\Laravel\\TermwindServiceProvider',
-    45 => 'OwenVoke\\BladeFontAwesome\\BladeFontAwesomeServiceProvider',
-    46 => 'Pest\\Laravel\\PestServiceProvider',
-    47 => '\\pxlrbt\\FilamentEnvironmentIndicator\\FilamentEnvironmentIndicatorServiceProvider',
-    48 => 'pxlrbt\\FilamentSpotlight\\SpotlightServiceProvider',
-    49 => 'RyanChandler\\BladeCaptureDirective\\BladeCaptureDirectiveServiceProvider',
-    50 => 'Seshac\\Otp\\OtpServiceProvider',
-    51 => 'Spatie\\EloquentSortable\\EloquentSortableServiceProvider',
-    52 => 'Spatie\\Activitylog\\ActivitylogServiceProvider',
-    53 => 'Spatie\\DeletedModels\\DeletedModelsServiceProvider',
-    54 => 'Spatie\\Enum\\Laravel\\EnumServiceProvider',
-    55 => 'Spatie\\Permission\\PermissionServiceProvider',
-    56 => 'Waguilar\\FilamentGuardian\\FilamentGuardianServiceProvider',
-    57 => 'LivewireUI\\Spotlight\\SpotlightServiceProvider',
-    58 => 'App\\Providers\\AppServiceProvider',
-    59 => 'App\\Providers\\Filament\\AdminPanelProvider',
-    60 => 'App\\Providers\\Filament\\CustomerPanelProvider',
-    61 => 'App\\Providers\\Filament\\StorefrontPanelProvider',
-    62 => 'App\\Providers\\PendingChangesServiceProvider',
-    63 => 'App\\Providers\\ObserverServiceProvider',
-=======
     31 => 'LaraMint\\LaravelBrain\\LaravelBrainServiceProvider',
     32 => 'LaraMint\\LaravelStress\\LaravelStressServiceProvider',
     33 => 'Laravel\\Boost\\BoostServiceProvider',
@@ -226,9 +152,8 @@
     63 => 'App\\Providers\\Filament\\CustomerPanelProvider',
     64 => 'App\\Providers\\PendingChangesServiceProvider',
     65 => 'App\\Providers\\ObserverServiceProvider',
->>>>>>> 4b6d20c5e7a1f0fc191a5f68dfe82ebaf473ea4c
   ),
-  'deferred' => 
+  'deferred' =>
   array (
     'Illuminate\\Broadcasting\\BroadcastManager' => 'Illuminate\\Broadcasting\\BroadcastServiceProvider',
     'Illuminate\\Contracts\\Broadcasting\\Factory' => 'Illuminate\\Broadcasting\\BroadcastServiceProvider',
@@ -390,54 +315,54 @@
     'Laravel\\Sail\\Console\\PublishCommand' => 'Laravel\\Sail\\SailServiceProvider',
     'command.tinker' => 'Laravel\\Tinker\\TinkerServiceProvider',
   ),
-  'when' => 
+  'when' =>
   array (
-    'Illuminate\\Broadcasting\\BroadcastServiceProvider' => 
+    'Illuminate\\Broadcasting\\BroadcastServiceProvider' =>
     array (
     ),
-    'Illuminate\\Bus\\BusServiceProvider' => 
+    'Illuminate\\Bus\\BusServiceProvider' =>
     array (
     ),
-    'Illuminate\\Cache\\CacheServiceProvider' => 
+    'Illuminate\\Cache\\CacheServiceProvider' =>
     array (
     ),
-    'Illuminate\\Foundation\\Providers\\ConsoleSupportServiceProvider' => 
+    'Illuminate\\Foundation\\Providers\\ConsoleSupportServiceProvider' =>
     array (
     ),
-    'Illuminate\\Concurrency\\ConcurrencyServiceProvider' => 
+    'Illuminate\\Concurrency\\ConcurrencyServiceProvider' =>
     array (
     ),
-    'Illuminate\\Hashing\\HashServiceProvider' => 
+    'Illuminate\\Hashing\\HashServiceProvider' =>
     array (
     ),
-    'Illuminate\\Mail\\MailServiceProvider' => 
+    'Illuminate\\Mail\\MailServiceProvider' =>
     array (
     ),
-    'Illuminate\\Auth\\Passwords\\PasswordResetServiceProvider' => 
+    'Illuminate\\Auth\\Passwords\\PasswordResetServiceProvider' =>
     array (
     ),
-    'Illuminate\\Pipeline\\PipelineServiceProvider' => 
+    'Illuminate\\Pipeline\\PipelineServiceProvider' =>
     array (
     ),
-    'Illuminate\\Queue\\QueueServiceProvider' => 
+    'Illuminate\\Queue\\QueueServiceProvider' =>
     array (
     ),
-    'Illuminate\\Redis\\RedisServiceProvider' => 
+    'Illuminate\\Redis\\RedisServiceProvider' =>
     array (
     ),
-    'Illuminate\\Translation\\TranslationServiceProvider' => 
+    'Illuminate\\Translation\\TranslationServiceProvider' =>
     array (
     ),
-    'Illuminate\\Validation\\ValidationServiceProvider' => 
+    'Illuminate\\Validation\\ValidationServiceProvider' =>
     array (
     ),
-    'Laravel\\Reverb\\ApplicationManagerServiceProvider' => 
+    'Laravel\\Reverb\\ApplicationManagerServiceProvider' =>
     array (
     ),
-    'Laravel\\Sail\\SailServiceProvider' => 
+    'Laravel\\Sail\\SailServiceProvider' =>
     array (
     ),
-    'Laravel\\Tinker\\TinkerServiceProvider' => 
+    'Laravel\\Tinker\\TinkerServiceProvider' =>
     array (
     ),
   ),
