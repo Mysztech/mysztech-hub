@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers\api\v1;
 
-use Throwable;
+use App\ApiPaginatorTrait;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\v1\PredefinedOrderResource;
 use App\Models\PredefinedOrder;
 use Illuminate\Http\Response;
-use App\ApiPaginatorTrait;
-use App\Http\Resources\v1\PredefinedOrderResource;
+use Throwable;
 
 class PredefinedOrderController extends Controller
 {
@@ -54,7 +54,7 @@ class PredefinedOrderController extends Controller
         try {
             $model = PredefinedOrder::find($id);
 
-            if (!$model) {
+            if (! $model) {
                 return $this->return_api(false, Response::HTTP_NOT_FOUND, 'PredefinedOrder not found', null, null);
             }
 
@@ -63,8 +63,6 @@ class PredefinedOrderController extends Controller
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
         }
     }
-
-
 
     public function beforeSync() {}
 

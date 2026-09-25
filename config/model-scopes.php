@@ -29,6 +29,9 @@ return [
         \App\Models\Customer::class => [
             \App\Models\Scopes\CompanyScope::class,
         ],
+        \App\Models\Report::class => [
+            \App\Models\Scopes\CompanyScope::class,
+        ],
         \App\Models\Outlet::class => [
             \App\Models\Scopes\CompanyScope::class,
         ],

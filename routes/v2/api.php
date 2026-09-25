@@ -7,6 +7,7 @@ use App\Http\Controllers\api\v1\CashManagementController;
 use App\Http\Controllers\api\v1\CategoryController;
 use App\Http\Controllers\api\v1\CategoryDiscountController;
 use App\Http\Controllers\api\v1\CategoryTaxController;
+use App\Http\Controllers\api\v1\CompanyFeatureController;
 use App\Http\Controllers\api\v1\CustomerController;
 use App\Http\Controllers\api\v1\DeletedModelController;
 use App\Http\Controllers\api\v1\DeletedPivotController;
@@ -16,7 +17,6 @@ use App\Http\Controllers\api\v1\DiscountItemController;
 use App\Http\Controllers\api\v1\DiscountOutletController;
 use App\Http\Controllers\api\v1\DiscountSaleItemController;
 use App\Http\Controllers\api\v1\EmailController;
-use App\Http\Controllers\api\v1\CompanyFeatureController;
 use App\Http\Controllers\api\v1\FeatureController;
 use App\Http\Controllers\api\v1\ForgotPasswordController;
 use App\Http\Controllers\api\v1\InventoryController;
@@ -67,6 +67,7 @@ use App\Http\Controllers\api\v1\WorldCityController;
 use App\Http\Controllers\api\v1\WorldCountryController;
 use App\Http\Controllers\api\v1\WorldDivisionController;
 use App\Http\Controllers\api\v2\AccessControlController;
+use App\Http\Controllers\api\v2\DataCleanupController;
 use App\Http\Controllers\api\v2\DebugReportController;
 use Illuminate\Support\Facades\Route;
 
@@ -292,6 +293,9 @@ Route::prefix('v2')->name('v2.')->group(function () {
 
         // Debug Reports - Mobile app endpoint to submit debug reports
         Route::post('debug-reports', [DebugReportController::class, 'store'])->name('storeDebugReport');
+
+        // Queue corrupted-data cleanup for the caller's company (runs async)
+        Route::post('data-cleanup', [DataCleanupController::class, 'run'])->name('runDataCleanup');
 
         // Access Controls
         Route::get('access-controls/list', [AccessControlController::class, 'list'])->name('listAccessControls');

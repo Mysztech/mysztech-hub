@@ -24,6 +24,7 @@ class PrinterSetting extends Model
         'print_receipt_bills',
         'print_orders',
         'automatically_print_receipt',
+        'is_for_drawer',
         'categories',
         'department_printer_json',
         'outlet_id',
@@ -37,6 +38,7 @@ class PrinterSetting extends Model
         'categories' => 'array',
         'department_printer_json' => 'array',
         'automatically_print_receipt' => 'boolean',
+        'is_for_drawer' => 'boolean',
     ];
 
     public function outlet()

@@ -5,7 +5,7 @@
 
 export function initializeRoleChangeListener() {
     // Check if Filament data is available
-    if (!window.filamentData || !window.filamentData.pusher) {
+    if (!window.filamentData || !window.filamentData.reverb) {
         console.warn('Filament broadcasting data not available. Make sure Laravel Echo is initialized.');
         return;
     }

@@ -45,6 +45,7 @@ class SyncInventoryQuantities extends Command
                 ->where('outlet_id', $inventoryOutlet->outlet_id)
                 ->orderBy('performed_at', 'desc')
                 ->orderBy('created_at', 'desc')
+                ->orderBy('id', 'desc')
                 ->first();
 
             $inventoryName = $inventoryOutlet->inventory->name ?? 'Unknown';

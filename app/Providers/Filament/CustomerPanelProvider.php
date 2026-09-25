@@ -40,8 +40,8 @@ class CustomerPanelProvider extends PanelProvider
     {
 
         FilamentAsset::registerScriptData([
-            'pusher' => [
-                'appKey' => env('VITE_PUSHER_APP_KEY'),
+            'reverb' => [
+                'appKey' => env('VITE_REVERB_APP_KEY'),
             ],
         ]);
 

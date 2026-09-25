@@ -96,10 +96,9 @@ test('it uses one grouped receipt aggregate query and keeps outlets without sale
 
 test('the exporter reuses the report query and report permission route', function () {
     $filters = ['filterOutlet' => ['outlet-a']];
-    session()->put(SalesByOutlet::getSharedFiltersSessionKey(), $filters);
 
     $pageQuery = SalesByOutlet::generateQuery($filters);
-    $exportQuery = SalesByOutletExporter::modifyQuery(Outlet::query());
+    $exportQuery = SalesByOutletExporter::queryForFilters(Outlet::query(), $filters);
 
     expect($exportQuery->toSql())->toBe($pageQuery->toSql())
         ->and(normalizeBindings($exportQuery->getBindings()))->toBe(normalizeBindings($pageQuery->getBindings()))

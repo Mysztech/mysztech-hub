@@ -3,7 +3,6 @@
 namespace App\Filament\Exports;
 
 use App\Enums\ReceiptStatusEnum;
-use App\Filament\Customer\Pages\Receipts;
 use App\Filament\Customer\Widgets\ReceiptsListTable;
 use App\Models\Receipt;
 use Filament\Actions\Exports\ExportColumn;
@@ -15,9 +14,11 @@ class ReceiptExporter extends Exporter
 {
     protected static ?string $model = Receipt::class;
 
-    public static function modifyQuery(Builder $query): Builder
+    /**
+     * @param  array<string, mixed>|null  $filterData  the dashboard filters chosen in the Create New Report form
+     */
+    public static function queryForFilters(Builder $query, ?array $filterData): Builder
     {
-        $filterData = session()->get(Receipts::getSharedFiltersSessionKey());
         return ReceiptsListTable::generateQuery($filterData);
     }
 

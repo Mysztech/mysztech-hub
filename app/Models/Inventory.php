@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use App\Observers\InventoryObserver;
+use App\Traits\KeepsDeletedPivots;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,7 +14,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\Auth;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
-use App\Traits\KeepsDeletedPivots;
 
 // #[ObservedBy(InventoryObserver::class)]
 class Inventory extends Model
@@ -57,7 +56,10 @@ class Inventory extends Model
 
     public function outlets(): BelongsToMany
     {
+        // using(): without a pivot model, updateExistingPivot()/sync()/attach() write with raw
+        // queries and fire no model events, so InventoryOutlet changes were never synced to devices.
         return $this->belongsToMany(Outlet::class, 'inventory_outlet')
+            ->using(InventoryOutlet::class)
             ->withPivot(['current_quantity', 'low_stock_threshold', 'low_stock_notified_at', 'is_enabled'])
             ->withTimestamps();
     }
@@ -130,7 +132,7 @@ class Inventory extends Model
         if ($variant) {
             // Variant item
             return [
-                'name' => $item->name . ' ' . ($variant['name'] ?? ''),
+                'name' => $item->name.' '.($variant['name'] ?? ''),
                 'company_id' => $staff?->company_id,
                 'average_cost' => $variant['cost'] ?? 0,
                 'last_cost' => $variant['cost'] ?? 0,
@@ -176,7 +178,7 @@ class Inventory extends Model
         );
 
         // Re-enable inventory if it was disabled
-        if (!$inventory->is_enabled) {
+        if (! $inventory->is_enabled) {
             $inventory->update(['is_enabled' => true]);
         }
 
@@ -194,7 +196,7 @@ class Inventory extends Model
     {
         if ($variant) {
             return $this->update([
-                'name' => $item->name . ' ' . ($variant['name'] ?? ''),
+                'name' => $item->name.' '.($variant['name'] ?? ''),
                 'last_cost' => $variant['cost'] ?? 0,
                 'average_cost' => $variant['cost'] ?? 0,
                 'selling_price' => $variant['price'] ?? 0,

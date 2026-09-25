@@ -120,6 +120,24 @@ class ShiftsListTable extends BaseWidget
                                     ->success()
                                     ->send();
                             }),
+
+                        Action::make('recalculate_shift')
+                            ->label('Recalculate')
+                            ->icon('heroicon-o-arrow-path')
+                            ->color('gray')
+                            ->visible(fn (Shift $record) => $record->closed_at !== null)
+                            ->requiresConfirmation()
+                            ->modalHeading('Recalculate Shift')
+                            ->modalDescription('This will recompute the sales summary and expected cash from the shift\'s current data, keeping the recorded actual cash amount.')
+                            ->modalSubmitActionLabel('Recalculate')
+                            ->action(function (Shift $record, CloseShiftService $closeShiftService) {
+                                $closeShiftService->recalculate($record);
+
+                                Notification::make()
+                                    ->title('Shift recalculated successfully')
+                                    ->success()
+                                    ->send();
+                            }),
                     ]),
             ])
             ->query($this->queryData())

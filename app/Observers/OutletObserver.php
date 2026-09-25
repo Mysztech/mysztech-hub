@@ -2,20 +2,17 @@
 
 namespace App\Observers;
 
-use App\Http\Resources\v1\OutletResource;
-use App\Models\Outlet;
 use App\Enums\PaymentTypeCategoryEnum;
-use App\Enums\RoleEnum;
+use App\Models\Outlet;
 use App\Models\PaymentType;
+use App\Models\Sale;
 use App\Services\DataChangeEventService;
-use App\Traits\DispatchesDataChangeEvents;
-use Illuminate\Contracts\Events\ShouldHandleEventsAfterCommit;
 
 class OutletObserver
 {
     public function creating(Outlet $outlet): void
     {
-        if (auth()->check() && !auth()->user()->isAdmin()) {
+        if (auth()->check() && ! auth()->user()->isAdmin()) {
             $outlet->company_id = auth()->user()->staff->company_id;
         }
     }
@@ -31,19 +28,21 @@ class OutletObserver
             );
         }
     }
+
     /**
      * Handle the Outlet "created" event.
      */
     public function created(Outlet $outlet): void
     {
-        if (auth()->check() && !auth()->user()->isAdmin()) {
+        if (auth()->check() && ! auth()->user()->isAdmin()) {
             // Attach outlet to current staff
             $outlet->staffs()->attach(auth()->user()->staff);
 
             $paymentType = PaymentType::create([
                 'name' => 'Cash',
-                'payment_type_category' => PaymentTypeCategoryEnum::Cash()->value,
-                'auto_rounding' => true
+                // Cast to string: payment_type_category is varchar on Postgres.
+                'payment_type_category' => (string) PaymentTypeCategoryEnum::Cash()->value,
+                'auto_rounding' => true,
             ]);
 
             // Attach default payment type
@@ -77,8 +76,9 @@ class OutletObserver
         // Delete receipts
         $outlet->receipts()->withoutGlobalScopes()->delete();
 
-        // Delete sales
-        $outlet->sales()->withoutGlobalScopes()->delete();
+        // Delete sales and their items (nothing cascades from a sale to its
+        // items: sale_items.sale_id has no foreign key)
+        Sale::deleteAllForOutlet($outlet->id);
 
         // Delete pages (which will cascade delete page items)
         $outlet->pages()->withoutGlobalScopes()->delete();

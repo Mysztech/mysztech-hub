@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers\api\v1;
 
-use Throwable;
-use App\Http\Controllers\Controller;
-use App\Models\Receipt;
-use Illuminate\Http\Response;
 use App\ApiPaginatorTrait;
 use App\Enums\ReceiptStatusEnum;
+use App\Http\Controllers\Controller;
 use App\Http\Resources\v1\ReceiptResource;
+use App\Models\Receipt;
+use Illuminate\Http\Response;
+use Throwable;
 
 class ReceiptController extends Controller
 {
@@ -26,7 +26,9 @@ class ReceiptController extends Controller
             if ($lastSyncAt) {
                 $query->where('updated_at', '>', $lastSyncAt);
             }
-            $data = $query->where('receipt_status', '!=', ReceiptStatusEnum::Cancelled()->value)->paginate($take);
+            // Cast to string: receipt_status is varchar on Postgres.
+            $data = $query->where('receipt_status', '!=', (string) ReceiptStatusEnum::Cancelled()->value)->paginate($take);
+
             return $this->return_paginated_api(true, Response::HTTP_OK, null, ReceiptResource::collection($data), null, $this->apiPaginator($data));
         } catch (Throwable $th) {
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
@@ -38,7 +40,7 @@ class ReceiptController extends Controller
         try {
             $model = Receipt::find($id);
 
-            if (!$model) {
+            if (! $model) {
                 return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Receipt not found', null, null);
             }
 

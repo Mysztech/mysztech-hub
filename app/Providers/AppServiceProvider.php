@@ -2,7 +2,11 @@
 
 namespace App\Providers;
 
+use App\Database\PostgresConnection;
 use App\Http\Responses\LogoutResponse;
+use App\Listeners\UpdateImportProcessingStatus;
+use Filament\Actions\Imports\Events\ImportCompleted;
+use Filament\Actions\Imports\Events\ImportStarted;
 use Filament\Auth\Http\Responses\Contracts\LogoutResponse as ContractsLogoutResponse;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
@@ -14,6 +18,8 @@ use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Table;
+use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -25,6 +31,14 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(ContractsLogoutResponse::class, LogoutResponse::class);
+
+        // Use a custom pgsql connection that keeps real PHP bool bindings as
+        // 'true'/'false' strings instead of Laravel's default (int) 0/1 --
+        // see App\Database\PostgresConnection for why this is needed once
+        // PDO::ATTR_EMULATE_PREPARES is enabled for Postgres.
+        Connection::resolverFor('pgsql', function ($connection, $database, $prefix, $config) {
+            return new PostgresConnection($connection, $database, $prefix, $config);
+        });
 
         // Register the DataSyncServiceProvider
         // This provider handles model events (created, updated, deleted) for all models
@@ -44,6 +58,16 @@ class AppServiceProvider extends ServiceProvider
         // This provider applies global scopes to models based on the configuration
         // in config/model-scopes.php, centralizing the model scoping logic.
         $this->app->register(ModelScopeServiceProvider::class);
+
+        // Register the PusherTriggerLogServiceProvider
+        // This provider listens for every broadcast (Pusher/Reverb) trigger
+        // the app fires and records it for auditing in the admin panel.
+        $this->app->register(PusherTriggerLogServiceProvider::class);
+
+        // Register the ErrorLogServiceProvider
+        // This provider copies every server-side error (reported exceptions and
+        // Log::error() calls) into the error_logs table for the admin panel.
+        $this->app->register(ErrorLogServiceProvider::class);
     }
 
     /**
@@ -55,6 +79,10 @@ class AppServiceProvider extends ServiceProvider
             return true;
         });
 
+        // Keep imports.processing_status in step with Filament's queued import lifecycle.
+        Event::listen(ImportStarted::class, [UpdateImportProcessingStatus::class, 'handleStarted']);
+        Event::listen(ImportCompleted::class, [UpdateImportProcessingStatus::class, 'handleCompleted']);
+
         Table::configureUsing(fn (Table $table) => $table->defaultDateDisplayFormat('d/m/Y'));
 
         Table::configureUsing(function (Table $table): void {
@@ -63,6 +91,7 @@ class AppServiceProvider extends ServiceProvider
                 ->persistSortInSession()
                 ->persistSearchInSession()
                 ->persistFiltersInSession()
+                ->paginationPageOptions([10, 50, 100])
                 ->striped();
         });
 

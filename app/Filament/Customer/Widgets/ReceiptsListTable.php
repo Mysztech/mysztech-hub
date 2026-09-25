@@ -121,9 +121,10 @@ class ReceiptsListTable extends BaseWidget
                     ->label('Cancel Receipt')
                     ->icon('heroicon-o-x-circle')
                     ->color('danger')
-                    ->visible(fn(Receipt $record) => $record->receipt_status != ReceiptStatusEnum::Cancelled()->value)
+                    ->visible(fn (Receipt $record) => $record->receipt_status != ReceiptStatusEnum::Cancelled()->value)
                     ->action(function (Receipt $record) {
-                        $record->update(['receipt_status' => ReceiptStatusEnum::Cancelled()->value]);
+                        // Cast to string: receipt_status is varchar on Postgres.
+                        $record->update(['receipt_status' => (string) ReceiptStatusEnum::Cancelled()->value]);
                         Notification::make()
                             ->title('Receipt cancelled successfully')
                             ->success()
@@ -180,15 +181,16 @@ class ReceiptsListTable extends BaseWidget
 
                 TextColumn::make('receipt_status')
                     ->label('Type')
-                    ->formatStateUsing(fn($state) => ReceiptStatusEnum::from($state)->label)
+                    ->formatStateUsing(fn ($state) => ReceiptStatusEnum::from($state)->label)
                     ->searchable(query: function ($query, string $search) {
                         // Search through enum labels and match to values
+                        // Cast to string: receipt_status is varchar on Postgres.
                         $matchingValues = collect(ReceiptStatusEnum::cases())
-                            ->filter(fn($case) => str_contains(strtolower($case->label), strtolower($search)))
-                            ->map(fn($case) => $case->value)
+                            ->filter(fn ($case) => str_contains(strtolower($case->label), strtolower($search)))
+                            ->map(fn ($case) => (string) $case->value)
                             ->toArray();
 
-                        if (!empty($matchingValues)) {
+                        if (! empty($matchingValues)) {
                             $query->whereIn('receipt_status', $matchingValues);
                         }
                     })
@@ -233,7 +235,7 @@ class ReceiptsListTable extends BaseWidget
             } catch (Throwable $th) {
                 Notification::make()
                     ->danger()
-                    ->title('Something went wrong while trying to send receipt. Please contact administrator.' . $th->getMessage())
+                    ->title('Something went wrong while trying to send receipt. Please contact administrator.'.$th->getMessage())
                     ->send();
             }
         } else {
@@ -262,7 +264,7 @@ class ReceiptsListTable extends BaseWidget
             } catch (Throwable $th) {
                 Notification::make()
                     ->danger()
-                    ->title('Something went wrong while trying to send invoice. Please contact administrator.' . $th->getMessage())
+                    ->title('Something went wrong while trying to send invoice. Please contact administrator.'.$th->getMessage())
                     ->send();
             }
         } else {
@@ -276,7 +278,7 @@ class ReceiptsListTable extends BaseWidget
     public function previewInvoice()
     {
         // Generate URL to preview the invoice PDF
-        $url = url('/test-invoice-pdf/' . $this->sendReceipt->id);
+        $url = url('/test-invoice-pdf/'.$this->sendReceipt->id);
 
         // Use JavaScript to open in new tab
         $this->js("window.open('$url', '_blank')");
@@ -285,7 +287,7 @@ class ReceiptsListTable extends BaseWidget
     public function previewReceipt()
     {
         // Generate URL to preview the receipt PDF
-        $url = url('/test-receipt-pdf/' . $this->sendReceipt->id);
+        $url = url('/test-receipt-pdf/'.$this->sendReceipt->id);
 
         // Use JavaScript to open in new tab
         $this->js("window.open('$url', '_blank')");

@@ -3,7 +3,6 @@
 namespace App\Filament\Exports;
 
 use App\Enums\ReceiptStatusEnum;
-use App\Filament\Customer\Pages\SalesSummary;
 use App\Models\Receipt;
 use Carbon\Carbon;
 use Filament\Actions\Exports\ExportColumn;
@@ -24,9 +23,12 @@ class SalesSummaryExporter extends Exporter
     {
         $year = $filterData['filterYear'] ?? Carbon::now()->year;
 
+        // Cast to string: receipt_status is varchar on Postgres (enum()
+        // migrates to varchar + check constraint there), which has no
+        // `= integer` operator.
         $query = $query->whereNotIn('receipt_status', [
-            ReceiptStatusEnum::Cancelled()->value,
-            ReceiptStatusEnum::Refunded()->value,
+            (string) ReceiptStatusEnum::Cancelled()->value,
+            (string) ReceiptStatusEnum::Refunded()->value,
         ]);
 
         if (isset($filterData['filterPeriod']) && $filterData['filterPeriod'] != $year) {
@@ -79,7 +81,8 @@ class SalesSummaryExporter extends Exporter
             return $this->dailyTotals;
         }
 
-        $filterData = session()->get(SalesSummary::getSharedFiltersSessionKey(), []);
+        // Passed in with the export's options: this runs in a queue worker, which has no session.
+        $filterData = $this->options['filterData'] ?? [];
 
         $rows = static::applyFilters(Receipt::query(), $filterData)
             ->selectRaw('DATE(created_at) as summary_date')
@@ -123,9 +126,12 @@ class SalesSummaryExporter extends Exporter
         return (float) ($this->getDailyTotals()[$date][$field] ?? 0);
     }
 
-    public static function modifyQuery(Builder $query): Builder
+    /**
+     * @param  array<string, mixed>|null  $filterData  the dashboard filters chosen in the Create New Report form
+     */
+    public static function queryForFilters(Builder $query, ?array $filterData): Builder
     {
-        $filterData = session()->get(SalesSummary::getSharedFiltersSessionKey(), []);
+        $filterData ??= [];
 
         $query = static::applyFilters($query, $filterData);
 
@@ -182,10 +188,10 @@ class SalesSummaryExporter extends Exporter
 
     public static function getCompletedNotificationBody(Export $export): string
     {
-        $body = 'Your sales summary export has completed and ' . number_format($export->successful_rows) . ' ' . str('row')->plural($export->successful_rows) . ' exported.';
+        $body = 'Your sales summary export has completed and '.number_format($export->successful_rows).' '.str('row')->plural($export->successful_rows).' exported.';
 
         if ($failedRowsCount = $export->getFailedRowsCount()) {
-            $body .= ' ' . number_format($failedRowsCount) . ' ' . str('row')->plural($failedRowsCount) . ' failed to export.';
+            $body .= ' '.number_format($failedRowsCount).' '.str('row')->plural($failedRowsCount).' failed to export.';
         }
 
         return $body;

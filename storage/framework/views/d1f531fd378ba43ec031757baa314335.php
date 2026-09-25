@@ -1,1 +1,0 @@
-<?php echo e($this->getId()); ?>.table.header-toolbar.<?php echo e($headerToolbarVisibilityMode); ?><?php /**PATH D:\Projects\MHub\mts-pos-system-v2\storage\framework\views/8f66ce7b0d804434d0fcf27ec0af037d.blade.php ENDPATH**/ ?>

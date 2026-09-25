@@ -305,6 +305,24 @@ class Item extends Model
     }
 
     /**
+     * Disable every inventory of this item. The inventory_id references are
+     * kept so tracking can be re-enabled later.
+     */
+    public function disableTracking(): void
+    {
+        $inventoryIds = array_column($this->variant_option_json ?? [], 'inventory_id');
+        if ($this->inventory_id) {
+            $inventoryIds[] = $this->inventory_id;
+        }
+
+        $inventoryIds = array_filter($inventoryIds);
+
+        if (! empty($inventoryIds)) {
+            Inventory::whereIn('id', $inventoryIds)->update(['is_enabled' => false]);
+        }
+    }
+
+    /**
      * Sync inventory names when item name changes.
      */
     protected function syncInventoryNames(bool $hasVariants, array $inventoryIds): void

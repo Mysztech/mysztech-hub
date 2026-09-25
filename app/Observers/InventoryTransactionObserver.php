@@ -41,6 +41,11 @@ class InventoryTransactionObserver
     {
         $inventory = $inventoryTransaction->inventory;
 
+        // inventory_id is nullable (nullOnDelete), so a transaction can outlive its inventory
+        if (! $inventory) {
+            return;
+        }
+
         // Update inventory name if not set
         if (empty($inventoryTransaction->name)) {
             $inventoryTransaction->name = $inventory->name;
@@ -67,7 +72,7 @@ class InventoryTransactionObserver
         if ($inventoryTransaction->wasChanged('stock_after')) {
             $inventory = $inventoryTransaction->inventory;
 
-            if ($inventoryTransaction->outlet_id && $inventoryTransaction->stock_after !== null) {
+            if ($inventory && $inventoryTransaction->outlet_id && $inventoryTransaction->stock_after !== null) {
                 $inventory->outlets()->updateExistingPivot($inventoryTransaction->outlet_id, [
                     'current_quantity' => $inventoryTransaction->stock_after,
                 ]);

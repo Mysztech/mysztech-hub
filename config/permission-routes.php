@@ -24,6 +24,7 @@ return [
             'filament.customer.pages.sales-by-tax',
             'filament.customer.pages.receipts',
             'filament.customer.pages.shifts',
+            'filament.customer.resources.reports.index',
         ],
         PermissionEnum::ManageItem()->value => [
             'filament.customer.resources.items.index',
@@ -59,7 +60,6 @@ return [
             'filament.customer.resources.suppliers.index',
             'filament.customer.resources.suppliers.create',
             'filament.customer.resources.suppliers.edit',
-
         ],
         PermissionEnum::EditGeneralSettings()->value => [
             'filament.customer.resources.outlets.index',

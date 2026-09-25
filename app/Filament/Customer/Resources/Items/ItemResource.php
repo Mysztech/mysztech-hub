@@ -15,6 +15,7 @@ use App\Models\Outlet;
 use App\Models\Variant;
 use App\Models\VariantOption;
 use App\Rules\UniqueBarcodeInCompany;
+use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
@@ -42,7 +43,9 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use JaOcero\RadioDeck\Forms\Components\RadioDeck;
@@ -91,7 +94,7 @@ class ItemResource extends Resource
 
                                     // Add category modifiers that aren't already in the config
                                     foreach ($catModIds as $modId) {
-                                        if (!in_array($modId, $existingModifierIds)) {
+                                        if (! in_array($modId, $existingModifierIds)) {
                                             $existingConfig[] = [
                                                 'modifier_id' => $modId,
                                                 'required_num' => null,
@@ -119,11 +122,12 @@ class ItemResource extends Resource
                             ->label('Unit')
                             ->placeholder('e.g., kg, g, ml, l')
                             ->maxLength(50)
-                            ->required(fn(Get $get): bool => $get('sold_by') === ItemSoldByEnum::Measurement()->value)
+                            ->required(fn (Get $get): bool => $get('sold_by') === ItemSoldByEnum::Measurement()->value)
                             ->hidden(function (Get $get) {
                                 if (boolval($get('variants_enabled'))) {
                                     return true;
                                 }
+
                                 return $get('sold_by') !== ItemSoldByEnum::Measurement()->value;
                             }),
 
@@ -278,9 +282,9 @@ class ItemResource extends Resource
                             ->schema([
                                 // // Hidden id
                                 Hidden::make('id')
-                                    ->dehydrateStateUsing(fn(?string $state): string => $state ?? Ulid::generate()),
+                                    ->dehydrateStateUsing(fn (?string $state): string => $state ?? Ulid::generate()),
                                 Hidden::make('inventory_id')
-                                    ->dehydrateStateUsing(fn(?string $state): ?string => $state ?? null),
+                                    ->dehydrateStateUsing(fn (?string $state): ?string => $state ?? null),
                                 TextInput::make('name')
                                     ->columnSpan(1)
                                     ->required()
@@ -358,7 +362,7 @@ class ItemResource extends Resource
                             ->columnSpan('full')
                             ->compact()
                             ->addAction(
-                                fn($action) => $action
+                                fn ($action) => $action
                                     ->icon('heroicon-o-plus')
                                     ->label('Add variant option'),
                             )
@@ -394,7 +398,7 @@ class ItemResource extends Resource
                             ->hiddenLabel()
                             ->bulkToggleable()
                             ->selectAllAction(
-                                fn($action) => $action->label('Select all outlets'),
+                                fn ($action) => $action->label('Select all outlets'),
                             ),
                     ]),
 
@@ -432,6 +436,7 @@ class ItemResource extends Resource
                                     ->options(function () {
                                         return Modifier::all()->mapWithKeys(function ($modifier) {
                                             $optionCount = $modifier->modifierOptions()->count();
+
                                             return [$modifier->id => "{$modifier->name} ({$optionCount} options)"];
                                         });
                                     })
@@ -447,10 +452,11 @@ class ItemResource extends Resource
                                     ->minValue(1)
                                     ->maxValue(function (Get $get) {
                                         $modifierId = $get('modifier_id');
-                                        if (!$modifierId) {
+                                        if (! $modifierId) {
                                             return 100;
                                         }
                                         $modifier = Modifier::find($modifierId);
+
                                         return $modifier ? $modifier->modifierOptions()->count() : 100;
                                     }),
                             ])
@@ -499,10 +505,10 @@ class ItemResource extends Resource
                         ColorPicker::make('color')
                             ->required()
                             ->default('#ccc')
-                            ->hidden(fn($get) => $get('use_image') == true),
+                            ->hidden(fn ($get) => $get('use_image') == true),
 
                         RadioDeck::make('shape')
-                            ->hidden(fn($get) => $get('use_image') == true)
+                            ->hidden(fn ($get) => $get('use_image') == true)
                             ->required()
                             ->options(ItemShapeEnum::toArray())
                             ->icons([
@@ -522,7 +528,7 @@ class ItemResource extends Resource
 
                         FileUpload::make('image_path')
                             ->required()
-                            ->hidden(fn($get) => $get('use_image') == false)
+                            ->hidden(fn ($get) => $get('use_image') == false)
                             ->label('Image')
                             ->image()
                             ->imageEditor()
@@ -532,7 +538,7 @@ class ItemResource extends Resource
                             ->imageResizeTargetHeight('500')
                             ->disk('item')
                             ->downloadable()
-                            ->directory(auth()->user()->staff->company_id . '/item-representation')
+                            ->directory(auth()->user()->staff->company_id.'/item-representation')
                             ->openable()
                             ->visibility('public')
                             ->storeFileNamesIn('image_name')
@@ -610,7 +616,7 @@ class ItemResource extends Resource
                             // Filter out null/empty values
                             $inventoryIds = array_filter($inventoryIds);
 
-                            if (!empty($inventoryIds)) {
+                            if (! empty($inventoryIds)) {
                                 Inventory::whereIn('id', $inventoryIds)
                                     ->update(['is_enabled' => false]);
                             }
@@ -639,6 +645,90 @@ class ItemResource extends Resource
                 EditAction::make(),
             ])
             ->toolbarActions([
+                BulkAction::make('change_outlets')
+                    ->label('Change outlets')
+                    ->icon('fas-store')
+                    ->color('gray')
+                    ->modalHeading('Change outlets')
+                    ->modalDescription('The selected outlets will replace the current outlets of every selected item. Inventory of items with *Tracking Enabled* will be synced to the new outlets as well.')
+                    ->modalSubmitActionLabel('Update outlets')
+                    ->schema([
+                        CheckboxList::make('outlet_ids')
+                            ->label('Outlets')
+                            ->options(fn () => Outlet::orderBy('name')->pluck('name', 'id'))
+                            ->required()
+                            ->searchable()
+                            ->bulkToggleable()
+                            ->columns(2)
+                            ->selectAllAction(
+                                fn ($action) => $action->label('Select all outlets'),
+                            ),
+                    ])
+                    ->action(function (Collection $records, array $data) {
+                        $outletIds = $data['outlet_ids'];
+
+                        DB::transaction(function () use ($records, $outletIds) {
+                            foreach ($records as $record) {
+                                $record->outlets()->sync($outletIds);
+
+                                if ($record->tracking_enabled) {
+                                    // same as EditItem: keep inventory outlets in sync with the item
+                                    $record->enableTracking();
+                                }
+                            }
+                        });
+
+                        Notification::make()
+                            ->title('Outlets updated')
+                            ->body("{$records->count()} item(s) assigned to ".count($outletIds).' outlet(s).')
+                            ->success()
+                            ->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+
+                BulkAction::make('change_tracking')
+                    ->label('Change tracking')
+                    ->icon('heroicon-o-clipboard-document-check')
+                    ->color('gray')
+                    ->modalHeading('Change inventory tracking')
+                    ->modalDescription('Enable or disable inventory tracking for every selected item. Disabling keeps the existing inventory so tracking can be re-enabled later.')
+                    ->modalSubmitActionLabel('Update tracking')
+                    ->schema([
+                        Radio::make('tracking_enabled')
+                            ->label('Inventory tracking')
+                            ->options([
+                                1 => 'Enable tracking',
+                                0 => 'Disable tracking',
+                            ])
+                            ->default(1)
+                            ->required(),
+                    ])
+                    ->action(function (Collection $records, array $data) {
+                        $enable = (bool) $data['tracking_enabled'];
+
+                        // only touch items whose state actually changes
+                        $records = $records->filter(fn (Item $record) => (bool) $record->tracking_enabled !== $enable);
+
+                        DB::transaction(function () use ($records, $enable) {
+                            foreach ($records as $record) {
+                                $record->update(['tracking_enabled' => $enable]);
+
+                                if ($enable) {
+                                    $record->enableTracking();
+                                } else {
+                                    $record->disableTracking();
+                                }
+                            }
+                        });
+
+                        Notification::make()
+                            ->title('Inventory tracking updated')
+                            ->body("Tracking {$records->count()} item(s) ".($enable ? 'enabled.' : 'disabled.'))
+                            ->success()
+                            ->send();
+                    })
+                    ->deselectRecordsAfterCompletion(),
+
                 DeleteBulkAction::make()
                     ->successNotificationTitle('Items deleted')
                     ->requiresConfirmation()
@@ -651,13 +741,11 @@ class ItemResource extends Resource
 
                         foreach ($records as $record) {
 
-                            //BLOCK if tracking is enabled
+                            // BLOCK if tracking is enabled
                             if ($record->tracking_enabled) {
-
 
                                 $action->halt();
                                 Notification::make()
-
 
                                     ->danger()
 
@@ -668,7 +756,7 @@ class ItemResource extends Resource
                                 return;
                             }
                         }
-                        //SAFE TO PROCEED — only detach relationships
+                        // SAFE TO PROCEED — only detach relationships
                         $records->each(function ($record) {
                             $record->outlets()->detach();
                             $record->taxes()->detach();
