@@ -34,7 +34,7 @@ class DataSyncServiceProvider extends ServiceProvider
 
     /**
      * Apply the TracksDataChanges trait to all configured models
-     * 
+     *
      * Note: We don't actually apply the trait here since traits must be used
      * with the 'use' keyword in the class definition. Instead, we just register
      * the model events for each tracked model.
@@ -53,7 +53,7 @@ class DataSyncServiceProvider extends ServiceProvider
 
     /**
      * Register model events for data change tracking
-     * 
+     *
      * @param string $modelClass
      * @return void
      */
@@ -90,7 +90,7 @@ class DataSyncServiceProvider extends ServiceProvider
 
     /**
      * Check if the current request is from Filament
-     * 
+     *
      * @return bool
      */
     protected function isFilamentRequest(): bool
@@ -119,16 +119,7 @@ class DataSyncServiceProvider extends ServiceProvider
      */
     protected function dispatchDataChangeEvent($model, string $event): void
     {
-<<<<<<< HEAD
         $modelClass = get_class($model);
-=======
-        // Decide at change time, not at flush time: the flush below runs in
-        // DB::afterCommit, which for a queued import chunk fires only after the
-        // chunk's outer transaction commits -- long after withoutSync() ended.
-        if (DataChangeEventService::isSuppressed()) {
-            return;
-        }
->>>>>>> fb140a70441cc55547783a88dd6b5fc82f59026c
 
         // For deleted events, we need to dispatch immediately before the model is gone
         if ($event === 'deleted') {
@@ -144,40 +135,9 @@ class DataSyncServiceProvider extends ServiceProvider
             $freshModel = $model->fresh();
             if ($freshModel) {
 
-<<<<<<< HEAD
                 app(DataChangeEventService::class)
                     ->dispatchDataChangeEvent($freshModel, $event);
             }
         });
-=======
-        if (! static::$flushRegistered) {
-            static::$flushRegistered = true;
-
-            // Use DB::afterCommit to ensure all relationships are saved first
-            DB::afterCommit(function () {
-                $pending = static::$pendingModelEvents;
-                static::$pendingModelEvents = [];
-                static::$flushRegistered = false;
-
-                foreach ($pending as $entry) {
-                    // This runs after the COMMIT, so the data is already saved. A failure here must
-                    // not surface as a failed request (the client would re-send a batch that was
-                    // persisted) or stop the remaining events from notifying other devices.
-                    try {
-                        // Get a fresh instance with all relationships loaded
-                        $freshModel = $entry['model']->fresh();
-                        if ($freshModel) {
-                            app(DataChangeEventService::class)
-                                ->dispatchDataChangeEvent($freshModel, $entry['event']);
-                        }
-                    } catch (\Throwable $e) {
-                        Log::error("Failed to dispatch data change event '{$entry['event']}' for ".get_class($entry['model']).': '.$e->getMessage(), [
-                            'model_key' => $entry['model']->getKey(),
-                        ]);
-                    }
-                }
-            });
-        }
->>>>>>> fb140a70441cc55547783a88dd6b5fc82f59026c
     }
 }

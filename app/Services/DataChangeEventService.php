@@ -3,11 +3,6 @@
 namespace App\Services;
 
 use App\Events\DataChangeOnServer;
-<<<<<<< HEAD
-=======
-use App\Jobs\BroadcastDataChangeJob;
-use App\Models\Company;
->>>>>>> fb140a70441cc55547783a88dd6b5fc82f59026c
 use App\Models\Outlet;
 use App\Models\PosDevice;
 use App\Models\Shift;
@@ -120,19 +115,8 @@ class DataChangeEventService
         $eventData = $this->optimizePayloadSize($eventData, $model, $shiftIds);
 
         // Dispatch a SINGLE event to ALL shifts (batch broadcasting)
-<<<<<<< HEAD
         // Pusher will broadcast to multiple channels in one API call
         DataChangeOnServer::dispatch($shiftIds, $eventData);
-=======
-        // Reverb will broadcast to multiple channels in one API call.
-        // Queued on the dedicated broadcasts.fifo queue, grouped by company so
-        // that all of a company's shifts see updates in the order they happened
-        // (a shift is always scoped to one company) while different companies
-        // still process in parallel.
-        BroadcastDataChangeJob::dispatch($shiftIds, $eventData)
-            ->onQueue('broadcasts.fifo')
-            ->onGroup((string) $company->id);
->>>>>>> fb140a70441cc55547783a88dd6b5fc82f59026c
     }
 
     /**
