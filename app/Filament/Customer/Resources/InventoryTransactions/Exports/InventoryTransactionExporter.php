@@ -7,10 +7,32 @@ use App\Models\InventoryTransaction;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
 use Filament\Actions\Exports\Models\Export;
+use Illuminate\Database\Eloquent\Builder;
 
 class InventoryTransactionExporter extends Exporter
 {
     protected static ?string $model = InventoryTransaction::class;
+
+    /**
+     * The Inventory History list's filters (transaction type, reason, outlet, supplier, employee and
+     * date range), newest first. A filter left empty does not narrow the report.
+     *
+     * @param  array<string, mixed>|null  $filterData
+     */
+    public static function queryForFilters(Builder $query, ?array $filterData): Builder
+    {
+        $filterData ??= [];
+
+        return $query
+            ->when(filled($filterData['type'] ?? null), fn (Builder $query) => $query->where('type', $filterData['type']))
+            ->when(filled($filterData['reason'] ?? null), fn (Builder $query) => $query->where('reason', $filterData['reason']))
+            ->when(filled($filterData['outlet_ids'] ?? null), fn (Builder $query) => $query->whereIn('outlet_id', $filterData['outlet_ids']))
+            ->when(filled($filterData['supplier_ids'] ?? null), fn (Builder $query) => $query->whereIn('supplier_id', $filterData['supplier_ids']))
+            ->when(filled($filterData['performed_by_ids'] ?? null), fn (Builder $query) => $query->whereIn('performed_by_id', $filterData['performed_by_ids']))
+            ->when(filled($filterData['performed_from'] ?? null), fn (Builder $query) => $query->whereDate('performed_at', '>=', $filterData['performed_from']))
+            ->when(filled($filterData['performed_until'] ?? null), fn (Builder $query) => $query->whereDate('performed_at', '<=', $filterData['performed_until']))
+            ->orderByDesc('performed_at');
+    }
 
     public static function getColumns(): array
     {

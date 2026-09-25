@@ -14,9 +14,20 @@ class SalesByItemExporter extends Exporter
 {
     protected static ?string $model = Item::class;
 
-    public static function modifyQuery(Builder $query): Builder
+    /**
+     * The report page owns the filtering, so the export always matches what is
+     * on screen — including SalesByItem::excludeCancelledReceipts(), which keeps
+     * line items of cancelled (voided) receipts out of every column below.
+     *
+     * The columns below read $record->receiptItems, and generateQuery() eager
+     * loads that relation with the very same constraints, so nothing here may
+     * re-filter (or re-eager-load) the relation: doing so would silently bring
+     * the cancelled lines back into the totals.
+     *
+     * @param  array<string, mixed>|null  $filterData  the dashboard filters chosen in the Create New Report form
+     */
+    public static function queryForFilters(Builder $query, ?array $filterData): Builder
     {
-        $filterData = session()->get(SalesByItem::getSharedFiltersSessionKey());
         return SalesByItem::generateQuery($filterData)
             ->orderBy('name');
     }

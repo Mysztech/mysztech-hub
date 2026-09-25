@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\api\v1;
 
-use Throwable;
 use App\ApiPaginatorTrait;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\v1\DeletedPivotResource;
 use App\Models\DeletedPivot;
+use Carbon\Carbon;
 use Illuminate\Http\Response;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Throwable;
 
 class DeletedPivotController extends Controller
 {
@@ -19,8 +21,8 @@ class DeletedPivotController extends Controller
         $lastSyncAt = request()->header('last-sync-at');
 
         try {
-            if ($lastSyncAt && \Carbon\Carbon::parse($lastSyncAt)->year <= 2001) {
-                return $this->return_paginated_api(true, Response::HTTP_OK, null, [], null, $this->apiPaginator(collect()));
+            if ($lastSyncAt && Carbon::parse($lastSyncAt)->year <= 2001) {
+                return $this->return_paginated_api(true, Response::HTTP_OK, null, [], null, $this->apiPaginator(new LengthAwarePaginator([], 0, (int) $take)));
             }
 
             $query = DeletedPivot::query();
@@ -42,7 +44,7 @@ class DeletedPivotController extends Controller
         try {
             $deletedPivot = DeletedPivot::find($id);
 
-            if (!$deletedPivot) {
+            if (! $deletedPivot) {
                 return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Deleted pivot not found', null, null);
             }
 

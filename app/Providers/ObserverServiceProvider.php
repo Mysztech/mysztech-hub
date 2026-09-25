@@ -18,6 +18,7 @@ use App\Models\PaymentType;
 use App\Models\PosDevice;
 use App\Models\Receipt;
 use App\Models\RoleGroup;
+use App\Models\Shift;
 use App\Models\Staff;
 use App\Models\Supplier;
 use App\Models\Tax;
@@ -38,6 +39,7 @@ use App\Observers\PaymentTypeObserver;
 use App\Observers\PosDeviceObserver;
 use App\Observers\ReceiptWebhookObserver;
 use App\Observers\RoleGroupObserver;
+use App\Observers\ShiftObserver;
 use App\Observers\StaffObserver;
 use App\Observers\SupplierObserver;
 use App\Observers\TaxObserver;
@@ -79,5 +81,6 @@ class ObserverServiceProvider extends ServiceProvider
         PosDevice::observe(PosDeviceObserver::class);
         InventoryTransaction::observe(InventoryTransactionObserver::class);
         Receipt::observe(ReceiptWebhookObserver::class);
+        Shift::observe(ShiftObserver::class);
     }
 }

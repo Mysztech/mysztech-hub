@@ -2,13 +2,16 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\ScopesToCompany;
 use App\Models\Sale;
 use App\Models\Table;
 use Illuminate\Console\Command;
 
 class CleanupSaleTableData extends Command
 {
-    protected $signature = 'sales:cleanup-table-data {--dry-run : Show what would be updated without actually updating}';
+    use ScopesToCompany;
+
+    protected $signature = 'sales:cleanup-table-data {--dry-run : Show what would be updated without actually updating} {--company= : Limit to a single company ID}';
 
     protected $description = 'Clean up sale table_id and table_name based on table relationships and status';
 
@@ -31,14 +34,14 @@ class CleanupSaleTableData extends Command
 
         // Summary
         if ($dryRun) {
-            $this->info("=== DRY RUN COMPLETE ===");
+            $this->info('=== DRY RUN COMPLETE ===');
             $this->info("Total sales that would be cleaned: {$salesCleaned}");
             $this->info("Total tables that would be cleaned: {$tablesCleaned}");
             $this->newLine();
-            $this->info("Run without --dry-run to actually clean them");
-            $this->info("Add -v flag to see detailed output");
+            $this->info('Run without --dry-run to actually clean them');
+            $this->info('Add -v flag to see detailed output');
         } else {
-            $this->info("=== CLEANUP COMPLETE ===");
+            $this->info('=== CLEANUP COMPLETE ===');
             $this->info("Total sales cleaned: {$salesCleaned}");
             $this->info("Total tables cleaned: {$tablesCleaned}");
         }
@@ -56,9 +59,10 @@ class CleanupSaleTableData extends Command
         $totalCleaned = 0;
 
         // Get all sales that have table_id and table_name
-        $sales = Sale::whereNotNull('table_id')
-            ->whereNotNull('table_name')
-            ->get();
+        $sales = $this->limitToOutlets(
+            Sale::whereNotNull('table_id')->whereNotNull('table_name'),
+            $this->companyOutletIds(),
+        )->get();
 
         $this->info("Found {$sales->count()} sales with table data to check");
         $this->newLine();
@@ -73,7 +77,7 @@ class CleanupSaleTableData extends Command
             // Search for the table by table_id
             $table = Table::find($sale->table_id);
 
-            if (!$table) {
+            if (! $table) {
                 // Table not found
                 $shouldCleanup = true;
                 $reason = 'Table not found';
@@ -94,7 +98,7 @@ class CleanupSaleTableData extends Command
             if ($shouldCleanup) {
                 $totalCleaned++;
 
-                if (!$dryRun) {
+                if (! $dryRun) {
                     $sale->table_id = null;
                     $sale->table_name = null;
                     $sale->save();
@@ -125,7 +129,7 @@ class CleanupSaleTableData extends Command
         $totalCleaned = 0;
 
         // Get all tables that have sale_id
-        $tables = Table::whereNotNull('sale_id')->get();
+        $tables = $this->limitToOutlets(Table::whereNotNull('sale_id'), $this->companyOutletIds())->get();
 
         $this->info("Found {$tables->count()} tables with sale data to check");
         $this->newLine();
@@ -140,7 +144,7 @@ class CleanupSaleTableData extends Command
             // Search for the sale by sale_id
             $sale = Sale::find($table->sale_id);
 
-            if (!$sale) {
+            if (! $sale) {
                 // Sale not found
                 $shouldCleanup = true;
                 $reason = 'Sale not found';
@@ -153,7 +157,7 @@ class CleanupSaleTableData extends Command
             if ($shouldCleanup) {
                 $totalCleaned++;
 
-                if (!$dryRun) {
+                if (! $dryRun) {
                     $table->sale_id = null;
                     $table->status = 2; // Set to Unoccupied
                     $table->save();

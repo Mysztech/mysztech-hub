@@ -15,7 +15,8 @@ return new class extends Migration
         Schema::create('company_feature', function (Blueprint $table) {
            
             $table->foreignUlid('company_id')->nullable()->constrained()->onDelete('cascade')->onUpdate('cascade');
-            $table->foreignUlid('feature_id')->nullable()->constrained()->onDelete('cascade')->onUpdate('cascade');
+            $table->string('feature_id', 26)->nullable();
+            $table->foreign('feature_id')->references('id')->on('features')->onDelete('cascade')->onUpdate('cascade');
             $table->boolean('is_active')->default(false);
             $table->timestamps();
         });

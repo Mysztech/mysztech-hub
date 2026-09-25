@@ -5,7 +5,7 @@ namespace App\Filament\Customer\Resources\Staff\Pages;
 use App\Enums\RoleEnum;
 use App\Filament\Customer\Resources\Staff\StaffResource;
 use App\Models\User;
-use App\Services\DataChangeEventService;
+use App\Support\DeletionImpact;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
@@ -18,19 +18,40 @@ class EditStaff extends EditRecord
     {
         return [
             DeleteAction::make()
+                ->modalContent(fn ($record) => DeletionImpact::view($record, [
+                    'g0' => [
+                        'label' => 'Staff data',
+                        'relations' => [
+                            'Sales' => 'sales',
+                            'Receipts' => 'receipts',
+                            'Timecards' => 'timecards',
+                            'Cash managements' => 'cashManagements',
+                            'Shifts opened' => 'shiftsOpened',
+                            'Shifts closed' => 'shiftsClosed',
+                            'Inventory transactions' => 'inventoryTransactions',
+                        ],
+                    ],
+                    'g1' => [
+                        'label' => 'Links to this staff',
+                        'note' => 'Only the link is removed. The outlets themselves are kept.',
+                        'relations' => [
+                            'Outlets' => 'outlets',
+                        ],
+                    ],
+                ]))
                 ->successNotificationTitle('Staff deleted')
                 ->requiresConfirmation()
-                ->modalHeading(fn($record) => 'Delete ' . $record->name . ' staff')
+                ->modalHeading(fn ($record) => 'Delete '.$record->name.' staff')
                 ->modalIcon('heroicon-o-trash')
                 ->icon('heroicon-o-trash')
                 ->label('Delete staff')
                 ->modalDescription('Are you sure you\'d like to delete this staff? This cannot be undone.')
                 ->modalSubmitActionLabel('Yes, delete it')
-                //user cannot delete himself from the system.
-                ->hidden(fn($record) => $record->user->id == auth()->id())
+                // user cannot delete himself from the system.
+                ->hidden(fn ($record) => $record->user->id == auth()->id())
                 ->before(function ($record, $action) {
 
-                    //do not allow user to delete staff with active shifts
+                    // do not allow user to delete staff with active shifts
                     if ($record->currentShift()->exists()) {
                         Notification::make()
                             ->title('Staff has active shift')
@@ -50,6 +71,7 @@ class EditStaff extends EditRecord
     {
         return [];
     }
+
     protected function getSavedNotificationTitle(): ?string
     {
         return 'Staff updated';
@@ -64,6 +86,7 @@ class EditStaff extends EditRecord
         $data['roles'] = $user->roles()->first()->id;
 
         $data['user'] = $user->toArray();
+
         return $data;
     }
 
@@ -73,8 +96,10 @@ class EditStaff extends EditRecord
         $user = User::find($this->record['user_id']);
         $user->update($data['user']);
         unset($data['user']);
+
         return ['user_id' => $user->id, ...$data];
     }
+
     protected function afterSave(): void
     {
 

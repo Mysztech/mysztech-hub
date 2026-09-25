@@ -3,9 +3,14 @@
 namespace App\Services;
 
 use App\Events\DataChangeOnServer;
+<<<<<<< HEAD
+=======
+use App\Jobs\BroadcastDataChangeJob;
+use App\Models\Company;
+>>>>>>> fb140a70441cc55547783a88dd6b5fc82f59026c
 use App\Models\Outlet;
+use App\Models\PosDevice;
 use App\Models\Shift;
-use Exception;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
@@ -15,6 +20,44 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class DataChangeEventService
 {
     /**
+     * Bytes reserved for the HTTP request line, headers and auth query string
+     * that Reverb counts against max_request_size on top of the JSON body
+     * (~500-600 in practice; rounded up for a safety margin).
+     */
+    private const BROADCAST_HTTP_OVERHEAD_BYTES = 1024;
+
+    /**
+     * Static, not per-instance: DataChangeEventService is resolved fresh via
+     * app(DataChangeEventService::class) at each call site, so per-instance
+     * state would never be seen by the closures that check it.
+     */
+    private static bool $suppressed = false;
+
+    /**
+     * Run a bulk operation without triggering a Pusher broadcast per row —
+     * e.g. the item importer, which would otherwise fire one broadcast per
+     * imported item. Devices will not see the change until they next sync
+     * manually; callers of a suppressed bulk operation are responsible for
+     * telling the user to do that.
+     */
+    public static function withoutSync(callable $callback): mixed
+    {
+        $previous = self::$suppressed;
+        self::$suppressed = true;
+
+        try {
+            return $callback();
+        } finally {
+            self::$suppressed = $previous;
+        }
+    }
+
+    public static function isSuppressed(): bool
+    {
+        return self::$suppressed;
+    }
+
+    /**
      * Dispatch data change event if user is authenticated.
      *
      * @param  Model  $model  The model that was changed
@@ -23,6 +66,10 @@ class DataChangeEventService
      */
     public function dispatchDataChangeEvent(Model $model, string $event, ?string $resourceClass = null): void
     {
+        if (self::$suppressed) {
+            return;
+        }
+
         // Determine the company from the model's relationships
         $company = $this->getCompanyFromModel($model);
 
@@ -35,6 +82,11 @@ class DataChangeEventService
             return;
         }
 
+        // Realtime sync can be disabled per company by a superadmin; skip broadcasting entirely
+        if (! $company->realtime_sync_enabled) {
+            return;
+        }
+
         // Collect all relevant shift IDs based on model relationships
         $shiftIds = $this->collectShiftIds($model, $company);
 
@@ -44,7 +96,7 @@ class DataChangeEventService
         $modelData = $this->prepareModelData($model, $resourceClass);
 
         // Filter out null or empty shift IDs
-        $shiftIds = array_filter($shiftIds, fn($id) => !empty($id));
+        $shiftIds = array_filter($shiftIds, fn ($id) => ! empty($id));
 
         // If no valid shift IDs, return early
         if (empty($shiftIds)) {
@@ -64,12 +116,23 @@ class DataChangeEventService
             'model' => $modelDataForEvent,
         ];
 
-        // Check payload size and optimize if needed (8KB limit for Pusher)
-        $eventData = $this->optimizePayloadSize($eventData, $model);
+        // Check payload size and optimize if needed (Reverb's max request size)
+        $eventData = $this->optimizePayloadSize($eventData, $model, $shiftIds);
 
         // Dispatch a SINGLE event to ALL shifts (batch broadcasting)
+<<<<<<< HEAD
         // Pusher will broadcast to multiple channels in one API call
         DataChangeOnServer::dispatch($shiftIds, $eventData);
+=======
+        // Reverb will broadcast to multiple channels in one API call.
+        // Queued on the dedicated broadcasts.fifo queue, grouped by company so
+        // that all of a company's shifts see updates in the order they happened
+        // (a shift is always scoped to one company) while different companies
+        // still process in parallel.
+        BroadcastDataChangeJob::dispatch($shiftIds, $eventData)
+            ->onQueue('broadcasts.fifo')
+            ->onGroup((string) $company->id);
+>>>>>>> fb140a70441cc55547783a88dd6b5fc82f59026c
     }
 
     /**
@@ -149,7 +212,7 @@ class DataChangeEventService
     {
         // Direct company relationship or ID
         if (isset($model->company_id)) {
-            return \App\Models\Company::find($model->company_id);
+            return Company::find($model->company_id);
         }
         if (method_exists($model, 'company') && $model->company) {
             return $model->company;
@@ -194,6 +257,7 @@ class DataChangeEventService
             foreach ($outlets as $outlet) {
                 $shiftIds = array_merge($shiftIds, $this->getActiveShiftsForOutlet($outlet));
             }
+
             return array_unique($shiftIds);
         }
 
@@ -203,6 +267,7 @@ class DataChangeEventService
             $company->outlets()->each(function ($outlet) use (&$shiftIds) {
                 $shiftIds = array_merge($shiftIds, $this->getActiveShiftsForOutlet($outlet));
             });
+
             return array_unique($shiftIds);
         }
 
@@ -249,7 +314,7 @@ class DataChangeEventService
         $shiftIds = [];
 
         // Get all active POS devices across all companies
-        $activePosDevices = \App\Models\PosDevice::withoutGlobalScopes()
+        $activePosDevices = PosDevice::withoutGlobalScopes()
             ->get();
 
         // For each active device, get only the latest unclosed shift
@@ -269,29 +334,66 @@ class DataChangeEventService
     }
 
     /**
-     * Optimize payload size for Pusher (8KB limit)
+     * Optimize payload size for Reverb (max request size, 10,000 bytes by default)
      *
      * @param  array  $eventData  The event data to optimize
      * @param  Model  $model  The original model for reference
+     * @param  array<int, string|int>  $shiftIds  The shifts the event will be broadcast to
      * @return array Optimized event data
      */
-    private function optimizePayloadSize(array $eventData, Model $model): array
+    private function optimizePayloadSize(array $eventData, Model $model, array $shiftIds): array
     {
-        // Calculate serialized size (in bytes)
-        $serializedData = json_encode($eventData);
-        $sizeInBytes = strlen($serializedData);
-        $sizeLimit = 8 * 1024; // 8KB in bytes
-
-        // If payload is within limit, return as is
-        if ($sizeInBytes <= $sizeLimit) {
+        // If the request Reverb will receive fits its limit, return as is
+        if ($this->broadcastRequestBodySize($eventData, $shiftIds) <= $this->maxBroadcastBodyBytes()) {
             return $eventData;
         }
 
-        // Payload exceeds 8KB - replace model with null and add fetchUsingAPI flag
+        // Too large for Reverb - replace model with null and add fetchUsingAPI flag
         $eventData['model'] = null;
         $eventData['id'] = $model->id ?? null;
         $eventData['fetchUsingAPI'] = true;
 
         return $eventData;
+    }
+
+    /**
+     * Largest request body (in bytes) we allow ourselves to send to Reverb.
+     *
+     * Reverb rejects a publish with 413 once the whole HTTP request (request
+     * line, headers and body) exceeds max_request_size, and a rejected
+     * publish means devices get nothing at all — whereas an oversized model
+     * only costs them one API fetch. So we reserve room for the headers.
+     * Keep REVERB_MAX_REQUEST_SIZE equal to the cluster's actual limit.
+     */
+    private function maxBroadcastBodyBytes(): int
+    {
+        $maxRequestSize = (int) config('reverb.servers.reverb.max_request_size', 10_000);
+
+        return max(0, $maxRequestSize - self::BROADCAST_HTTP_OVERHEAD_BYTES);
+    }
+
+    /**
+     * Size in bytes of the JSON body the Pusher SDK POSTs to Reverb for this
+     * broadcast: the payload is JSON-encoded into a string (so it is escaped
+     * a second time inside the body) next to the channel list. Laravel sends
+     * at most 100 channels per call, so the fullest chunk is the worst case.
+     *
+     * @param  array<int, string|int>  $shiftIds
+     */
+    private function broadcastRequestBodySize(array $eventData, array $shiftIds): int
+    {
+        $data = json_encode($eventData);
+
+        $channels = collect((new DataChangeOnServer($shiftIds, $eventData))->broadcastOn())
+            ->map(fn ($channel) => $channel->name);
+
+        return $channels
+            ->chunk(100)
+            ->map(fn ($chunk) => strlen(json_encode([
+                'name' => DataChangeOnServer::class,
+                'data' => $data,
+                'channels' => $chunk->values()->all(),
+            ])))
+            ->max() ?? 0;
     }
 }

@@ -2,32 +2,31 @@
 
 namespace App\Filament\Customer\Resources\PosDevices;
 
-use Filament\Schemas\Schema;
-use Filament\Forms\Components\Toggle;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Select;
-use Filament\Actions\EditAction;
-use Filament\Support\Enums\Width;
-use Filament\Actions\DeleteAction;
 use App\Filament\Customer\Resources\PosDevices\Pages\ListPosDevices;
-use App\Filament\Customer\Resources\PosDeviceResource\Pages;
 use App\Models\PosDevice;
-use Filament\Forms;
-use Filament\Forms\Components\Section;
+use App\Support\DeletionImpact;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
-use Filament\Tables;
+use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+
 class PosDeviceResource extends Resource
 {
     protected static ?string $model = PosDevice::class;
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Settings';
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-device-tablet';
+    protected static string|\UnitEnum|null $navigationGroup = 'Settings';
+
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-device-tablet';
 
     protected static ?int $navigationSort = 30;
 
@@ -43,6 +42,7 @@ class PosDeviceResource extends Resource
                         if ($operation === 'create') {
                             return false;
                         }
+
                         return true;
                     })
                     ->columnSpanFull()
@@ -51,6 +51,7 @@ class PosDeviceResource extends Resource
                         if ($operation === 'edit') {
                             return $get('is_active') == false;
                         }
+
                         return false;
                     })
                     ->helperText('You can only deactivate active devices')
@@ -60,14 +61,14 @@ class PosDeviceResource extends Resource
                     ->placeholder('Ex: 001')
                     ->rules([
                         function ($record, $operation) {
-                            return function (string $attribute, $value, $fail) use ($record, $operation) {
+                            return function (string $attribute, $value, $fail) use ($record) {
                                 $ignoreId = $record?->id;
 
                                 $exists = PosDevice::where('code', $value)
                                     ->whereHas('outlet', function ($query) {
                                         $query->where('company_id', Auth::user()->staff->company_id);
                                     })
-                                    ->when($ignoreId, fn($q) => $q->where('id', '!=', $ignoreId))
+                                    ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
                                     ->exists();
 
                                 if ($exists) {
@@ -96,7 +97,6 @@ class PosDeviceResource extends Resource
                     ->label('Outlet')->relationship('outlet', 'name')
                     ->native(false),
 
-
             ]);
     }
 
@@ -116,14 +116,14 @@ class PosDeviceResource extends Resource
                 TextColumn::make('outlet.name')->searchable()->sortable(),
                 TextColumn::make('is_main_device')
                     ->label('Main device')
-                    ->formatStateUsing(fn($state) => $state ? 'Yes' : 'No')
+                    ->formatStateUsing(fn ($state) => $state ? 'Yes' : 'No')
                     ->sortable(),
                 TextColumn::make('is_active_label')
-                    ->label("Active")
+                    ->label('Active')
                     ->badge()
-                    ->color(fn(string $state): string => match ($state) {
-                        "Inactive" => 'gray',
-                        "Activated" => 'success',
+                    ->color(fn (string $state): string => match ($state) {
+                        'Inactive' => 'gray',
+                        'Activated' => 'success',
                     }),
 
             ])
@@ -135,16 +135,28 @@ class PosDeviceResource extends Resource
                 Filter::make('is_active')
                     ->label('Activated only')
                     ->toggle()
-                    ->query(fn(Builder $query): Builder => $query->where('is_active', true))
+                    ->query(fn (Builder $query): Builder => $query->where('is_active', true)),
             ])
             ->recordActions([
                 EditAction::make()
                     ->modalWidth(Width::Large)
                     ->successNotificationTitle('Pos device updated'),
                 DeleteAction::make()
+                    ->modalContent(fn ($record) => DeletionImpact::view($record, [
+                        'g0' => [
+                            'label' => 'Device data',
+                            'relations' => [
+                                'Shifts' => 'shifts',
+                                'Printer settings' => 'printerSettings',
+                                'Printing logs' => 'printingLogs',
+                                'Cash drawer logs' => 'cashDrawerLogs',
+                                'Error logs' => 'errorLogs',
+                            ],
+                        ],
+                    ]))
                     ->successNotificationTitle('Pos device deleted')
                     ->requiresConfirmation()
-                    ->modalHeading(fn($record) => 'Delete ' . $record->name . ' pos device')
+                    ->modalHeading(fn ($record) => 'Delete '.$record->name.' pos device')
                     ->modalIcon('heroicon-o-trash')
                     ->modalDescription('Are you sure you\'d like to delete this pos device? This cannot be undone.')
                     ->modalSubmitActionLabel('Yes, delete it'),

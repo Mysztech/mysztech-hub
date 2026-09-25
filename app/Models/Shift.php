@@ -4,15 +4,12 @@ namespace App\Models;
 
 use App\Enums\CashManagementTypeEnum;
 use Carbon\Carbon;
-
-use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
-
 
 class Shift extends Model
 {
@@ -37,17 +34,17 @@ class Shift extends Model
         'cash_refunds',
         'sales_summary_json',
         'created_at',
-        'updated_at'
+        'updated_at',
     ];
 
     protected $casts = [
-        'sales_summary_json' => 'array'
+        'sales_summary_json' => 'array',
     ];
 
     protected function startingCash(): Attribute
     {
         return Attribute::make(
-            set: fn($value) => $value ?? 0,
+            set: fn ($value) => $value ?? 0,
         );
     }
 
@@ -105,11 +102,10 @@ class Shift extends Model
             //         $q->latest()->whereNull('clock_out');
             //     }
             // )
-            ->whereNull('closed_at')
-            // ->whereHas('posDevice', function ($q) {
-            //     $q->where('is_active', true);
-            // })
-        ;
+            ->whereNull('closed_at');
+        // ->whereHas('posDevice', function ($q) {
+        //     $q->where('is_active', true);
+        // })
     }
 
     public function getFormattedClosedAtAttribute(): string
@@ -119,12 +115,13 @@ class Shift extends Model
 
     public function getTotalPaidInAttribute()
     {
-        return number_format($this->cashManagements()->where('type', CashManagementTypeEnum::PayIn()->value)->sum('amount'), 2);
+        // Cast to string: cash_managements.type is varchar on Postgres.
+        return number_format($this->cashManagements()->where('type', (string) CashManagementTypeEnum::PayIn()->value)->sum('amount'), 2);
     }
 
     public function getTotalPaidOutAttribute()
     {
-        return number_format($this->cashManagements()->where('type', CashManagementTypeEnum::PayOut()->value)->sum('amount'), 2);
+        return number_format($this->cashManagements()->where('type', (string) CashManagementTypeEnum::PayOut()->value)->sum('amount'), 2);
     }
 
     public function getTotalCashRoundingAttribute()

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Traits\KeepsDeletedPivots;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -13,7 +14,6 @@ use Khsing\World\Models\City;
 use Khsing\World\Models\Country;
 use Khsing\World\Models\Division;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
-use App\Traits\KeepsDeletedPivots;
 
 class Outlet extends Model
 {
@@ -36,7 +36,7 @@ class Outlet extends Model
         'world_city_id',
         'world_division_id',
         'created_at',
-        'updated_at'
+        'updated_at',
     ];
 
     protected $appends = [
@@ -58,20 +58,20 @@ class Outlet extends Model
 
     public function items(): BelongsToMany
     {
-        return $this->belongsToMany(Item::class)->using(ItemOutlet::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(Item::class)->using(ItemOutlet::class)->withTimestamps(); // ->withPivot(['id'])
     }
+
     public function inventories(): BelongsToMany
     {
         return $this->belongsToMany(Inventory::class)->using(InventoryOutlet::class)
             ->withPivot(['current_quantity', 'low_stock_threshold', 'low_stock_notified_at', 'is_enabled'])
-            ->withTimestamps(); //->withPivot(['id'])
+            ->withTimestamps(); // ->withPivot(['id'])
     }
 
     public function suppliers(): BelongsToMany
     {
-        return $this->belongsToMany(Supplier::class)->using(OutletSupplier::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(Supplier::class)->using(OutletSupplier::class)->withTimestamps(); // ->withPivot(['id'])
     }
-
 
     public function orderOptions(): HasMany
     {
@@ -120,7 +120,7 @@ class Outlet extends Model
 
     public function staffs(): BelongsToMany
     {
-        return $this->belongsToMany(Staff::class)->using(OutletStaff::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(Staff::class)->using(OutletStaff::class)->withTimestamps(); // ->withPivot(['id'])
     }
 
     public function posDevices(): HasMany
@@ -140,7 +140,7 @@ class Outlet extends Model
 
     public function modifiers(): BelongsToMany
     {
-        return $this->belongsToMany(Modifier::class)->using(ModifierOutlet::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(Modifier::class)->using(ModifierOutlet::class)->withTimestamps(); // ->withPivot(['id'])
     }
 
     public function getModifierCountAttribute(): int
@@ -150,22 +150,22 @@ class Outlet extends Model
 
     public function variants(): BelongsToMany
     {
-        return $this->belongsToMany(Variant::class)->using(OutletVariant::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(Variant::class)->using(OutletVariant::class)->withTimestamps(); // ->withPivot(['id'])
     }
 
     public function paymentTypes(): BelongsToMany
     {
-        return $this->belongsToMany(PaymentType::class)->using(OutletPaymentType::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(PaymentType::class)->using(OutletPaymentType::class)->withTimestamps(); // ->withPivot(['id'])
     }
 
     public function taxes(): BelongsToMany
     {
-        return $this->belongsToMany(Tax::class)->using(OutletTax::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(Tax::class)->using(OutletTax::class)->withTimestamps(); // ->withPivot(['id'])
     }
 
     public function discounts(): BelongsToMany
     {
-        return $this->belongsToMany(Discount::class)->using(DiscountOutlet::class)->withTimestamps(); //->withPivot(['id'])
+        return $this->belongsToMany(Discount::class)->using(DiscountOutlet::class)->withTimestamps(); // ->withPivot(['id'])
     }
 
     public function division(): BelongsTo
@@ -185,10 +185,20 @@ class Outlet extends Model
 
     public function getFullAddressAttribute()
     {
-        return strtoupper($this->address . ', ' .
-            City::find($this->world_city_id)->name . ', ' .
+        return strtoupper($this->address.', '.
+            City::find($this->world_city_id)->name.', '.
             Division::find($this->world_division_id)->name);
         // Country::find($this->world_country_id)->name);
+    }
+
+    public function tables(): HasMany
+    {
+        return $this->hasMany(Table::class);
+    }
+
+    public function tableSections(): HasMany
+    {
+        return $this->hasMany(TableSection::class);
     }
 
     public function customers()

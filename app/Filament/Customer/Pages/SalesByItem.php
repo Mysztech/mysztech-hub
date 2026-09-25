@@ -4,11 +4,10 @@ namespace App\Filament\Customer\Pages;
 
 use App\Enums\ItemSoldByEnum;
 use App\Enums\PermissionEnum;
-use App\Filament\Exports\SalesByItemExporter;
+use App\Enums\ReceiptStatusEnum;
 use App\Models\Item;
 use App\Traits\HasDashboardFilter;
 use Carbon\Carbon;
-use Filament\Actions\ExportAction;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Pages\Page;
@@ -51,12 +50,6 @@ class SalesByItem extends Page implements HasForms, HasTable
     {
         return [
             ...$this->dashboardFilters(Item::class),
-            ExportAction::make()
-                ->exporter(SalesByItemExporter::class)
-                ->icon('heroicon-o-document-arrow-down')
-                ->color('primary')
-                ->label('Export')
-                ->maxRows(100000),
         ];
     }
 
@@ -99,8 +92,36 @@ class SalesByItem extends Page implements HasForms, HasTable
         );
     }
 
+    /**
+     * Drop receipt items that belong to a cancelled (voided) receipt.
+     *
+     * The sale never happened, so those lines must not show up in any item
+     * total. Every other sales report already filters on receipt_status (see
+     * SalesSummary / SalesByOutlet); without this the item level numbers
+     * disagreed with the summary whenever a receipt was cancelled.
+     *
+     * whereDoesntHave (rather than whereHas('receipt', '!=' cancelled)) keeps
+     * receipt items whose receipt_id is null — that column is nullable and
+     * those orphaned rows were counted before, so this stays a pure removal
+     * of cancelled sales.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\ReceiptItem>  $query
+     */
+    public static function excludeCancelledReceipts($query): void
+    {
+        // Cast to string: receipt_status is varchar on PostgreSQL (Laravel's
+        // enum() column type has no native equivalent there), so binding an int
+        // raises "operator does not exist: character varying = integer".
+        $query->whereDoesntHave(
+            'receipt',
+            fn($q) => $q->where('receipt_status', (string) ReceiptStatusEnum::Cancelled()->value)
+        );
+    }
+
     private static function applyReceiptItemFilters($query, array $filters): void
     {
+        self::excludeCancelledReceipts($query);
+
         $query->when($filters['yearFilter'], fn($q) => $q->whereYear('created_at', $filters['yearFilter']))
             ->when($filters['periodFilter'], fn($q) => $q->whereBetween('created_at', [Carbon::parse($filters['periodStart'])->startOfDay(), Carbon::parse($filters['periodEnd'])->endOfDay()]))
             ->when($filters['fromHrFilter'], fn($q) => $q->whereTime('created_at', '>=', $filters['fromHrFilter']))

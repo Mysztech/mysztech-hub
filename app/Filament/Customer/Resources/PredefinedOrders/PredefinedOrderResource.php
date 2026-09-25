@@ -3,32 +3,33 @@
 namespace App\Filament\Customer\Resources\PredefinedOrders;
 
 use App\Enums\PermissionEnum;
-use Filament\Schemas\Schema;
-use Filament\Forms\Components\TextInput;
 use App\Filament\Customer\Resources\PredefinedOrders\Pages\ListPredefinedOrders;
-use App\Filament\Customer\Resources\PredefinedOrderResource\Pages;
 use App\Filament\Customer\Resources\PredefinedOrders\Pages\OutletList;
 use App\Models\PredefinedOrder;
-use Filament\Forms;
+use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
-use Filament\Tables;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 
 class PredefinedOrderResource extends Resource
 {
-
     protected static ?string $model = PredefinedOrder::class;
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Outlet';
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-bookmark';
+    protected static string|\UnitEnum|null $navigationGroup = 'Outlet';
 
-    //rename
-    protected static ?string $navigationLabel = "Open Orders";
-    protected static ?string $modelLabel = "Open Orders";
-    protected static ?string $slug = "open-orders";
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-bookmark';
 
-        public static function canAccess(): bool
+    // rename
+    protected static ?string $navigationLabel = 'Open Orders';
+
+    protected static ?string $modelLabel = 'Open Orders';
+
+    protected static ?string $slug = 'open-orders';
+
+    public static function canAccess(): bool
     {
         return auth()->user()->can(PermissionEnum::EditGeneralSettings()->value);
     }
@@ -47,10 +48,38 @@ class PredefinedOrderResource extends Resource
         return $table
             ->columns([
                 TextColumn::make('name')
-                    ->description(fn($record) => $record->remarks)
+                    ->searchable(),
+                IconColumn::make('is_occupied')
+                    ->label('Occupied')
+                    ->boolean(),
+                TextColumn::make('sale.name')
+                    ->label('Sale Name')
+                    ->placeholder('-')
+                    ->searchable(),
+                TextColumn::make('sale.running_number')
+                    ->label('Running Number')
+                    ->placeholder('-')
+                    // Cast to text: a LIKE on an integer column errors on Postgres.
+                    ->searchable(query: function ($query, string $search) {
+                        $query->whereHas('sale', function ($q) use ($search) {
+                            $q->whereRaw('CAST(running_number AS TEXT) LIKE ?', ["%{$search}%"]);
+                        });
+                    }),
+                TextColumn::make('remarks')
+                    ->placeholder('-')
+                    ->searchable(),
+                TextColumn::make('table_name')
+                    ->label('Table Name')
+                    ->placeholder('-')
                     ->searchable(),
             ])
-            ->filters([])
+            ->filters([
+                TernaryFilter::make('is_occupied')
+                    ->label('Occupied')
+                    ->placeholder('All')
+                    ->trueLabel('Occupied')
+                    ->falseLabel('Not occupied'),
+            ])
             ->recordActions([])
             ->toolbarActions([]);
     }
@@ -62,5 +91,4 @@ class PredefinedOrderResource extends Resource
             'list' => ListPredefinedOrders::route('/{outlet}/list'),
         ];
     }
-
 }

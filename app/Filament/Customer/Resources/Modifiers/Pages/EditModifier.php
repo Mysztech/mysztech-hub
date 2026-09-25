@@ -4,7 +4,7 @@ namespace App\Filament\Customer\Resources\Modifiers\Pages;
 
 use App\Filament\Customer\Resources\Modifiers\ModifierResource;
 use App\Models\Item;
-use App\Models\Outlet;
+use App\Support\DeletionImpact;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
 
@@ -16,9 +16,28 @@ class EditModifier extends EditRecord
     {
         return [
             DeleteAction::make()
+                ->modalContent(fn ($record) => DeletionImpact::view($record, [
+                    'g0' => [
+                        'label' => 'Modifier data',
+                        'relations' => [
+                            'Options' => 'modifierOptions',
+                            'Sale modifiers' => 'saleModifiers',
+                            'Sale modifier options' => 'saleModifierOptions',
+                        ],
+                    ],
+                    'g1' => [
+                        'label' => 'Links to this modifier',
+                        'note' => 'Only the link is removed. The items, outlets, etc. themselves are kept.',
+                        'relations' => [
+                            'Items' => 'items',
+                            'Outlets' => 'outlets',
+                            'Categories' => 'categories',
+                        ],
+                    ],
+                ]))
                 ->successNotificationTitle('Modifier deleted')
                 ->requiresConfirmation()
-                ->modalHeading(fn($record) => 'Delete ' . $record->name . ' modifier')
+                ->modalHeading(fn ($record) => 'Delete '.$record->name.' modifier')
                 ->modalIcon('heroicon-o-trash')
                 ->icon('heroicon-o-trash')
                 ->label('Delete modifier')
@@ -44,7 +63,7 @@ class EditModifier extends EditRecord
         $data = $this->form->getRawState();
 
         // Check if the checkbox is checked and categories are selected
-        if (isset($data['apply_to_category_items']) && $data['apply_to_category_items'] && isset($data['categories']) && !empty($data['categories'])) {
+        if (isset($data['apply_to_category_items']) && $data['apply_to_category_items'] && isset($data['categories']) && ! empty($data['categories'])) {
             $this->applyModifierToCategoryItems($data['categories']);
         }
     }

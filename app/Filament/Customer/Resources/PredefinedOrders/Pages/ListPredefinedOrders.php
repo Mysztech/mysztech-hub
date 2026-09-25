@@ -2,15 +2,15 @@
 
 namespace App\Filament\Customer\Resources\PredefinedOrders\Pages;
 
-use Filament\Support\Enums\Width;
-use Filament\Actions\EditAction;
-use Filament\Actions\DeleteAction;
 use App\Filament\Customer\Resources\PredefinedOrders\PredefinedOrderResource;
 use App\Models\Outlet;
-use Filament\Actions;
+use App\Support\DeletionImpact;
 use Filament\Actions\CreateAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Support\Enums\Width;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
@@ -32,11 +32,13 @@ class ListPredefinedOrders extends ListRecords
     {
         $outlet = Outlet::find($this->outletId);
 
-        if (!$outlet) {
+        if (! $outlet) {
             redirect($this->getResource()::getUrl('index'));
-            return "";
-        } else
+
+            return '';
+        } else {
             return $outlet->name;
+        }
     }
 
     public function getBreadcrumb(): ?string
@@ -51,7 +53,7 @@ class ListPredefinedOrders extends ListRecords
 
     public function getSubHeading(): string|Htmlable
     {
-        return 'Open orders for ' . $this->getOutletName();
+        return 'Open orders for '.$this->getOutletName();
     }
 
     protected function getHeaderActions(): array
@@ -69,6 +71,7 @@ class ListPredefinedOrders extends ListRecords
                         ->placeholder('Ex: Remarks'),
                 ])->mutateDataUsing(function (array $data) {
                     $data['outlet_id'] = $this->outletId;
+
                     return $data;
                 }),
         ];
@@ -81,7 +84,8 @@ class ListPredefinedOrders extends ListRecords
 
     public function table(Table $table): Table
     {
-        $res =  static::getResource();
+        $res = static::getResource();
+
         return $res::table($table)
 
             ->reorderable('order_column')
@@ -96,9 +100,12 @@ class ListPredefinedOrders extends ListRecords
                             ->placeholder('Ex: Remarks'),
                     ]),
                 DeleteAction::make()
+                    ->modalContent(fn ($record) => DeletionImpact::view($record, [
+                        'g0' => ['label' => 'Open order data', 'relations' => ['Sales using this open order' => 'sales']],
+                    ]))
                     ->successNotificationTitle('Open order deleted')
                     ->requiresConfirmation()
-                    ->modalHeading(fn($record) => 'Delete ' . $record->name . ' open order')
+                    ->modalHeading(fn ($record) => 'Delete '.$record->name.' open order')
                     ->modalIcon('heroicon-o-trash')
                     ->modalDescription('Are you sure you\'d like to delete this open order? This cannot be undone.')
                     ->modalSubmitActionLabel('Yes, delete it'),

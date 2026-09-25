@@ -5,12 +5,12 @@ namespace App\Filament\Customer\Resources\InventoryTransactions;
 use App\Enums\TransactionTypeEnum;
 use App\Filament\Customer\Resources\InventoryTransactions\Pages\ListInventoryTransactions;
 use App\Models\InventoryTransaction;
+use Carbon\Carbon;
 use Filament\Forms\Components\DatePicker;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
 use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -42,10 +42,10 @@ class InventoryTransactionResource extends Resource
                     ->dateTime('M d, Y H:i A')
                     ->toggleable()
                     ->formatStateUsing(function ($state) {
-                        $date = \Carbon\Carbon::parse($state);
+                        $date = Carbon::parse($state);
 
                         if ($date->isToday()) {
-                            return 'Today - ' . $date->format('M d, Y H:i A');
+                            return 'Today - '.$date->format('M d, Y H:i A');
                         }
 
                         return $date->format('M d, Y H:i A');
@@ -55,7 +55,7 @@ class InventoryTransactionResource extends Resource
                     ->searchable(),
 
                 TextColumn::make('name')
-                    ->formatStateUsing(fn($state, $record) => $state == null ? $record->inventory->name : $state)
+                    ->formatStateUsing(fn ($state, $record) => $state == null ? $record->inventory->name : $state)
                     ->label('Item')
                     ->sortable()
                     ->searchable(query: function (Builder $query, string $search): Builder {
@@ -63,6 +63,7 @@ class InventoryTransactionResource extends Resource
                         $searchPattern = "%{$keyword}%";
 
                         return $query->where(function (Builder $query) use ($searchPattern, $keyword) {
+<<<<<<< HEAD
                             $query->where('name', 'like', $searchPattern)
                                 ->orWhereHas('inventory', fn(Builder $q) => $q->where('name', 'like', $searchPattern))
                                 ->orWhereHas(
@@ -70,6 +71,15 @@ class InventoryTransactionResource extends Resource
                                     fn(Builder $q) => $q
                                         ->where('sku', 'like', $searchPattern)
                                         ->orWhere('barcode', 'like', $searchPattern)
+=======
+                            $query->where('name', 'ilike', $searchPattern)
+                                ->orWhereHas('inventory', fn (Builder $q) => $q->where('name', 'ilike', $searchPattern))
+                                ->orWhereHas(
+                                    'inventory.item',
+                                    fn (Builder $q) => $q
+                                        ->where('sku', 'ilike', $searchPattern)
+                                        ->orWhere('barcode', 'ilike', $searchPattern)
+>>>>>>> fb140a70441cc55547783a88dd6b5fc82f59026c
                                         ->orWhereJsonContains('variant_option_json', ['sku' => $keyword])
                                         ->orWhereJsonContains('variant_option_json', ['barcode' => $keyword])
                                 );
@@ -127,18 +137,18 @@ class InventoryTransactionResource extends Resource
                     ->label('Additions')
                     ->alignCenter()
                     ->toggleable()
-                    ->formatStateUsing(fn($state) => $state !== null ? number_format($state, 3) : '—')
-                    ->badge(fn($state) => $state !== null)
-                    ->color(fn($state) => $state !== null ? 'success' : null)
+                    ->formatStateUsing(fn ($state) => $state !== null ? number_format($state, 3) : '—')
+                    ->badge(fn ($state) => $state !== null)
+                    ->color(fn ($state) => $state !== null ? 'success' : null)
                     ->alignCenter(),
 
                 TextColumn::make('deductions')
                     ->label('Deductions')
                     ->alignCenter()
                     ->toggleable()
-                    ->formatStateUsing(fn($state) => $state !== null ? number_format($state, 3) : '—')
-                    ->badge(fn($state) => $state !== null)
-                    ->color(fn($state) => $state !== null ? 'danger' : null)
+                    ->formatStateUsing(fn ($state) => $state !== null ? number_format($state, 3) : '—')
+                    ->badge(fn ($state) => $state !== null)
+                    ->color(fn ($state) => $state !== null ? 'danger' : null)
                     ->alignCenter(),
 
                 TextColumn::make('unit_cost')
@@ -238,7 +248,7 @@ class InventoryTransactionResource extends Resource
                     ->relationship('performedBy', 'id')
                     ->label('Employee')
                     ->indicator('Employee')
-                    ->getOptionLabelFromRecordUsing(fn($record) => $record->user->name ?? 'Unknown')
+                    ->getOptionLabelFromRecordUsing(fn ($record) => $record->user->name ?? 'Unknown')
                     ->preload()
                     ->searchable(),
 
@@ -257,18 +267,17 @@ class InventoryTransactionResource extends Resource
                         return $query
                             ->when(
                                 $data['performed_from'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('performed_at', '>=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('performed_at', '>=', $date),
                             )
                             ->when(
                                 $data['performed_until'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('performed_at', '<=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('performed_at', '<=', $date),
                             );
                     })
                     ->label('Date Range'),
             ])
             ->filtersFormColumns(2)
-            ->defaultSort('performed_at', 'desc')
-            ->paginated([10, 25, 50, 100]);
+            ->defaultSort('performed_at', 'desc');
     }
 
     public static function getPages(): array

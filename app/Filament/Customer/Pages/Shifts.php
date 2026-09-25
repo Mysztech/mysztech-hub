@@ -4,11 +4,9 @@ namespace App\Filament\Customer\Pages;
 
 use App\Enums\PermissionEnum;
 use App\Filament\Customer\Widgets\ShiftsListTable;
-use App\Filament\Exports\ShiftExporter;
 use App\Models\PosDevice;
 use App\Models\Staff;
 use App\Traits\HasDashboardFilter;
-use Filament\Actions\ExportAction;
 use Filament\Forms\Components\Select;
 use Filament\Pages\Dashboard\Concerns\HasFiltersAction;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -97,13 +95,6 @@ class Shifts extends BaseDashboard
                 ],
                 appendLabel: [$this, 'appendLabel']
             ),
-
-            ExportAction::make()
-                ->exporter(ShiftExporter::class)
-                ->label('Export')
-                ->icon('heroicon-o-document-arrow-down')
-                ->color('primary')
-                ->maxRows(100000)
         ];
     }
 

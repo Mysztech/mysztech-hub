@@ -2,34 +2,32 @@
 
 namespace App\Filament\Admin\Resources\ErrorLogs;
 
-use Filament\Schemas\Schema;
-use Carbon\Carbon;
-use Filament\Actions\ViewAction;
-use Filament\Support\Enums\Width;
-use Filament\Schemas\Components\Section;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use App\Filament\Admin\Resources\ErrorLogs\Pages\ListErrorLogs;
-use App\Filament\Admin\Resources\ErrorLogResource\Pages;
 use App\Models\ErrorLog;
+use Carbon\Carbon;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\ViewAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
-use Filament\Tables;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Filament\Forms\Components\DatePicker;
-use Filament\Infolists\Components\TextEntry;
 use Illuminate\Database\Eloquent\Builder;
 
 class ErrorLogResource extends Resource
 {
     protected static ?string $model = ErrorLog::class;
 
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-exclamation-triangle';
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-exclamation-triangle';
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Logs';
+    protected static string|\UnitEnum|null $navigationGroup = 'Logs';
 
     protected static ?string $navigationLabel = 'Error Logs';
 
@@ -69,12 +67,17 @@ class ErrorLogResource extends Resource
                 TextColumn::make('description')
                     ->label('Error Description')
                     ->searchable()
+                    ->formatStateUsing(fn (?string $state): string => static::summarize($state))
                     ->limit(50)
+                    ->copyable()
+                    ->copyableState(fn (ErrorLog $record): string => static::formatDescription($record->description))
+                    ->copyMessage('Error description copied')
                     ->tooltip(function (TextColumn $column): ?string {
-                        $state = $column->getState();
-                        if (strlen($state) > 50) {
-                            return $state;
+                        $summary = static::summarize($column->getState());
+                        if (strlen($summary) > 50) {
+                            return $summary;
                         }
+
                         return null;
                     }),
 
@@ -94,7 +97,7 @@ class ErrorLogResource extends Resource
             ])
             ->filters([
                 SelectFilter::make('device_name')
-                    ->options(fn() => ErrorLog::query()
+                    ->options(fn () => ErrorLog::query()
                         ->whereNotNull('device_name')
                         ->distinct()
                         ->pluck('device_name', 'device_name')
@@ -105,7 +108,7 @@ class ErrorLogResource extends Resource
                     ->preload(),
 
                 SelectFilter::make('current_user_name')
-                    ->options(fn() => ErrorLog::query()
+                    ->options(fn () => ErrorLog::query()
                         ->whereNotNull('current_user_name')
                         ->distinct()
                         ->pluck('current_user_name', 'current_user_name')
@@ -126,21 +129,22 @@ class ErrorLogResource extends Resource
                         return $query
                             ->when(
                                 $data['from'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('created_at', '>=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('created_at', '>=', $date),
                             )
                             ->when(
                                 $data['until'],
-                                fn(Builder $query, $date): Builder => $query->whereDate('created_at', '<=', $date),
+                                fn (Builder $query, $date): Builder => $query->whereDate('created_at', '<=', $date),
                             );
                     })
                     ->indicateUsing(function (array $data): array {
                         $indicators = [];
                         if ($data['from'] ?? null) {
-                            $indicators[] = 'From: ' . Carbon::parse($data['from'])->format('d/m/Y');
+                            $indicators[] = 'From: '.Carbon::parse($data['from'])->format('d/m/Y');
                         }
                         if ($data['until'] ?? null) {
-                            $indicators[] = 'Until: ' . Carbon::parse($data['until'])->format('d/m/Y');
+                            $indicators[] = 'Until: '.Carbon::parse($data['until'])->format('d/m/Y');
                         }
+
                         return $indicators;
                     }),
             ])
@@ -158,55 +162,13 @@ class ErrorLogResource extends Resource
                                 TextEntry::make('description')
                                     ->label('Error Description')
                                     ->columnSpanFull()
-                                    ->formatStateUsing(function ($state) {
-                                        if (empty($state)) {
-                                            return '<div style="background-color: #1e1e1e; color: #d4d4d4; padding: 1rem; border-radius: 0.5rem; font-family: monospace; font-size: 0.875rem;">N/A</div>';
-                                        }
+                                    ->copyable()
+                                    ->copyableState(fn (ErrorLog $record): string => static::formatDescription($record->description))
+                                    ->copyMessage('Error description copied')
+                                    ->formatStateUsing(function (?string $state): string {
+                                        $escaped = htmlspecialchars(static::formatDescription($state) ?: 'N/A', ENT_QUOTES, 'UTF-8');
 
-                                        $decoded = null;
-                                        $workingState = $state;
-
-                                        // Keep decoding until we get an array or can't decode anymore
-                                        // This handles multiple levels of JSON encoding
-                                        $maxAttempts = 5; // Prevent infinite loops
-                                        $attempts = 0;
-
-                                        while ($attempts < $maxAttempts) {
-                                            $attempts++;
-
-                                            // Try to decode the current state
-                                            $result = json_decode($workingState, true);
-
-                                            if (json_last_error() === JSON_ERROR_NONE) {
-                                                if (is_array($result)) {
-                                                    // Successfully decoded to an array - we're done!
-                                                    $decoded = $result;
-                                                    break;
-                                                } elseif (is_string($result)) {
-                                                    // Decoded to a string - it might be JSON-encoded again
-                                                    $workingState = $result;
-                                                    continue;
-                                                } else {
-                                                    // Decoded to something else (null, bool, number) - stop
-                                                    break;
-                                                }
-                                            } else {
-                                                // Failed to decode - stop trying
-                                                break;
-                                            }
-                                        }
-
-                                        // If we successfully decoded JSON, format it nicely
-                                        if (is_array($decoded)) {
-                                            // Format as pretty JSON
-                                            $formatted = json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-                                            $escaped = htmlspecialchars($formatted, ENT_QUOTES, 'UTF-8');
-                                            return '<div style="background-color: #1e1e1e; color: #d4d4d4; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-family: monospace; font-size: 0.875rem;">' . $escaped . '</div>';
-                                        }
-
-                                        // Return as-is if not valid JSON
-                                        $escaped = htmlspecialchars($state, ENT_QUOTES, 'UTF-8');
-                                        return '<div style="background-color: #1e1e1e; color: #d4d4d4; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-family: monospace; font-size: 0.875rem;">' . $escaped . '</div>';
+                                        return '<div style="background-color: #1e1e1e; color: #d4d4d4; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-family: monospace; font-size: 0.875rem;">'.$escaped.'</div>';
                                     })
                                     ->html(),
                             ])
@@ -247,6 +209,54 @@ class ErrorLogResource extends Resource
                     DeleteBulkAction::make(),
                 ]),
             ]);
+    }
+
+    /**
+     * Errors recorded by the server store a JSON object with the readable
+     * text under "message"; anything else (device uploads) is shown as-is.
+     */
+    public static function summarize(?string $description): string
+    {
+        $decoded = json_decode((string) $description, true);
+
+        if (is_array($decoded) && is_string($decoded['message'] ?? null)) {
+            return $decoded['message'];
+        }
+
+        return (string) $description;
+    }
+
+    /**
+     * The full description as plain text: JSON (even when encoded several
+     * times over) is pretty-printed, anything else is returned untouched.
+     */
+    public static function formatDescription(?string $description): string
+    {
+        if (blank($description)) {
+            return '';
+        }
+
+        $working = $description;
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $result = json_decode($working, true);
+
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                break;
+            }
+
+            if (is_array($result)) {
+                return json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            }
+
+            if (! is_string($result)) {
+                break;
+            }
+
+            $working = $result;
+        }
+
+        return $description;
     }
 
     public static function getRelations(): array

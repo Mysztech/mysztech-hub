@@ -75,4 +75,14 @@ class PrintReceiptCache extends Model
     {
         return $this->belongsTo(PosDevice::class, 'pos_device_id', 'id');
     }
+
+    /**
+     * Delete the failed print receipt cache records belonging to a closed shift.
+     */
+    public static function deleteForClosedShift(string $shiftId): int
+    {
+        return static::where('shift_id', $shiftId)
+            ->where('status', PrintReceiptCacheStatusEnum::Failed()->value)
+            ->delete();
+    }
 }

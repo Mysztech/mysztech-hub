@@ -2,41 +2,41 @@
 
 namespace App\Filament\Customer\Resources\PrinterSettings;
 
-use Filament\Schemas\Schema;
-use Filament\Schemas\Components\Section;
-use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Group;
-use Filament\Forms\Components\Toggle;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Actions\EditAction;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use App\Filament\Customer\Resources\PrinterSettings\Pages\ListPrinterSettings;
-use App\Filament\Customer\Resources\PrinterSettings\Pages\CreatePrinterSetting;
-use App\Filament\Customer\Resources\PrinterSettings\Pages\EditPrinterSetting;
 use App\Enums\PaperWidthEnum;
 use App\Enums\PrinterInterfaceEnum;
-use App\Filament\Customer\Resources\PrinterSettingResource\Pages;
+use App\Filament\Customer\Resources\PrinterSettings\Pages\CreatePrinterSetting;
+use App\Filament\Customer\Resources\PrinterSettings\Pages\EditPrinterSetting;
+use App\Filament\Customer\Resources\PrinterSettings\Pages\ListPrinterSettings;
 use App\Models\Category;
 use App\Models\PrinterSetting;
-use Filament\Forms;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
-use Filament\Tables;
+use Filament\Schemas\Components\Group;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
 class PrinterSettingResource extends Resource
 {
     protected static ?string $model = PrinterSetting::class;
 
-    protected static ?string $title = "Department Printers";
-    protected static ?string $modelLabel = "Department Printers";
+    protected static ?string $title = 'Department Printers';
 
-    protected static bool $shouldRegisterNavigation = false ;
-    protected static bool $discoverable = false ;
+    protected static ?string $modelLabel = 'Department Printers';
 
-    protected static string | \UnitEnum | null $navigationGroup = 'Settings';
-    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-printer';
+    protected static bool $shouldRegisterNavigation = false;
+
+    protected static bool $discoverable = false;
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Settings';
+
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-printer';
 
     public static function form(Schema $schema): Schema
     {
@@ -70,17 +70,18 @@ class PrinterSettingResource extends Resource
                                 ->label('Print Orders'),
                             Toggle::make('automatically_print_receipt')
                                 ->label('Automatically Print Receipt'),
+                            Toggle::make('is_for_drawer')
+                                ->label('Is For Drawer'),
                         ])
                             ->columnSpanFull()
-                            ->columns(3),
+                            ->columns(4),
 
                         Select::make('categories')
                             ->columnSpanFull()
                             ->label('Categories')
                             ->multiple()
                             ->options(Category::all()->pluck('name', 'id'))
-                            ->searchable()
-
+                            ->searchable(),
 
                     ]),
 

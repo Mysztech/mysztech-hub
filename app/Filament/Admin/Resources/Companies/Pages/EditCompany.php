@@ -4,6 +4,8 @@ namespace App\Filament\Admin\Resources\Companies\Pages;
 
 use App\Filament\Admin\Resources\Companies\CompanyResource;
 use App\Mail\AccountBannedNotification;
+use App\Models\PosDevice;
+use App\Support\DeletionImpact;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -28,7 +30,7 @@ class EditCompany extends EditRecord
         parent::mount($record);
 
         // Auto-create access control record if it doesn't exist
-        if (!$this->record->accessControl) {
+        if (! $this->record->accessControl) {
             $this->record->accessControl()->create([
                 'is_active' => false,
             ]);
@@ -69,7 +71,7 @@ class EditCompany extends EditRecord
                                 ->numeric()
                                 ->minValue(1)
                                 ->placeholder('Ex: 30')
-                                ->visible(fn ($get) => $get('is_active') && !$get('is_banned'))
+                                ->visible(fn ($get) => $get('is_active') && ! $get('is_banned'))
                                 ->live(onBlur: true)
                                 ->afterStateUpdated(function (Set $set, $state, $get) {
                                     $startDate = $get('start_date');
@@ -99,7 +101,7 @@ class EditCompany extends EditRecord
                                         ->disabled()
                                         ->dehydrated(),
                                 ])
-                                ->visible(fn ($get) => $get('is_active') && !$get('is_banned')),
+                                ->visible(fn ($get) => $get('is_active') && ! $get('is_banned')),
 
                             Actions::make([
                                 Action::make('sendBanEmail')
@@ -131,13 +133,13 @@ class EditCompany extends EditRecord
                     // Force is_active to false if banned
                     if ($isBanned) {
                         $data['is_active'] = false;
-                        
+
                         // Deactivate all POS devices related to this company (individually to trigger model events)
                         $company = $this->record;
                         $outletIds = $company->outlets()->pluck('id');
-                        
+
                         if ($outletIds->isNotEmpty()) {
-                            $posDevices = \App\Models\PosDevice::whereIn('outlet_id', $outletIds)->get();
+                            $posDevices = PosDevice::whereIn('outlet_id', $outletIds)->get();
                             foreach ($posDevices as $device) {
                                 $device->update(['is_active' => false]);
                             }
@@ -147,10 +149,10 @@ class EditCompany extends EditRecord
                     $accessControl->update($data);
 
                     // Send ban email if newly banned and email not sent yet
-                    if ($isBanned && (!$wasBanned || !$accessControl->is_ban_email_sent)) {
+                    if ($isBanned && (! $wasBanned || ! $accessControl->is_ban_email_sent)) {
                         $this->sendBanNotificationEmail();
                         $accessControl->update(['is_ban_email_sent' => true]);
-                        
+
                         Notification::make()
                             ->title('Company Banned')
                             ->body('Ban notification email has been sent to company owners.')
@@ -165,6 +167,22 @@ class EditCompany extends EditRecord
                 }),
 
             DeleteAction::make()
+                ->modalContent(fn ($record) => DeletionImpact::view($record, [
+                    'g0' => [
+                        'label' => 'Company data',
+                        'relations' => [
+                            'Outlets' => 'outlets',
+                            'Staff' => 'staffs',
+                            'Categories' => 'categories',
+                            'Role groups' => 'roleGroups',
+                            'Department printers' => 'departmentPrinters',
+                            'Cash drawer logs' => 'cashDrawerLogs',
+                            'Printing logs' => 'printingLogs',
+                            'Deleted sale items' => 'deletedSaleItems',
+                            'Access control' => 'accessControl',
+                        ],
+                    ],
+                ]))
                 ->icon('heroicon-o-trash'),
         ];
     }
@@ -174,9 +192,10 @@ class EditCompany extends EditRecord
         return true;
     }
 
-    public function getTitle(): string | Htmlable
+    public function getTitle(): string|Htmlable
     {
-        $text = 'Edit ' . $this->record->name;
+        $text = 'Edit '.$this->record->name;
+
         return $text;
     }
 
@@ -190,7 +209,7 @@ class EditCompany extends EditRecord
 
         $owners = $company->staffs->filter(function ($staff) {
             return $staff->roleGroup?->name === 'Owner'
-                && !empty($staff->user?->email);
+                && ! empty($staff->user?->email);
         });
 
         foreach ($owners as $staff) {

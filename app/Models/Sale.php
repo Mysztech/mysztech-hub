@@ -2,24 +2,46 @@
 
 namespace App\Models;
 
-
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use App\Models\PredefinedOrder;
-use App\Models\OrderOption;
-use App\Models\Outlet;
-use App\Models\Staff;
-use App\Models\Customer;
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Spatie\DeletedModels\Models\Concerns\KeepsDeletedModels;
-
 
 class Sale extends Model
 {
     use HasFactory;
     use HasUlids;
     use KeepsDeletedModels;
+
+    /**
+     * sale_items.sale_id has no database foreign key any more (dropped so that
+     * items synced from an offline device before their sale can be created),
+     * so nothing cascades from a sale to its items. Delete them here. Mass
+     * deletes through the query builder skip model events and delete the items
+     * themselves (OutletObserver, OutletSalesResetService).
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (Sale $sale): void {
+            SaleItem::withoutGlobalScopes()->where('sale_id', $sale->getKey())->delete();
+        });
+    }
+
+    /**
+     * Delete every sale of an outlet together with its items, in one place for
+     * the mass-delete paths (see booted() for why the items are deleted by hand).
+     *
+     * @return array{sale_items: int, sales: int}
+     */
+    public static function deleteAllForOutlet(string $outletId): array
+    {
+        $saleIds = static::withoutGlobalScopes()->where('outlet_id', $outletId)->select('id');
+
+        return [
+            'sale_items' => SaleItem::withoutGlobalScopes()->whereIn('sale_id', $saleIds)->delete(),
+            'sales' => static::withoutGlobalScopes()->where('outlet_id', $outletId)->delete(),
+        ];
+    }
 
     protected $fillable = [
         'id',
@@ -37,6 +59,9 @@ class Sale extends Model
         'remarks',
         'total_price',
         'charged_at',
+        'sale_items',
+        'sale_modifiers',
+        'sale_modifier_options',
         'created_at',
         'updated_at',
     ];
@@ -49,6 +74,9 @@ class Sale extends Model
         'charged_at' => 'datetime',
         'sale_item_ids_to_print' => 'array',
         'sale_item_ids_to_print_void' => 'array',
+        'sale_items' => 'array',
+        'sale_modifiers' => 'array',
+        'sale_modifier_options' => 'array',
     ];
 
     /**

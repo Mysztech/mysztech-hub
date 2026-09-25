@@ -2,13 +2,16 @@
 
 namespace App\Console\Commands;
 
+use App\Console\Concerns\ScopesToCompany;
 use App\Models\Sale;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 class CleanupDuplicateSales extends Command
 {
-    protected $signature = 'sales:cleanup-duplicates {--dry-run : Show what would be deleted without actually deleting}';
+    use ScopesToCompany;
+
+    protected $signature = 'sales:cleanup-duplicates {--dry-run : Show what would be deleted without actually deleting} {--company= : Limit to a single company ID}';
 
     protected $description = 'Remove duplicate sales based on predefined_order_id or table_id, keeping only the latest one';
 
@@ -36,16 +39,16 @@ class CleanupDuplicateSales extends Command
         // Summary
         $this->newLine();
         if ($dryRun) {
-            $this->info("=== DRY RUN COMPLETE ===");
-            $this->info("Total sales that would be deleted:");
+            $this->info('=== DRY RUN COMPLETE ===');
+            $this->info('Total sales that would be deleted:');
             $this->line("  - By predefined_order_id: {$deletedByPredefinedOrder}");
             $this->line("  - By table_id: {$deletedByTableId}");
             $this->line("  - Total: {$totalDeleted}");
             $this->newLine();
-            $this->info("Run without --dry-run to actually delete them");
+            $this->info('Run without --dry-run to actually delete them');
         } else {
-            $this->info("=== CLEANUP COMPLETE ===");
-            $this->info("Total sales deleted:");
+            $this->info('=== CLEANUP COMPLETE ===');
+            $this->info('Total sales deleted:');
             $this->line("  - By predefined_order_id: {$deletedByPredefinedOrder}");
             $this->line("  - By table_id: {$deletedByTableId}");
             $this->line("  - Total: {$totalDeleted}");
@@ -59,12 +62,16 @@ class CleanupDuplicateSales extends Command
      */
     private function processDuplicates(string $column, bool $dryRun): int
     {
-        // Find all sale IDs that are duplicates and not the latest
-        $idsToDelete = Sale::whereIn('id', function ($query) use ($column) {
+        $outletIds = $this->companyOutletIds();
+
+        // Find all sale IDs that are duplicates and not the latest. With --company, both
+        // the duplicate groups and the rows to delete are limited to that company's outlets,
+        // so a newer sale elsewhere can never mark one of this company's sales as a duplicate.
+        $idsToDelete = Sale::whereIn('id', function ($query) use ($column, $outletIds) {
             $query->select('s.id')
                 ->from('sales as s')
                 ->joinSub(
-                    DB::table('sales')
+                    $this->limitToOutlets(DB::table('sales'), $outletIds)
                         ->select($column, DB::raw('MAX(created_at) as latest_created_at'))
                         ->whereNotNull($column)
                         ->groupBy($column)
@@ -75,10 +82,13 @@ class CleanupDuplicateSales extends Command
                     }
                 )
                 ->where('s.created_at', '<', DB::raw('duplicates.latest_created_at'));
+
+            $this->limitToOutlets($query, $outletIds, 's.outlet_id');
         })->get();
 
         if ($idsToDelete->isEmpty()) {
             $this->info("No duplicate sales found by {$column}.");
+
             return 0;
         }
 
@@ -96,17 +106,21 @@ class CleanupDuplicateSales extends Command
             $this->line("  Sale Items: {$sale->saleItems()->count()}");
 
             if ($dryRun) {
-                $this->line("  [DRY RUN] Would delete this sale");
+                $this->line('  [DRY RUN] Would delete this sale');
             } else {
-                // Delete related sale items first
                 $saleItemsCount = $sale->saleItems()->count();
-                if ($saleItemsCount > 0) {
-                    $this->line("  Deleting {$saleItemsCount} sale item(s)");
-                    $sale->saleItems()->delete();
-                }
 
-                // Delete the sale record
-                $sale->delete();
+                DB::transaction(function () use ($sale, $saleItemsCount) {
+                    // Delete related sale items first (bulk query delete, so no model events / deleted_models rows)
+                    if ($saleItemsCount > 0) {
+                        $this->line("  Deleting {$saleItemsCount} sale item(s)");
+                        $sale->saleItems()->delete();
+                    }
+
+                    // Delete the sale silently: no model events, so no deleted_models row and no data-sync/broadcast
+                    Sale::withoutEvents(fn () => $sale->delete());
+                });
+
                 $this->line("  ✓ Deleted sale ID: {$sale->id}");
             }
 
