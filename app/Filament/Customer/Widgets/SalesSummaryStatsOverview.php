@@ -301,7 +301,7 @@ class SalesSummaryStatsOverview extends BaseWidget
                     $cancelledStatus,
                     $refundedStatus,
                 ])
-                ->selectRaw('EXTRACT(MONTH FROM created_at)::int as period, '.$normalSelect);
+                ->selectRaw('EXTRACT(MONTH FROM created_at) as period, '.$normalSelect);
             $normalQuery = $this->applyCommonFilters($normalQuery, false, false);
             $normalResults = $normalQuery->groupBy('period')->get()->keyBy('period');
 
@@ -309,7 +309,7 @@ class SalesSummaryStatsOverview extends BaseWidget
             $refundedQuery = Receipt::query()
                 ->whereYear('created_at', $year)
                 ->where('receipt_status', $refundedStatus)
-                ->selectRaw('EXTRACT(MONTH FROM created_at)::int as period, '.$refundedSelect);
+                ->selectRaw('EXTRACT(MONTH FROM created_at) as period, '.$refundedSelect);
             $refundedQuery = $this->applyCommonFilters($refundedQuery, false, false);
             $refundedResults = $refundedQuery->groupBy('period')->get()->keyBy('period');
 
@@ -355,7 +355,7 @@ class SalesSummaryStatsOverview extends BaseWidget
                         $cancelledStatus,
                         $refundedStatus,
                     ])
-                    ->selectRaw('EXTRACT(HOUR FROM created_at)::int as period, '.$normalSelect);
+                    ->selectRaw('EXTRACT(HOUR FROM created_at) as period, '.$normalSelect);
                 $normalQuery = $this->applyCommonFilters($normalQuery, false, false);
                 $normalResults = $normalQuery->groupBy('period')->get()->keyBy('period');
 
@@ -363,7 +363,7 @@ class SalesSummaryStatsOverview extends BaseWidget
                 $refundedQuery = Receipt::query()
                     ->whereDate('created_at', $cStart)
                     ->where('receipt_status', $refundedStatus)
-                    ->selectRaw('EXTRACT(HOUR FROM created_at)::int as period, '.$refundedSelect);
+                    ->selectRaw('EXTRACT(HOUR FROM created_at) as period, '.$refundedSelect);
                 $refundedQuery = $this->applyCommonFilters($refundedQuery, false, false);
                 $refundedResults = $refundedQuery->groupBy('period')->get()->keyBy('period');
 
