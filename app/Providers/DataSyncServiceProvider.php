@@ -11,6 +11,17 @@ use Illuminate\Support\ServiceProvider;
 class DataSyncServiceProvider extends ServiceProvider
 {
     /**
+     * Pending created/updated events awaiting dispatch after the current
+     * transaction commits, keyed by "modelClass:id:event" so repeated saves
+     * of a model collapse into a single broadcast of its latest state.
+     *
+     * @var array<string, array{model: Model, event: string}>
+     */
+    protected static array $pendingModelEvents = [];
+
+    protected static bool $flushRegistered = false;
+
+    /**
      * Register services.
      */
     public function register(): void
@@ -134,27 +145,21 @@ class DataSyncServiceProvider extends ServiceProvider
             return;
         }
 
-        // For other events, use DB::afterCommit to ensure all relationships are saved first
-        DB::afterCommit(function () use ($model, $event, $modelClass) {
-            // Get a fresh instance with all relationships loaded
-            $freshModel = $model->fresh();
-            if ($freshModel) {
+        // Debounce events so a model saved more than once in a transaction is
+        // broadcast only once, after related records have also been saved.
+        $key = get_class($model) . ':' . ($model->getKey() ?? spl_object_id($model)) . ':' . $event;
+        static::$pendingModelEvents[$key] = ['model' => $model, 'event' => $event];
 
         if (! static::$flushRegistered) {
             static::$flushRegistered = true;
 
-            // Use DB::afterCommit to ensure all relationships are saved first
             DB::afterCommit(function () {
                 $pending = static::$pendingModelEvents;
                 static::$pendingModelEvents = [];
                 static::$flushRegistered = false;
 
                 foreach ($pending as $entry) {
-                    // This runs after the COMMIT, so the data is already saved. A failure here must
-                    // not surface as a failed request (the client would re-send a batch that was
-                    // persisted) or stop the remaining events from notifying other devices.
                     try {
-                        // Get a fresh instance with all relationships loaded
                         $freshModel = $entry['model']->fresh();
                         if ($freshModel) {
                             app(DataChangeEventService::class)
