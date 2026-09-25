@@ -12,9 +12,9 @@ class DataSyncServiceProvider extends ServiceProvider
 {
     /**
      * Pending created/updated events awaiting dispatch after the current
-     * transaction commits, keyed by "modelClass:id:event" so that saving
-     * the same model multiple times within one transaction collapses into
-     * a single broadcast of its latest state instead of one per save.
+     * transaction commits, keyed by "modelClass:rowIdentity" so that writing
+     * the same row multiple times within one transaction collapses into a
+     * single broadcast of its latest state instead of one per write.
      *
      * @var array<string, array{model: Model, event: string}>
      */
@@ -133,9 +133,9 @@ class DataSyncServiceProvider extends ServiceProvider
      * above deliberately skip -- Filament requests, where those listeners bail
      * out and FilamentDataSyncProvider only broadcasts the page's own record --
      * can push a related model (e.g. the inventory_outlet pivots behind an
-     * item) through the very same pipeline. The debounce key is per model
-     * instance + event, so queueing a model that the listeners already queued
-     * still results in a single broadcast.
+     * item) through the very same pipeline. The debounce key is per row, so
+     * queueing a row the listeners already queued -- or one written twice in
+     * the same request -- still results in a single broadcast.
      *
      * @param Model $model
      * @param string $event
@@ -158,10 +158,21 @@ class DataSyncServiceProvider extends ServiceProvider
             return;
         }
 
-        // Debounce: if the same model is saved multiple times within one
-        // transaction, keep only the latest event per model+event type and
-        // flush once after commit, instead of dispatching once per save.
-        $key = get_class($model) . ':' . ($model->getKey() ?? spl_object_id($model)) . ':' . $event;
+        // Debounce: if the same row is written multiple times within one
+        // transaction, keep only the latest state and flush once after commit,
+        // instead of dispatching once per write.
+        $key = static::debounceKey($model);
+
+        // A row created and then updated in the same request (enabling
+        // inventory tracking creates the inventory_outlet pivots, applying the
+        // low stock threshold immediately updates them again) is one push, not
+        // two: the flush below re-reads the row with fresh(), so the single
+        // 'created' event already carries the final state -- and the device has
+        // to be told the row is new, not that a row it never received changed.
+        if ((static::$pendingModelEvents[$key]['event'] ?? null) === 'created') {
+            $event = 'created';
+        }
+
         static::$pendingModelEvents[$key] = ['model' => $model, 'event' => $event];
 
         if (! static::$flushRegistered) {
@@ -192,5 +203,35 @@ class DataSyncServiceProvider extends ServiceProvider
                 }
             });
         }
+    }
+
+    /**
+     * Queue key identifying the row a model points at, not the PHP object.
+     *
+     * Pivot models such as InventoryOutlet declare no single primary key, so
+     * getKey() is null for them and falling back to the object id would give
+     * every instance of one row its own slot in the queue -- the pivot
+     * enableTracking() just created and the one re-read a moment later to
+     * apply the threshold would each be broadcast. Identify such a row by the
+     * foreign keys forming its composite key instead.
+     *
+     * @param Model $model
+     * @return string
+     */
+    protected static function debounceKey($model): string
+    {
+        $identifier = $model->getKey();
+
+        if ($identifier === null || $identifier === '') {
+            $compositeKey = collect($model->getAttributes())
+                ->filter(fn ($value, string $attribute) => str_ends_with($attribute, '_id'))
+                ->map(fn ($value, string $attribute) => $attribute . '=' . $value)
+                ->sort()
+                ->implode(',');
+
+            $identifier = $compositeKey !== '' ? $compositeKey : spl_object_id($model);
+        }
+
+        return get_class($model) . ':' . $identifier;
     }
 }
