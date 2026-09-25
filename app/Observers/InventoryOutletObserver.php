@@ -48,6 +48,21 @@ class InventoryOutletObserver
     }
 
     /**
+     * Handle the InventoryOutlet "created" event.
+     *
+     * A pivot row is created when inventory tracking is enabled on an item
+     * (Inventory::createFromItem() attaches the item's outlets), which happens
+     * from the item form -- a Filament request, where the tracked-model
+     * listeners bail out. Without this the POS never heard about the row at
+     * all, and a threshold set at the same time looked like it only arrived
+     * after the first stock-in (the one write the POS itself performed).
+     */
+    public function created(InventoryOutlet $pivot): void
+    {
+        DataSyncServiceProvider::dispatchDataChangeEvent($pivot, 'created');
+    }
+
+    /**
      * Handle the InventoryOutlet "updated" event.
      *
      * Push the pivot to the POS devices of its outlet, whatever changed on it
@@ -56,12 +71,21 @@ class InventoryOutletObserver
      * does this for API/console writes, but it bails out on Filament requests
      * (FilamentDataSyncProvider takes over there, and that one only broadcasts
      * the record the page itself edits -- the Item, never the pivots behind
-     * it). Queueing here covers that gap; the queue is keyed per model
-     * instance + event, so the writes the listener does handle still broadcast
-     * exactly once, once per affected outlet.
+     * it). Queueing here covers that gap; the queue is keyed per row, so the
+     * writes the listener does handle still broadcast exactly once, once per
+     * affected outlet.
      */
     public function updated(InventoryOutlet $pivot): void
     {
+        // A row created earlier in the same request (enabling tracking creates
+        // the pivots, the item form then applies the threshold to them) is not
+        // skipped here on wasRecentlyCreated: applyLowStockThreshold() re-reads
+        // the pivots, so the update lands on a different instance of the row
+        // that knows nothing about the create, and skipping would drop the push
+        // whenever the create was already flushed. Collapsing the two is the
+        // queue's job instead -- it keys pivots by their composite key, so both
+        // writes share one slot and go out as a single 'created' carrying the
+        // threshold.
         DataSyncServiceProvider::dispatchDataChangeEvent($pivot, 'updated');
     }
 
