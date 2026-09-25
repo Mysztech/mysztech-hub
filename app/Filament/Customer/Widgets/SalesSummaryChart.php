@@ -112,7 +112,7 @@ class SalesSummaryChart extends ChartWidget
 
                 $query = Receipt::query()
                     ->whereDate('created_at', $cStart)
-                    ->selectRaw('EXTRACT(HOUR FROM created_at)::int as hour, SUM('.$column.') as total')
+                    ->selectRaw('EXTRACT(HOUR FROM created_at) as hour, SUM('.$column.') as total')
                     // PostgreSQL requires GROUP BY to reference the same
                     // expression as the SELECT list, not its alias.
                     ->groupByRaw('EXTRACT(HOUR FROM created_at)');
@@ -198,7 +198,7 @@ class SalesSummaryChart extends ChartWidget
 
                 $query = Receipt::query()
                     ->whereBetween('created_at', [$cStart, $cEnd])
-                    ->selectRaw('EXTRACT(YEAR FROM created_at)::int as year, EXTRACT(MONTH FROM created_at)::int as month, SUM('.$column.') as total')
+                    ->selectRaw('EXTRACT(YEAR FROM created_at) as year, EXTRACT(MONTH FROM created_at) as month, SUM('.$column.') as total')
                     ->groupByRaw('EXTRACT(YEAR FROM created_at), EXTRACT(MONTH FROM created_at)');
 
                 $query = $this->applyFilters($query);
@@ -237,7 +237,7 @@ class SalesSummaryChart extends ChartWidget
             // OPTIMIZED: Single query with GROUP BY MONTH instead of 12 queries
             $query = Receipt::query()
                 ->whereYear('created_at', $year)
-                ->selectRaw('EXTRACT(MONTH FROM created_at)::int as month, SUM('.$column.') as total')
+                ->selectRaw('EXTRACT(MONTH FROM created_at) as month, SUM('.$column.') as total')
                 ->groupByRaw('EXTRACT(MONTH FROM created_at)');
 
             $query = $this->applyFilters($query);
