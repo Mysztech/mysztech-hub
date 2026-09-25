@@ -96,9 +96,6 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
-<<<<<<< HEAD
-            'sslmode' => 'prefer',
-=======
             'sslmode' => env('DB_SSLMODE', 'prefer'),
             // Native (server-side) prepared statements don't survive being
             // handed to a different backend by a connection pooler, which
@@ -134,7 +131,6 @@ return [
             'options' => [
                 PDO::ATTR_EMULATE_PREPARES => true,
             ],
->>>>>>> fb140a70441cc55547783a88dd6b5fc82f59026c
         ],
 
         'sqlsrv' => [
