@@ -28,10 +28,14 @@ class DeliverReceiptCreatedWebhook implements ShouldQueue
     /**
      * @param  string  $receiptId  The persisted receipt ULID.
      * @param  string  $eventId  Stable across queue retries for receiver-side idempotency.
+     * @param  string  $event  Receipt lifecycle event name.
+     * @param  array<int, string>  $affectedReceiptItemIds  Items that caused this event.
      */
     public function __construct(
         public readonly string $receiptId,
         public readonly string $eventId,
+        public readonly string $event = 'receipt.created',
+        public readonly array $affectedReceiptItemIds = [],
     ) {}
 
     /**
@@ -73,7 +77,12 @@ class DeliverReceiptCreatedWebhook implements ShouldQueue
             return;
         }
 
-        $payload = $payloadBuilder->make($receipt, $this->eventId);
+        $payload = $payloadBuilder->make(
+            $receipt,
+            $this->eventId,
+            $this->event,
+            $this->affectedReceiptItemIds,
+        );
         $body = json_encode($payload, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         $timestamp = now('UTC')->toIso8601String();
         $signature = hash_hmac('sha256', $timestamp.'.'.$body, $secret);
@@ -82,7 +91,7 @@ class DeliverReceiptCreatedWebhook implements ShouldQueue
             ->withHeaders([
                 'Content-Type' => 'application/json',
                 'User-Agent' => 'MTS-POS-Webhook/1.0',
-                'X-MTS-Event' => 'receipt.created',
+                'X-MTS-Event' => $this->event,
                 'X-MTS-Event-Id' => $this->eventId,
                 'X-MTS-Timestamp' => $timestamp,
                 'X-MTS-Signature' => 'v1='.$signature,
@@ -96,6 +105,7 @@ class DeliverReceiptCreatedWebhook implements ShouldQueue
             Log::info('Receipt webhook delivered.', [
                 'receipt_id' => $receipt->getKey(),
                 'event_id' => $this->eventId,
+                'event' => $this->event,
                 'status' => $response->status(),
             ]);
 
@@ -105,6 +115,7 @@ class DeliverReceiptCreatedWebhook implements ShouldQueue
         Log::warning('Receipt webhook request was not accepted; it will be retried.', [
             'receipt_id' => $receipt->getKey(),
             'event_id' => $this->eventId,
+            'event' => $this->event,
             'status' => $response->status(),
         ]);
 
@@ -116,6 +127,7 @@ class DeliverReceiptCreatedWebhook implements ShouldQueue
         Log::error('Receipt webhook delivery failed permanently.', [
             'receipt_id' => $this->receiptId,
             'event_id' => $this->eventId,
+            'event' => $this->event,
             'error' => $exception?->getMessage(),
         ]);
     }

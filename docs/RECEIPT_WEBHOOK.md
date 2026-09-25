@@ -1,8 +1,8 @@
-# Receipt-created webhook
+# Receipt lifecycle webhook
 
 MTS POS can notify one configured external endpoint whenever a receipt is
-successfully created. The delivery is disabled by default and does not require
-any new application tables.
+created, updated, refunded, cancelled, or partially refunded. Each delivery is
+disabled by default and contains a complete, post-commit receipt snapshot.
 
 ## Configuration
 
@@ -22,7 +22,8 @@ Only HTTPS callback URLs are accepted. Keep the secret out of source control.
 
 ## Delivery contract
 
-- Event: `receipt.created`
+- Events: `receipt.created`, `receipt.updated`, `receipt.refunded`,
+  `receipt.cancelled`, and `receipt.item_refunded`
 - Method: `POST`
 - Content type: `application/json`
 - Success: any `2xx` response
@@ -39,7 +40,7 @@ callback never contains a partially saved transaction.
 
 | Header | Value |
 | --- | --- |
-| `X-MTS-Event` | `receipt.created` |
+| `X-MTS-Event` | The lifecycle event in the JSON body |
 | `X-MTS-Event-Id` | Stable UUID for this delivery event |
 | `X-MTS-Timestamp` | UTC ISO-8601 timestamp |
 | `X-MTS-Signature` | `v1=` followed by the HMAC-SHA256 digest |
@@ -61,7 +62,7 @@ does not have a separate canonical order ID.
 ```json
 {
   "event": "receipt.created",
-  "event_version": "1",
+  "event_version": "2",
   "event_id": "f78bc278-dc32-41f4-af53-cbd107c8c9df",
   "occurred_at": "2026-08-28T16:13:08+08:00",
   "data": {
@@ -90,6 +91,6 @@ does not have a separate canonical order ID.
 }
 ```
 
-Refunds and cancellations do not create additional webhook events in this
-version. They can be added later as explicit `receipt.refunded` and
-`receipt.cancelled` contracts.
+For `receipt.item_refunded`, `data.change.receipt_item_ids` identifies the
+refunded line items. The `data.receipt` object always remains a complete,
+freshly loaded snapshot, so receivers do not need to fetch missing lines.

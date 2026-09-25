@@ -189,6 +189,113 @@ test('it posts a signed, complete receipt payload', function () {
     });
 });
 
+test('it emits a refund lifecycle event when an existing receipt is refunded', function () {
+    $receipt = createWebhookReceipt();
+
+    config(['services.receipt_webhook.enabled' => true]);
+    Queue::fake();
+
+    DB::transaction(function () use ($receipt) {
+        $receipt->update([
+            'receipt_status' => '2',
+            'refunded_receipt_id' => '01JWEBHOOKORIGINAL00000000001',
+        ]);
+
+        Queue::assertNothingPushed();
+    });
+
+    Queue::assertPushed(DeliverReceiptCreatedWebhook::class, function (DeliverReceiptCreatedWebhook $job) use ($receipt) {
+        return $job->receiptId === $receipt->id
+            && $job->event === 'receipt.refunded';
+    });
+});
+
+test('it classifies a newly created refund receipt as refunded', function () {
+    config(['services.receipt_webhook.enabled' => true]);
+    Queue::fake();
+
+    DB::transaction(fn () => createWebhookReceipt([
+        'id' => '01JWEBHOOKREFUND0000000000001',
+        'receipt_status' => '2',
+        'refunded_receipt_id' => '01JWEBHOOKRECEIPT00000000001',
+    ]));
+
+    Queue::assertPushed(DeliverReceiptCreatedWebhook::class, function (DeliverReceiptCreatedWebhook $job) {
+        return $job->event === 'receipt.refunded';
+    });
+});
+
+test('it emits a cancellation lifecycle event when an existing receipt is cancelled', function () {
+    $receipt = createWebhookReceipt();
+
+    config(['services.receipt_webhook.enabled' => true]);
+    Queue::fake();
+
+    DB::transaction(fn () => $receipt->update(['receipt_status' => '3']));
+
+    Queue::assertPushed(DeliverReceiptCreatedWebhook::class, function (DeliverReceiptCreatedWebhook $job) use ($receipt) {
+        return $job->receiptId === $receipt->id
+            && $job->event === 'receipt.cancelled';
+    });
+});
+
+test('it emits an update lifecycle event for a non-status receipt change', function () {
+    $receipt = createWebhookReceipt();
+
+    config(['services.receipt_webhook.enabled' => true]);
+    Queue::fake();
+
+    DB::transaction(fn () => $receipt->update(['remarks' => 'Customer requested a copy']));
+
+    Queue::assertPushed(DeliverReceiptCreatedWebhook::class, function (DeliverReceiptCreatedWebhook $job) use ($receipt) {
+        return $job->receiptId === $receipt->id
+            && $job->event === 'receipt.updated';
+    });
+});
+
+test('it batches partial refunds for receipt items into one post-commit webhook', function () {
+    $receipt = createWebhookReceipt();
+    $firstItem = createWebhookReceiptItem($receipt->id, '01JWEBHOOKITEM0000000000001');
+    $secondItem = createWebhookReceiptItem($receipt->id, '01JWEBHOOKITEM0000000000002');
+
+    config(['services.receipt_webhook.enabled' => true]);
+    Queue::fake();
+
+    DB::transaction(function () use ($firstItem, $secondItem) {
+        $firstItem->update(['is_refunded' => true, 'total_refunded' => '2.00']);
+        $secondItem->update(['is_refunded' => true, 'total_refunded' => '2.00']);
+
+        Queue::assertNothingPushed();
+    });
+
+    Queue::assertPushed(DeliverReceiptCreatedWebhook::class, 1);
+    Queue::assertPushed(DeliverReceiptCreatedWebhook::class, function (DeliverReceiptCreatedWebhook $job) use ($receipt, $firstItem, $secondItem) {
+        return $job->receiptId === $receipt->id
+            && $job->event === 'receipt.item_refunded'
+            && $job->affectedReceiptItemIds === [$firstItem->id, $secondItem->id];
+    });
+});
+
+test('it discards lifecycle webhooks from a rolled-back transaction', function () {
+    config(['services.receipt_webhook.enabled' => true]);
+    Queue::fake();
+
+    try {
+        DB::transaction(function () {
+            createWebhookReceipt(['id' => '01JWEBHOOKROLLEDBACK00000001']);
+
+            throw new RuntimeException('rollback');
+        });
+    } catch (RuntimeException) {
+    }
+
+    Queue::assertNothingPushed();
+
+    DB::transaction(fn () => createWebhookReceipt(['id' => '01JWEBHOOKCOMMITTED000000001']));
+
+    Queue::assertPushed(DeliverReceiptCreatedWebhook::class, 1);
+});
+
 test('it throws for an unsuccessful response so the queue retries the delivery', function () {
     $receipt = createWebhookReceipt();
 
@@ -204,14 +311,14 @@ test('it throws for an unsuccessful response so the queue retries the delivery',
         ->toThrow(RuntimeException::class, 'Receipt webhook endpoint returned HTTP 503.');
 });
 
-function createWebhookReceipt(): Receipt
+function createWebhookReceipt(array $overrides = []): Receipt
 {
     DB::table('outlets')->updateOrInsert(
         ['id' => '01JWEBHOOKOUTLET000000000001'],
         ['name' => 'MTS Test Outlet', 'created_at' => now(), 'updated_at' => now()],
     );
 
-    return Receipt::create([
+    return Receipt::create(array_replace([
         'id' => '01JWEBHOOKRECEIPT00000000001',
         'show_uuid' => 'INV001-000220',
         'outlet_id' => '01JWEBHOOKOUTLET000000000001',
@@ -235,5 +342,21 @@ function createWebhookReceipt(): Receipt
         'open_order_name' => 'Order - 16:12',
         'running_number' => '71',
         'remarks' => '',
+    ], $overrides));
+}
+
+function createWebhookReceiptItem(string $receiptId, string $id): ReceiptItem
+{
+    return ReceiptItem::create([
+        'id' => $id,
+        'receipt_id' => $receiptId,
+        'name' => 'Teh',
+        'price' => '2.00',
+        'quantity' => '1.000',
+        'gross_amount' => '2.00',
+        'net_sale' => '2.00',
+        'is_refunded' => false,
+        'total_refunded' => '0.00',
+        'sold_by' => '1',
     ]);
 }
