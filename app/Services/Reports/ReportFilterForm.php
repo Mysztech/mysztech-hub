@@ -3,6 +3,7 @@
 namespace App\Services\Reports;
 
 use App\Enums\ReportTypeEnum;
+use App\Enums\TransactionTypeEnum;
 use App\Models\Category;
 use App\Models\Customer;
 use App\Models\OrderOption;
@@ -240,7 +241,7 @@ class ReportFilterForm
         return [
             Select::make('type')
                 ->label('Transaction type')
-                ->options(['in' => 'Stock In', 'out' => 'Stock Out', 'adjustment' => 'Stock Adjustment'])
+                ->options(TransactionTypeEnum::toArray())
                 ->native(false)
                 ->placeholder('All types'),
 

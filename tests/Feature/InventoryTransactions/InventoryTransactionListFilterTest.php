@@ -1,0 +1,137 @@
+<?php
+
+use App\Enums\PermissionEnum;
+use App\Enums\TransactionTypeEnum;
+use App\Filament\Customer\Resources\InventoryTransactions\Pages\ListInventoryTransactions;
+use App\Models\InventoryTransaction;
+use App\Models\User;
+use Filament\Facades\Filament;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+use Spatie\Permission\Models\Permission;
+
+/*
+ * The list page's type filter used to offer 'in'/'out'/'adjustment' options while
+ * inventory_transactions.type only ever stores TransactionTypeEnum's '1'/'2'/'3', so filtering by
+ * Stock Out (or Adjustment) always came back empty. The filter now builds its options from the enum.
+ *
+ * Runs on a throwaway SQLite schema, and skips when the real tables exist so it never touches a
+ * migrated database.
+ */
+
+beforeEach(function () {
+    if (DB::getDriverName() !== 'sqlite' || Schema::hasTable('inventory_transactions')) {
+        $this->markTestSkipped('Needs an empty SQLite database.');
+    }
+
+    (require database_path('migrations/2024_05_21_181138_create_permission_tables.php'))->up();
+
+    Schema::create('users', function (Blueprint $table) {
+        $table->id();
+        $table->string('name')->nullable();
+        $table->string('email')->nullable();
+        $table->string('password')->nullable();
+        $table->timestamps();
+    });
+    Schema::create('staff', function (Blueprint $table) {
+        $table->string('id')->primary();
+        $table->unsignedBigInteger('user_id')->nullable();
+        $table->string('company_id')->nullable();
+        $table->timestamps();
+    });
+    Schema::create('outlets', function (Blueprint $table) {
+        $table->string('id')->primary();
+        $table->string('name')->nullable();
+        $table->timestamps();
+    });
+    Schema::create('suppliers', function (Blueprint $table) {
+        $table->string('id')->primary();
+        $table->string('name')->nullable();
+        $table->timestamps();
+    });
+    Schema::create('inventories', function (Blueprint $table) {
+        $table->string('id')->primary();
+        $table->string('name')->nullable();
+        $table->string('barcode')->nullable();
+        $table->timestamps();
+    });
+    Schema::create('inventory_transactions', function (Blueprint $table) {
+        $table->string('id')->primary();
+        $table->string('inventory_id')->nullable();
+        $table->string('outlet_id')->nullable();
+        $table->string('supplier_id')->nullable();
+        $table->string('performed_by_id')->nullable();
+        $table->string('name')->nullable();
+        $table->string('type')->nullable();
+        $table->string('reason')->nullable();
+        $table->decimal('quantity', 16, 3)->nullable();
+        $table->decimal('counted_quantity', 16, 3)->nullable();
+        $table->decimal('difference_quantity', 16, 3)->nullable();
+        $table->decimal('unit_cost', 16, 4)->nullable();
+        $table->decimal('total_cost', 16, 4)->nullable();
+        $table->decimal('stock_after', 16, 3)->nullable();
+        $table->timestamp('performed_at')->nullable();
+        $table->text('notes')->nullable();
+        $table->timestamps();
+    });
+
+    $this->user = User::forceCreate(['name' => 'Manager', 'email' => 'manager@example.test', 'password' => 'x']);
+
+    foreach ([PermissionEnum::AccessBackOffice()->value, PermissionEnum::ManageInventory()->value] as $permission) {
+        Permission::create(['name' => $permission, 'guard_name' => 'web']);
+    }
+    $this->user->givePermissionTo([PermissionEnum::AccessBackOffice()->value, PermissionEnum::ManageInventory()->value]);
+
+    Filament::setCurrentPanel(Filament::getPanel('customer'));
+    auth()->setUser($this->user);
+});
+
+afterEach(function () {
+    auth()->forgetGuards();
+    Schema::dropAllTables();
+});
+
+function makeListedInventoryTransaction(TransactionTypeEnum $type, string $name): InventoryTransaction
+{
+    return InventoryTransaction::forceCreate([
+        'id' => (string) Str::ulid(),
+        'name' => $name,
+        'type' => $type,
+        'quantity' => 10,
+        'stock_after' => 10,
+        'performed_at' => now(),
+    ]);
+}
+
+it('offers the transaction type enum values as the list page type filter options', function () {
+    $filter = Livewire::test(ListInventoryTransactions::class)->instance()->getTable()->getFilter('type');
+
+    expect($filter)->not->toBeNull()
+        ->and($filter->getOptions())->toBe(TransactionTypeEnum::toArray())
+        ->and($filter->getOptions())->not->toHaveKey('in')
+        ->and($filter->getOptions())->not->toHaveKey('out')
+        ->and($filter->getOptions())->not->toHaveKey('adjustment');
+});
+
+it('filters inventory transactions by Stock In, Stock Out and Adjustment using the enum values', function () {
+    $stockIn = makeListedInventoryTransaction(TransactionTypeEnum::In(), 'Stock In Row');
+    $stockOut = makeListedInventoryTransaction(TransactionTypeEnum::Out(), 'Stock Out Row');
+    $adjustment = makeListedInventoryTransaction(TransactionTypeEnum::Adjustment(), 'Adjustment Row');
+
+    Livewire::test(ListInventoryTransactions::class)
+        ->assertCountTableRecords(3)
+        ->filterTable('type', TransactionTypeEnum::Out()->value)
+        ->assertCanSeeTableRecords([$stockOut])
+        ->assertCanNotSeeTableRecords([$stockIn, $adjustment])
+        ->filterTable('type', TransactionTypeEnum::In()->value)
+        ->assertCanSeeTableRecords([$stockIn])
+        ->assertCanNotSeeTableRecords([$stockOut, $adjustment])
+        ->filterTable('type', TransactionTypeEnum::Adjustment()->value)
+        ->assertCanSeeTableRecords([$adjustment])
+        ->assertCanNotSeeTableRecords([$stockIn, $stockOut])
+        ->removeTableFilters()
+        ->assertCountTableRecords(3);
+});
