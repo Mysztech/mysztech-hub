@@ -40,4 +40,14 @@ final class TransactionTypeEnum extends Enum
             'Adjustment' => 'Stock Adjustment',
         ];
     }
+
+    public static function toArray(): array
+    {
+        $array = [];
+        foreach (self::cases() as $case) {
+            $array[$case->value] = $case->label;
+        }
+
+        return $array;
+    }
 }

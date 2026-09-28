@@ -201,11 +201,7 @@ class InventoryTransactionResource extends Resource
             ->filters([
                 SelectFilter::make('type')
                     ->native(false)
-                    ->options([
-                        'in' => 'Stock In',
-                        'out' => 'Stock Out',
-                        'adjustment' => 'Stock Adjustment',
-                    ])
+                    ->options(TransactionTypeEnum::toArray())
                     ->label('Transaction Type'),
 
                 SelectFilter::make('reason')
