@@ -162,6 +162,25 @@ class CompanyResource extends Resource
                             ->default(true)
                             ->visibleOn('edit')
                             ->columnSpanFull(),
+
+                        Section::make('POS & Outlet Limits')
+                            ->description('Leave a limit empty to allow unlimited records for this company.')
+                            ->visible(fn (): bool => auth('admin')->user()?->isAdmin() ?? false)
+                            ->schema([
+                                TextInput::make('outlet_limit')
+                                    ->label('Outlet Limit')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->placeholder('Unlimited')
+                                    ->helperText('Maximum outlets this company can create. Use 0 to prevent new outlets.'),
+
+                                TextInput::make('pos_device_limit')
+                                    ->label('POS Device Limit')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->placeholder('Unlimited')
+                                    ->helperText('Maximum POS devices across every outlet. Use 0 to prevent new devices.'),
+                            ]),
                     ]),
 
                 Section::make('Login Details')
@@ -215,6 +234,16 @@ class CompanyResource extends Resource
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('name')->wrap()->sortable()->searchable(),
+                TextColumn::make('outlet_capacity')
+                    ->label('Outlets')
+                    ->badge()
+                    ->state(fn (Company $record): string => $record->outlets_count.' / '.($record->outlet_limit ?? 'Unlimited'))
+                    ->color(fn (Company $record): string => $record->outlet_limit !== null && $record->outlets_count > $record->outlet_limit ? 'danger' : 'gray'),
+                TextColumn::make('pos_device_capacity')
+                    ->label('POS Devices')
+                    ->badge()
+                    ->state(fn (Company $record): string => $record->pos_devices_count.' / '.($record->pos_device_limit ?? 'Unlimited'))
+                    ->color(fn (Company $record): string => $record->pos_device_limit !== null && $record->pos_devices_count > $record->pos_device_limit ? 'danger' : 'gray'),
                 TextColumn::make('license_key')
                     // ->formatStateUsing(fn(string $state) => explode('-', $state)[0] . '-XXXXX-XXXXX-' . explode('-', $state)[3])
                     ->copyable()->searchable(),
@@ -364,6 +393,11 @@ class CompanyResource extends Resource
             'create' => CreateCompany::route('/create'),
             'edit' => EditCompany::route('/{record}/edit'),
         ];
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->withCount(['outlets', 'posDevices']);
     }
 
     public static function getRelations(): array

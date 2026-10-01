@@ -37,6 +37,15 @@ class CreateCompany extends CreateRecord
         $companyData['world_country_id'] = $data['world_country_id'];
         $companyData['license_key'] = $data['license_key'];
         $companyData['registered_by'] = auth()->id(); // Record the admin who creates this company
+
+        if (auth('admin')->user()?->isAdmin()) {
+            foreach (['outlet_limit', 'pos_device_limit'] as $field) {
+                if (array_key_exists($field, $data)) {
+                    $companyData[$field] = $data[$field];
+                }
+            }
+        }
+
         $record = Company::create($companyData);
 
         $record->save();
