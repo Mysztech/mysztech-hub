@@ -24,7 +24,11 @@ class InventoryTransactionExporter extends Exporter
         $filterData ??= [];
 
         return $query
-            ->when(filled($filterData['type'] ?? null), fn (Builder $query) => $query->where('type', $filterData['type']))
+            // The "type" option keys are numeric strings ('1'/'2'/'3'); Livewire's form state
+            // serializes numeric-looking select values as integers, and inventory_transactions.type
+            // is a Postgres varchar, so an uncast int here throws "operator does not exist:
+            // character varying = integer" (mirrors the ReceiptStatusEnum string-cast pattern).
+            ->when(filled($filterData['type'] ?? null), fn (Builder $query) => $query->where('type', (string) $filterData['type']))
             ->when(filled($filterData['reason'] ?? null), fn (Builder $query) => $query->where('reason', $filterData['reason']))
             ->when(filled($filterData['outlet_ids'] ?? null), fn (Builder $query) => $query->whereIn('outlet_id', $filterData['outlet_ids']))
             ->when(filled($filterData['supplier_ids'] ?? null), fn (Builder $query) => $query->whereIn('supplier_id', $filterData['supplier_ids']))
