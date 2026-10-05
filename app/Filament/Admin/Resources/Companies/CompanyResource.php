@@ -165,7 +165,9 @@ class CompanyResource extends Resource
 
                         Section::make('POS & Outlet Limits')
                             ->description('Leave a limit empty to allow unlimited records for this company.')
-                            ->visible(fn (): bool => auth('admin')->user()?->isAdmin() ?? false)
+                            // Resellers are scoped to companies they registered, so they may
+                            // manage the capacity limits for only those companies.
+                            ->visible(fn (): bool => auth('admin')->check())
                             ->schema([
                                 TextInput::make('outlet_limit')
                                     ->label('Outlet Limit')
