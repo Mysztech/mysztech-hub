@@ -29,16 +29,4 @@ class RoleGroupObserver
         });
     }
 
-    /**
-     * Handle the RoleGroup "deleting" event.
-     * Delete all related relationships before the role group is deleted.
-     */
-    public function deleting(RoleGroup $roleGroup): void
-    {
-        //     // Delete all staff members assigned to this role group
-        //     $roleGroup->staffs()->delete();
-
-        // Detach outlets relationship
-        $roleGroup->outlets()->detach();
-    }
 }
