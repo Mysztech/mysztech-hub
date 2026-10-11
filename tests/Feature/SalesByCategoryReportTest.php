@@ -165,3 +165,24 @@ test('the export of the category report leaves cancelled receipts out too', func
 
     expect(salesByCategoryTotals($exported))->toBe($expected);
 });
+
+test('categories are listed by highest gross sales first, with no-sales categories last', function () use ($period) {
+    DB::table('categories')->insert([
+        ['id' => 'cat-none', 'name' => 'No sales', 'created_at' => now(), 'updated_at' => now()],
+        ['id' => 'cat-low', 'name' => 'Low', 'created_at' => now(), 'updated_at' => now()],
+        ['id' => 'cat-top', 'name' => 'Top', 'created_at' => now(), 'updated_at' => now()],
+        ['id' => 'cat-mid', 'name' => 'Mid', 'created_at' => now(), 'updated_at' => now()],
+    ]);
+    DB::table('receipts')->insert([
+        salesByCategoryReceipt('receipt-normal', ReceiptStatusEnum::Normal()->value),
+    ]);
+    DB::table('receipt_items')->insert([
+        salesByCategoryLine('line-low', 'receipt-normal', 'cat-low', 5),
+        salesByCategoryLine('line-top', 'receipt-normal', 'cat-top', 300),
+        salesByCategoryLine('line-mid-1', 'receipt-normal', 'cat-mid', 40),
+        salesByCategoryLine('line-mid-2', 'receipt-normal', 'cat-mid', 60),
+    ]);
+
+    expect(SalesByCategory::generateQuery($period)->pluck('id')->all())
+        ->toBe(['cat-top', 'cat-mid', 'cat-low', 'cat-none']);
+});
