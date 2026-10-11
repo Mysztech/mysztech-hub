@@ -3,6 +3,7 @@
 namespace App\Filament\Customer\Pages;
 
 use App\Enums\PermissionEnum;
+use App\Enums\ReceiptStatusEnum;
 use App\Models\Category;
 use App\Traits\HasDashboardFilter;
 use Carbon\Carbon;
@@ -79,6 +80,10 @@ class SalesByCategory extends Page implements HasForms, HasTable
 
         // Build a base receipt query with common filters
         $baseReceiptItemQuery = function ($query) use ($filterData, $startDate, $endDate) {
+            // A cancelled receipt keeps its items, so they must be left out here
+            // or they keep counting towards the category totals.
+            SalesByItem::excludeCancelledReceipts($query);
+
             $query->whereBetween('created_at', [$startDate, $endDate]);
 
             // Apply time filters if set
@@ -163,7 +168,9 @@ class SalesByCategory extends Page implements HasForms, HasTable
         // Apply outlet filter to category
         if (isset($filterData['filterOutlet']) && ! empty($filterData['filterOutlet'])) {
             $outletIds = is_array($filterData['filterOutlet']) ? array_values($filterData['filterOutlet']) : [$filterData['filterOutlet']];
-            $query->whereHas('receiptItems', fn ($q) => $q->whereHas('receipt', fn ($q) => $q->whereIn('outlet_id', $outletIds)));
+            $query->whereHas('receiptItems', fn ($q) => $q->whereHas('receipt', fn ($q) => $q
+                ->whereIn('outlet_id', $outletIds)
+                ->where('receipt_status', '!=', (string) ReceiptStatusEnum::Cancelled()->value)));
         }
 
         return $query->orderByDesc('gross_sale_amount');
