@@ -173,7 +173,11 @@ class SalesByCategory extends Page implements HasForms, HasTable
                 ->where('receipt_status', '!=', (string) ReceiptStatusEnum::Cancelled()->value)));
         }
 
-        return $query->orderByDesc('gross_sale_amount');
+        // Top-selling category first. A category with no sales in the period has a
+        // NULL sum, which PostgreSQL sorts above every number on DESC, so push it last.
+        return $query
+            ->orderByRaw('gross_sale_amount DESC NULLS LAST')
+            ->orderBy('name');
     }
 
     private function queryData()
