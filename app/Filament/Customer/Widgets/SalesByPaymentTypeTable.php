@@ -5,13 +5,13 @@ namespace App\Filament\Customer\Widgets;
 use App\Enums\ReceiptStatusEnum;
 use App\Models\PaymentType;
 use App\Models\Receipt;
+use App\Support\HourWindow;
 use Carbon\Carbon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\TableWidget as BaseWidget;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\DB;
 
 class SalesByPaymentTypeTable extends BaseWidget
 {
@@ -41,19 +41,14 @@ class SalesByPaymentTypeTable extends BaseWidget
         }
 
         // Build a base receipt query with common filters
-        $baseReceiptQuery = Receipt::query()
-            ->whereBetween('created_at', [$startDate, $endDate]);
-
-        // Apply time filters if set
-        if (! empty($filterData['filterFromHour'])) {
-            $fromTime = Carbon::parse($filterData['filterFromHour'])->format('H:i:s');
-            $baseReceiptQuery->whereRaw('created_at::time >= ?', [$fromTime]);
-        }
-
-        if (! empty($filterData['filterToHour'])) {
-            $toTime = Carbon::parse($filterData['filterToHour'])->format('H:i:s');
-            $baseReceiptQuery->whereRaw('created_at::time <= ?', [$toTime]);
-        }
+        $baseReceiptQuery = HourWindow::apply(
+            Receipt::query(),
+            'created_at',
+            $startDate,
+            $endDate,
+            $filterData['filterFromHour'] ?? null,
+            $filterData['filterToHour'] ?? null,
+        );
 
         // Apply staff filter if set
         if (isset($filterData['filterStaff']) && ! empty($filterData['filterStaff'])) {
@@ -117,7 +112,7 @@ class SalesByPaymentTypeTable extends BaseWidget
             $isRefunded = $receipt->receipt_status == ReceiptStatusEnum::Refunded()->value;
 
             // Handle split payments
-            if ($receipt->payment_type === 'Split Payment' && !empty($receipt->split_amount)) {
+            if ($receipt->payment_type === 'Split Payment' && ! empty($receipt->split_amount)) {
                 $splitData = is_string($receipt->split_amount)
                     ? json_decode($receipt->split_amount, true)
                     : $receipt->split_amount;
@@ -127,7 +122,7 @@ class SalesByPaymentTypeTable extends BaseWidget
                         $paymentTypeName = $payment['payment_type'] ?? 'Unknown';
                         $amount = $payment['amount'] ?? 0;
 
-                        if (!isset($paymentData[$paymentTypeName])) {
+                        if (! isset($paymentData[$paymentTypeName])) {
                             $paymentData[$paymentTypeName] = [
                                 'name' => $paymentTypeName,
                                 'payment_transactions' => 0,
@@ -152,7 +147,7 @@ class SalesByPaymentTypeTable extends BaseWidget
                 // Handle regular (non-split) payments
                 $paymentTypeName = $receipt->payment_type ?? 'Unknown';
 
-                if (!isset($paymentData[$paymentTypeName])) {
+                if (! isset($paymentData[$paymentTypeName])) {
                     $paymentData[$paymentTypeName] = [
                         'name' => $paymentTypeName,
                         'payment_transactions' => 0,
@@ -188,7 +183,7 @@ class SalesByPaymentTypeTable extends BaseWidget
             ->poll('10s')
             ->emptyStateHeading('No transactions yet.')
             ->paginated(false)
-            ->records(fn() => self::generateQuery($filterData))
+            ->records(fn () => self::generateQuery($filterData))
             ->columns([
                 TextColumn::make('name')
                     ->label('Payment type')

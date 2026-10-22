@@ -5,6 +5,7 @@ namespace App\Filament\Customer\Widgets;
 use App\Enums\ReceiptStatusEnum;
 use App\Models\Receipt;
 use App\Models\Tax;
+use App\Support\HourWindow;
 use Carbon\Carbon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -59,29 +60,31 @@ class SalesByTaxTable extends BaseWidget
             ->selectRaw('COALESCE(SUM(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.payable_amount END), 0) as refund_amount', [$refundedStatus])
             ->selectRaw('COALESCE(SUM(DISTINCT CASE WHEN receipts.receipt_status = ? THEN receipts.net_sale END), 0) as net_amount', [$normalStatus])
             ->selectRaw('COALESCE(SUM(CASE WHEN receipts.receipt_status = ? THEN tax_data.item_tax_amount ELSE 0 END), 0) as total_tax_amount', [$normalStatus])
-            ->when(isset($filterData['filterYear']) && ! empty($filterData['filterYear']), function ($query) use ($filterData) {
-                $year = (int) $filterData['filterYear'];
-                $startDate = Carbon::createFromDate($year, 1, 1)->startOfDay();
-                $endDate = Carbon::createFromDate($year, 12, 31)->endOfDay();
-                $query->whereBetween('receipts.created_at', [$startDate, $endDate]);
-            })
-            ->when(isset($filterData['filterPeriod']) && ! empty($filterData['filterPeriod']), function ($query) use ($filterData) {
-                [$start, $end] = explode(' - ', $filterData['filterPeriod']);
-                $startDate = Carbon::createFromFormat('d/m/Y', trim($start))->startOfDay();
-                $endDate = Carbon::createFromFormat('d/m/Y', trim($end))->endOfDay();
-                $query->whereBetween('receipts.created_at', [$startDate, $endDate]);
-            })
-            ->when(empty($filterData['filterYear']) && empty($filterData['filterPeriod']), function ($query) {
+            ->tap(function ($query) use ($filterData) {
                 // Default to today if no date filter is set
-                $query->whereBetween('receipts.created_at', [now()->startOfDay(), now()->endOfDay()]);
-            })
-            ->when(! empty($filterData['filterFromHour']), function ($query) use ($filterData) {
-                $fromTime = Carbon::parse($filterData['filterFromHour'])->format('H:i:s');
-                $query->whereRaw('receipts.created_at::time >= ?', [$fromTime]);
-            })
-            ->when(! empty($filterData['filterToHour']), function ($query) use ($filterData) {
-                $toTime = Carbon::parse($filterData['filterToHour'])->format('H:i:s');
-                $query->whereRaw('receipts.created_at::time <= ?', [$toTime]);
+                $startDate = now()->startOfDay();
+                $endDate = now()->endOfDay();
+
+                if (! empty($filterData['filterYear'])) {
+                    $year = (int) $filterData['filterYear'];
+                    $startDate = Carbon::createFromDate($year, 1, 1);
+                    $endDate = Carbon::createFromDate($year, 12, 31);
+                }
+
+                if (! empty($filterData['filterPeriod'])) {
+                    [$start, $end] = explode(' - ', $filterData['filterPeriod']);
+                    $startDate = Carbon::createFromFormat('d/m/Y', trim($start));
+                    $endDate = Carbon::createFromFormat('d/m/Y', trim($end));
+                }
+
+                HourWindow::apply(
+                    $query,
+                    'receipts.created_at',
+                    $startDate,
+                    $endDate,
+                    $filterData['filterFromHour'] ?? null,
+                    $filterData['filterToHour'] ?? null,
+                );
             })
             ->when(isset($filterData['filterStaff']) && ! empty($filterData['filterStaff']), function ($query) use ($filterData) {
                 $staffIds = array_values($filterData['filterStaff']);
@@ -119,7 +122,7 @@ class SalesByTaxTable extends BaseWidget
     {
         return $table
             ->heading('')
-            ->query($this->queryData())
+            ->query(fn () => $this->queryData())
             ->poll('10s')
             ->emptyStateHeading('No taxable sales yet.')
             ->defaultKeySort(false)

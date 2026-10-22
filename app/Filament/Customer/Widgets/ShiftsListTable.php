@@ -5,6 +5,7 @@ namespace App\Filament\Customer\Widgets;
 use App\Enums\ReceiptStatusEnum;
 use App\Models\Shift;
 use App\Services\CloseShiftService;
+use App\Support\HourWindow;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -42,18 +43,21 @@ class ShiftsListTable extends BaseWidget
                 $periodEnd = str_replace('/', '-', $period[1]);
             }
 
-            $query = $query->whereBetween('created_at', [Carbon::parse($periodStart)->startOfDay(), Carbon::parse($periodEnd)->endOfDay()]);
+            $windowStart = Carbon::parse($periodStart);
+            $windowEnd = Carbon::parse($periodEnd);
         } else {
-            $query = $query->whereYear('created_at', $year);
+            $windowStart = Carbon::createFromDate((int) $year, 1, 1);
+            $windowEnd = Carbon::createFromDate((int) $year, 12, 31);
         }
 
-        if (isset($filterData['filterFromHour'])) {
-            $query = $query->whereTime('created_at', '>=', $filterData['filterFromHour']);
-        }
-
-        if (isset($filterData['filterToHour'])) {
-            $query = $query->whereTime('created_at', '<=', $filterData['filterToHour']);
-        }
+        $query = HourWindow::apply(
+            $query,
+            'created_at',
+            $windowStart,
+            $windowEnd,
+            $filterData['filterFromHour'] ?? null,
+            $filterData['filterToHour'] ?? null,
+        );
 
         if (isset($filterData['filterOutlet']) && count($filterData['filterOutlet']) > 0) {
             $query = $query->whereIn('outlet_id', $filterData['filterOutlet']);
@@ -140,7 +144,7 @@ class ShiftsListTable extends BaseWidget
                             }),
                     ]),
             ])
-            ->query($this->queryData())
+            ->query(fn () => $this->queryData())
             // ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No shifts found')
             // ->poll('5s')

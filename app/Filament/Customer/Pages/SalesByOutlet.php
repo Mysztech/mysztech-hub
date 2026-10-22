@@ -6,6 +6,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\ReceiptStatusEnum;
 use App\Models\Outlet;
 use App\Models\Receipt;
+use App\Support\HourWindow;
 use App\Traits\HasDashboardFilter;
 use Carbon\Carbon;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -79,16 +80,14 @@ class SalesByOutlet extends Page implements HasForms, HasTable
 
         // Aggregate the filtered receipts once, rather than running an aggregate
         // subquery for every outlet and every displayed total.
-        $receiptTotals = Receipt::query()
-            ->whereBetween('created_at', [$startDate, $endDate]);
-
-        if (! empty($filterData['filterFromHour'])) {
-            $receiptTotals->whereRaw('created_at::time >= ?', [Carbon::parse($filterData['filterFromHour'])->format('H:i:s')]);
-        }
-
-        if (! empty($filterData['filterToHour'])) {
-            $receiptTotals->whereRaw('created_at::time <= ?', [Carbon::parse($filterData['filterToHour'])->format('H:i:s')]);
-        }
+        $receiptTotals = HourWindow::apply(
+            Receipt::query(),
+            'created_at',
+            $startDate,
+            $endDate,
+            $filterData['filterFromHour'] ?? null,
+            $filterData['filterToHour'] ?? null,
+        );
 
         if ($ids = self::normalizeIds($filterData['filterStaff'] ?? null)) {
             $receiptTotals->whereIn('staff_id', $ids);
