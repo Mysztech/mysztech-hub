@@ -38,7 +38,9 @@ class CreateCompany extends CreateRecord
         $companyData['license_key'] = $data['license_key'];
         $companyData['registered_by'] = auth()->id(); // Record the admin who creates this company
 
-        if (auth('admin')->user()?->isAdmin()) {
+        // Resellers may configure limits for companies they register. The admin
+        // company scope prevents them from managing another reseller's companies.
+        if (auth('admin')->check()) {
             foreach (['outlet_limit', 'pos_device_limit'] as $field) {
                 if (array_key_exists($field, $data)) {
                     $companyData[$field] = $data[$field];
