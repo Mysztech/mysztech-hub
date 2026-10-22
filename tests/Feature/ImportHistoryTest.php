@@ -132,13 +132,13 @@ it('does not queue a broadcast for changes made while sync is suppressed', funct
     DB::beginTransaction();
 
     try {
-        DataChangeEventService::withoutSync(fn () => $dispatch->invoke($provider, $item, 'created'));
+        DataChangeEventService::withoutSync(fn () => $dispatch->invoke(null, $item, 'created'));
 
         expect($pending->getValue())->toBe([])
             ->and($registered->getValue())->toBeFalse();
 
         // Not suppressed: the same change is queued for broadcast after commit.
-        $dispatch->invoke($provider, $item, 'created');
+        $dispatch->invoke(null, $item, 'created');
 
         expect($pending->getValue())->toHaveCount(1);
     } finally {

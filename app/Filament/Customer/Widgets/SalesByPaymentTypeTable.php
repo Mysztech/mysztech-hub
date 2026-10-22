@@ -62,6 +62,7 @@ class SalesByPaymentTypeTable extends BaseWidget
         }
 
         // Apply outlet filter if set
+        $outletIds = [];
         if (isset($filterData['filterOutlet']) && ! empty($filterData['filterOutlet'])) {
             $outletIds = is_array($filterData['filterOutlet']) ? array_values($filterData['filterOutlet']) : [$filterData['filterOutlet']];
             $baseReceiptQuery->whereIn('outlet_id', $outletIds);
@@ -91,6 +92,25 @@ class SalesByPaymentTypeTable extends BaseWidget
         $receipts = $baseReceiptQuery->get();
 
         $paymentData = [];
+
+        // Start with every payment type set up for the outlets in view, so types
+        // with no sales in the period still show with zero totals
+        $paymentTypeQuery = PaymentType::query();
+
+        if (! empty($outletIds)) {
+            $paymentTypeQuery->whereHas('outlets', fn (Builder $q) => $q->whereIn('outlets.id', $outletIds));
+        }
+
+        foreach ($paymentTypeQuery->pluck('name')->unique() as $paymentTypeName) {
+            $paymentData[$paymentTypeName] = [
+                'name' => $paymentTypeName,
+                'payment_transactions' => 0,
+                'payment_amount' => 0,
+                'refund_transactions' => 0,
+                'refund_amount' => 0,
+                'net_amount' => 0,
+            ];
+        }
 
         foreach ($receipts as $receipt) {
             $isNormal = $receipt->receipt_status == ReceiptStatusEnum::Normal()->value;

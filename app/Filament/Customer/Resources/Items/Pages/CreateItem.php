@@ -4,6 +4,7 @@ namespace App\Filament\Customer\Resources\Items\Pages;
 
 use App\Filament\Customer\Resources\Items\ItemResource;
 use App\Models\Inventory;
+use App\Services\ItemOutletPriceService;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,10 @@ class CreateItem extends CreateRecord
     protected static string $resource = ItemResource::class;
 
     protected ?array $modifiersConfig = null;
+
+    protected mixed $lowStockThreshold = null;
+
+    protected array $outletPriceOverrides = [];
 
     protected function getHeaderActions(): array
     {
@@ -40,6 +45,22 @@ class CreateItem extends CreateRecord
         $this->modifiersConfig = $data['modifiers_config'] ?? [];
         unset($data['modifiers_config']);
 
+        // low_stock_threshold lives on the inventory_outlet pivot, not on the item
+        $this->lowStockThreshold = $data['low_stock_threshold'] ?? null;
+        unset($data['low_stock_threshold']);
+
+        $this->outletPriceOverrides = $data['outlet_price_overrides'] ?? [];
+        unset($data['outlet_price_overrides']);
+
+        app(ItemOutletPriceService::class)->validateStrict(
+            (bool) ($data['outlet_pricing_enabled'] ?? false),
+            $data['outlet_options'] ?? [],
+            (bool) ($data['variants_enabled'] ?? false)
+                ? collect($data['variant_option_json'] ?? [])->pluck('id')->filter()->map(fn ($id) => (string) $id)->all()
+                : [''],
+            $this->outletPriceOverrides,
+        );
+
         return $data;
     }
 
@@ -62,45 +83,39 @@ class CreateItem extends CreateRecord
 
         $trackingEnabled = $item->tracking_enabled ?? false;
 
-        // Only create inventory if tracking is enabled
-        if (!$trackingEnabled) {
-            return;
-        }
-
         $staff = Auth::user()?->staff;
-
-        if (!$staff?->company_id) {
-            return;
-        }
 
         // Get selected outlets
         $outletIds = $item->outlets()->pluck('outlets.id')->toArray();
 
-        if (empty($outletIds)) {
-            return;
-        }
+        // Inventory is optional, while outlet pricing applies to every item.
+        if ($trackingEnabled && $staff?->company_id && ! empty($outletIds)) {
+            $hasVariants = !empty($item->variant_option_json);
 
-        // Check if item has variants
-        $hasVariants = !empty($item->variant_option_json);
+            DB::transaction(function () use ($item, $outletIds, $hasVariants, $staff) {
 
-        DB::transaction(function () use ($item, $outletIds, $hasVariants, $staff) {
+                if ($hasVariants) {
+                    $newVariantOptionJson = [];
 
-            if ($hasVariants) {
-                $newVariantOptionJson = [];
+                    foreach ($item->variant_option_json as $variant) {
+                        $inventory = Inventory::createFromItem($item, $outletIds, $variant, $staff);
+                        $variant['inventory_id'] = $inventory->id;
+                        $newVariantOptionJson[] = $variant;
+                    }
 
-                foreach ($item->variant_option_json as $variant) {
-                    $inventory = Inventory::createFromItem($item, $outletIds, $variant, $staff);
-                    $variant['inventory_id'] = $inventory->id;
-                    $newVariantOptionJson[] = $variant;
+                    $item->variant_option_json = $newVariantOptionJson;
+                    $item->save();
+                } else {
+                    $inventory = Inventory::createFromItem($item, $outletIds, null, $staff);
+                    $item->inventory_id = $inventory->id;
+                    $item->save();
                 }
 
-                $item->variant_option_json = $newVariantOptionJson;
-                $item->save();
-            } else {
-                $inventory = Inventory::createFromItem($item, $outletIds, null, $staff);
-                $item->inventory_id = $inventory->id;
-                $item->save();
-            }
-        });
+                // One threshold for the whole item, applied to every inventory outlet
+                $item->applyLowStockThreshold($this->lowStockThreshold);
+            });
+        }
+
+        app(ItemOutletPriceService::class)->sync($item, $this->outletPriceOverrides);
     }
 }

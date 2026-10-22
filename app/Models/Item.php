@@ -37,6 +37,7 @@ class Item extends Model
         'unit',
         'sku',
         'price',
+        'outlet_pricing_enabled',
         'cost',
         'item_representation_id',
         'required_modifier_num',
@@ -54,6 +55,7 @@ class Item extends Model
             'variant_option_json' => 'array',
             'variants_enabled' => 'boolean',
             'tracking_enabled' => 'boolean',
+            'outlet_pricing_enabled' => 'boolean',
         ];
     }
 
@@ -127,6 +129,16 @@ class Item extends Model
     public function outlets(): BelongsToMany
     {
         return $this->belongsToMany(Outlet::class)->using(ItemOutlet::class)->withTimestamps(); // ->withPivot(['id'])
+    }
+
+    /**
+     * Explicit selling-price overrides keyed by outlet and (when applicable)
+     * the item's stable variant option id. When outlet pricing is disabled,
+     * the global price remains the active price; when enabled, rows are required.
+     */
+    public function outletPrices(): HasMany
+    {
+        return $this->hasMany(ItemOutletPrice::class);
     }
 
     public function discounts(): BelongsToMany
@@ -320,6 +332,72 @@ class Item extends Model
         if (! empty($inventoryIds)) {
             Inventory::whereIn('id', $inventoryIds)->update(['is_enabled' => false]);
         }
+    }
+
+    /**
+     * Every inventory outlet row of this item's own (non variant) inventory.
+     */
+    public function inventoryOutlets(): HasMany
+    {
+        return $this->hasMany(InventoryOutlet::class, 'inventory_id', 'inventory_id');
+    }
+
+    /**
+     * Every inventory id linked to this item, item level and variant level.
+     *
+     * @return array<int, string>
+     */
+    public function allInventoryIds(): array
+    {
+        $inventoryIds = array_column($this->variant_option_json ?? [], 'inventory_id');
+
+        if ($this->inventory_id) {
+            $inventoryIds[] = $this->inventory_id;
+        }
+
+        return array_values(array_unique(array_filter($inventoryIds)));
+    }
+
+    /**
+     * The low stock threshold currently stored on this item's inventory outlets.
+     * The value is shared by every outlet, so the first one found is returned.
+     */
+    public function getLowStockThreshold(): ?float
+    {
+        $inventoryIds = $this->allInventoryIds();
+
+        if (empty($inventoryIds)) {
+            return null;
+        }
+
+        $threshold = InventoryOutlet::whereIn('inventory_id', $inventoryIds)
+            ->whereNotNull('low_stock_threshold')
+            ->value('low_stock_threshold');
+
+        return $threshold === null ? null : (float) $threshold;
+    }
+
+    /**
+     * Apply a single low stock threshold to every inventory outlet of this item.
+     * The column stays on the inventory_outlet pivot, the form just edits them all at once.
+     */
+    public function applyLowStockThreshold(mixed $threshold): void
+    {
+        $inventoryIds = $this->allInventoryIds();
+
+        if (empty($inventoryIds)) {
+            return;
+        }
+
+        // Saved one model at a time on purpose: a builder update() would skip
+        // InventoryOutletObserver (and the tracked-model sync behind it), so the
+        // new threshold would never reach the POS devices.
+        InventoryOutlet::whereIn('inventory_id', $inventoryIds)
+            ->get()
+            ->each(function (InventoryOutlet $inventoryOutlet) use ($threshold) {
+                $inventoryOutlet->low_stock_threshold = $threshold ?? 0;
+                $inventoryOutlet->save();
+            });
     }
 
     /**

@@ -76,7 +76,7 @@ class OutletRestoreService
                         'error' => $e->getPrevious()?->getMessage() ?? $e->getMessage(),
                     ]);
 
-                    $skipped[] = 'POS device "' . $deletedPosDevice->value('name') . '"';
+                    $skipped[] = 'POS device "'.$deletedPosDevice->value('name').'"';
                 }
             }
 
@@ -100,7 +100,7 @@ class OutletRestoreService
             }
 
             foreach ($skippedRelationships as $table => $count) {
-                $skipped[] = $count . ' link(s) in "' . $table . '" (the linked record may have been deleted since)';
+                $skipped[] = $count.' link(s) in "'.$table.'" (the linked record may have been deleted since)';
             }
 
             return [
@@ -119,8 +119,18 @@ class OutletRestoreService
 
         $companyId = $deletedOutlet->value('company_id');
 
-        if ($companyId && ! Company::withoutGlobalScopes()->whereKey($companyId)->exists()) {
-            throw new RuntimeException('The company this outlet belonged to no longer exists. Restore the company first.');
+        if ($companyId) {
+            $company = Company::withoutGlobalScopes()->find($companyId);
+
+            if (! $company) {
+                throw new RuntimeException('The company this outlet belonged to no longer exists. Restore the company first.');
+            }
+
+            app(CompanyCapacityService::class)->assertCanRestore(
+                $company,
+                outlets: 1,
+                posDevices: $this->deletedPosDevices($deletedOutlet)->count(),
+            );
         }
     }
 

@@ -2,14 +2,11 @@
 
 namespace App\Filament\Customer\Resources\PosDevices\Pages;
 
-use Filament\Actions\CreateAction;
-use Filament\Support\Enums\Width;
 use App\Filament\Customer\Resources\PosDevices\PosDeviceResource;
-use Filament\Actions;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Toggle;
+use App\Services\CompanyCapacityService;
+use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ListRecords;
+use Filament\Support\Enums\Width;
 
 class ListPosDevices extends ListRecords
 {
@@ -22,7 +19,23 @@ class ListPosDevices extends ListRecords
                 ->icon('heroicon-o-plus')
                 ->closeModalByClickingAway(false)
                 ->successNotificationTitle('Pos device created')
-                ->modalWidth(Width::Large),
+                ->modalWidth(Width::Large)
+                ->disabled(function (): bool {
+                    $company = auth()->user()?->staff?->company;
+
+                    return ! $company || app(CompanyCapacityService::class)->remainingPosDevices($company) === 0;
+                })
+                ->tooltip(function (): ?string {
+                    $company = auth()->user()?->staff?->company;
+
+                    if (! $company) {
+                        return 'No company is assigned to this account.';
+                    }
+
+                    $remaining = app(CompanyCapacityService::class)->remainingPosDevices($company);
+
+                    return $remaining === null ? null : "{$remaining} POS device slot(s) remaining.";
+                }),
         ];
     }
 }

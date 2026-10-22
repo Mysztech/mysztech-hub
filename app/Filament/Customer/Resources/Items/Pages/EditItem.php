@@ -4,6 +4,7 @@ namespace App\Filament\Customer\Resources\Items\Pages;
 
 use App\Filament\Customer\Resources\Items\ItemResource;
 use App\Models\Inventory;
+use App\Services\ItemOutletPriceService;
 use App\Support\DeletionImpact;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
@@ -20,6 +21,10 @@ class EditItem extends EditRecord
     public bool $originalVariantsEnabled = false;
 
     protected ?array $modifiersConfig = null;
+
+    protected mixed $lowStockThreshold = null;
+
+    protected array $outletPriceOverrides = [];
 
     protected function getHeaderActions(): array
     {
@@ -88,7 +93,20 @@ class EditItem extends EditRecord
 
     protected function mutateFormDataBeforeFill(array $data): array
     {
-        // No transformation needed - use variants_enabled directly
+        // low_stock_threshold is stored per inventory outlet, but edited as a single value
+        $data['low_stock_threshold'] = $this->record->getLowStockThreshold();
+        $data['outlet_price_overrides'] = $this->record->outletPrices()
+            ->orderBy('outlet_id')
+            ->orderBy('variant_key')
+            ->get(['outlet_id', 'variant_key', 'selling_price'])
+            ->map(fn ($price) => [
+                'outlet_id' => $price->outlet_id,
+                'variant_key' => $price->variant_key,
+                'selling_price' => $price->selling_price,
+            ])
+            ->all();
+
+        // No other transformation needed - use variants_enabled directly
         return $data;
     }
 
@@ -97,6 +115,22 @@ class EditItem extends EditRecord
         // Extract modifiers_config before saving (it's not a database column)
         $this->modifiersConfig = $data['modifiers_config'] ?? [];
         unset($data['modifiers_config']);
+
+        // low_stock_threshold lives on the inventory_outlet pivot, not on the item
+        $this->lowStockThreshold = $data['low_stock_threshold'] ?? null;
+        unset($data['low_stock_threshold']);
+
+        $this->outletPriceOverrides = $data['outlet_price_overrides'] ?? [];
+        unset($data['outlet_price_overrides']);
+
+        app(ItemOutletPriceService::class)->validateStrict(
+            (bool) ($data['outlet_pricing_enabled'] ?? false),
+            $data['outlet_options'] ?? $this->record->outlets()->pluck('outlets.id')->all(),
+            (bool) ($data['variants_enabled'] ?? false)
+                ? collect($data['variant_option_json'] ?? [])->pluck('id')->filter()->map(fn ($id) => (string) $id)->all()
+                : [''],
+            $this->outletPriceOverrides,
+        );
 
         return $data;
     }
@@ -132,6 +166,9 @@ class EditItem extends EditRecord
         if ($currentTrackingState) {
             // Handle inventory when tracking is enabled
             $item->enableTracking($this->originalVariantOptionJson);
+
+            // One threshold for the whole item, applied to every inventory outlet
+            $item->applyLowStockThreshold($this->lowStockThreshold);
 
             // Clean up orphaned inventories when switching modes
             if ($nowVariantsEnabled && ! $wasVariantsEnabled) {
@@ -170,5 +207,7 @@ class EditItem extends EditRecord
                     ->update(['is_enabled' => false]);
             }
         }
+
+        app(ItemOutletPriceService::class)->sync($item, $this->outletPriceOverrides);
     }
 }

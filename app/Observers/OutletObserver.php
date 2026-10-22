@@ -6,6 +6,7 @@ use App\Enums\PaymentTypeCategoryEnum;
 use App\Models\Outlet;
 use App\Models\PaymentType;
 use App\Models\Sale;
+use App\Services\CompanyCapacityService;
 use App\Services\DataChangeEventService;
 
 class OutletObserver
@@ -14,6 +15,10 @@ class OutletObserver
     {
         if (auth()->check() && ! auth()->user()->isAdmin()) {
             $outlet->company_id = auth()->user()->staff->company_id;
+        }
+
+        if ($outlet->company_id && $company = $outlet->company()->withoutGlobalScopes()->first()) {
+            app(CompanyCapacityService::class)->assertCanCreateOutlet($company);
         }
     }
 

@@ -28,12 +28,16 @@ class Company extends Model
         'registered_by',
         'locale',
         'realtime_sync_enabled',
+        'outlet_limit',
+        'pos_device_limit',
         'created_at',
         'updated_at',
     ];
 
     protected $casts = [
         'realtime_sync_enabled' => 'boolean',
+        'outlet_limit' => 'integer',
+        'pos_device_limit' => 'integer',
     ];
 
     public function registeredByAdmin(): BelongsTo
@@ -46,9 +50,9 @@ class Company extends Model
         return $this->hasMany(Outlet::class);
     }
 
-    public function onlineOrders(): HasMany
+    public function posDevices(): HasManyThrough
     {
-        return $this->hasMany(OnlineOrder::class);
+        return $this->hasManyThrough(PosDevice::class, Outlet::class);
     }
 
     public function staffs(): HasMany

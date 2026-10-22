@@ -61,6 +61,11 @@ class Outlet extends Model
         return $this->belongsToMany(Item::class)->using(ItemOutlet::class)->withTimestamps(); // ->withPivot(['id'])
     }
 
+    public function itemOutletPrices(): HasMany
+    {
+        return $this->hasMany(ItemOutletPrice::class);
+    }
+
     public function inventories(): BelongsToMany
     {
         return $this->belongsToMany(Inventory::class)->using(InventoryOutlet::class)
