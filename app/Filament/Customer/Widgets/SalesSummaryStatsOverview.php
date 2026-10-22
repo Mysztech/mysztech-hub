@@ -4,6 +4,7 @@ namespace App\Filament\Customer\Widgets;
 
 use App\Enums\ReceiptStatusEnum;
 use App\Models\Receipt;
+use App\Support\HourWindow;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -57,28 +58,33 @@ class SalesSummaryStatsOverview extends BaseWidget
     {
         $filters = $this->pageFilters ?? [];
 
+        $start = null;
+        $end = null;
+
         if ($includeDateFilters) {
             if (! empty($filters['filterPeriod'])) {
                 $period = explode(' - ', $filters['filterPeriod']);
                 if (count($period) >= 2) {
-                    $periodStart = str_replace('/', '-', $period[0]);
-                    $periodEnd = str_replace('/', '-', $period[1]);
-                    $query = $query->whereBetween('created_at', [Carbon::parse($periodStart)->startOfDay(), Carbon::parse($periodEnd)->endOfDay()]);
+                    $start = Carbon::parse(str_replace('/', '-', $period[0]));
+                    $end = Carbon::parse(str_replace('/', '-', $period[1]));
                 }
             }
 
             if (! empty($filters['filterYear'])) {
-                $query = $query->whereYear('created_at', $filters['filterYear']);
+                $start = Carbon::createFromDate((int) $filters['filterYear'], 1, 1);
+                $end = Carbon::createFromDate((int) $filters['filterYear'], 12, 31);
             }
         }
 
-        if ($includeHourFilters) {
-            if (! empty($filters['filterFromHour'])) {
-                $query = $query->whereTime('created_at', '>=', $filters['filterFromHour']);
-            }
-            if (! empty($filters['filterToHour'])) {
-                $query = $query->whereTime('created_at', '<=', $filters['filterToHour']);
-            }
+        if ($start || $includeHourFilters) {
+            $query = HourWindow::apply(
+                $query,
+                'created_at',
+                $start,
+                $end,
+                $includeHourFilters ? ($filters['filterFromHour'] ?? null) : null,
+                $includeHourFilters ? ($filters['filterToHour'] ?? null) : null,
+            );
         }
 
         if (! empty($filters['filterOutlet']) && is_array($filters['filterOutlet'])) {
@@ -157,19 +163,16 @@ class SalesSummaryStatsOverview extends BaseWidget
         $yesterdayRefunded = null;
 
         if ($isToday) {
-            $yesterdayQuery = Receipt::query()
-                ->whereBetween('created_at', [
-                    Carbon::now()->yesterday()->startOfDay(),
-                    Carbon::now()->yesterday()->endOfDay(),
-                ]);
+            $yesterdayQuery = HourWindow::apply(
+                Receipt::query(),
+                'created_at',
+                Carbon::now()->yesterday(),
+                Carbon::now()->yesterday(),
+                $filters['filterFromHour'] ?? null,
+                $filters['filterToHour'] ?? null,
+            );
 
-            // Apply time and location filters
-            if (! empty($filters['filterFromHour'])) {
-                $yesterdayQuery = $yesterdayQuery->whereTime('created_at', '>=', $filters['filterFromHour']);
-            }
-            if (! empty($filters['filterToHour'])) {
-                $yesterdayQuery = $yesterdayQuery->whereTime('created_at', '<=', $filters['filterToHour']);
-            }
+            // Apply location filters
             if (! empty($filters['filterOutlet']) && is_array($filters['filterOutlet'])) {
                 $yesterdayQuery = $yesterdayQuery->whereIn('outlet_id', $filters['filterOutlet']);
             }
@@ -338,19 +341,16 @@ class SalesSummaryStatsOverview extends BaseWidget
 
             if ($cStart->isSameDay($cEnd)) {
                 // Hourly view
-                $startHour = 0;
-                $endHour = 23;
+                $hours = HourWindow::hours($filters['filterFromHour'] ?? null, $filters['filterToHour'] ?? null);
 
-                if (! empty($filters['filterFromHour'])) {
-                    $startHour = (int) Carbon::parse($filters['filterFromHour'])->format('H');
-                }
-                if (! empty($filters['filterToHour'])) {
-                    $endHour = (int) Carbon::parse($filters['filterToHour'])->format('H');
-                }
+                // An overnight window (e.g. 10 PM - 8 AM) spills into the next day
+                $overnight = HourWindow::isOvernight($filters['filterFromHour'] ?? null, $filters['filterToHour'] ?? null);
+                $constrainDay = fn (Builder $q): Builder => $overnight
+                    ? HourWindow::apply($q, 'created_at', $cStart, $cEnd, $filters['filterFromHour'], $filters['filterToHour'])
+                    : $q->whereDate('created_at', $cStart);
 
                 // Normal receipts - ONE query
-                $normalQuery = Receipt::query()
-                    ->whereDate('created_at', $cStart)
+                $normalQuery = $constrainDay(Receipt::query())
                     ->whereNotIn('receipt_status', [
                         $cancelledStatus,
                         $refundedStatus,
@@ -360,15 +360,14 @@ class SalesSummaryStatsOverview extends BaseWidget
                 $normalResults = $normalQuery->groupByRaw('EXTRACT(HOUR FROM created_at)')->get()->keyBy('period');
 
                 // Refunded receipts - ONE query
-                $refundedQuery = Receipt::query()
-                    ->whereDate('created_at', $cStart)
+                $refundedQuery = $constrainDay(Receipt::query())
                     ->where('receipt_status', $refundedStatus)
                     ->selectRaw('EXTRACT(HOUR FROM created_at)::int as period, '.$refundedSelect);
                 $refundedQuery = $this->applyCommonFilters($refundedQuery, false, false);
                 $refundedResults = $refundedQuery->groupByRaw('EXTRACT(HOUR FROM created_at)')->get()->keyBy('period');
 
                 // Fill in hours
-                for ($hour = $startHour; $hour <= $endHour; $hour++) {
+                foreach ($hours as $hour) {
                     $normalRow = $normalResults->get($hour);
                     $refundedRow = $refundedResults->get($hour);
 

@@ -4,6 +4,7 @@ namespace App\Filament\Customer\Widgets;
 
 use App\Enums\ReceiptStatusEnum;
 use App\Models\Receipt;
+use App\Support\HourWindow;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Filament\Support\Colors\Color;
@@ -99,26 +100,17 @@ class SalesSummaryChart extends ChartWidget
             if ($cStart->isSameDay($cEnd)) {
                 // OPTIMIZED: Single query with GROUP BY HOUR instead of N queries
                 // Determine hour range based on filters
-                $startHour = 0;
-                $endHour = 23;
+                $hours = HourWindow::hours($this->pageFilters['filterFromHour'] ?? null, $this->pageFilters['filterToHour'] ?? null);
 
-                if (isset($this->pageFilters['filterFromHour'])) {
-                    $startHour = (int) Carbon::parse($this->pageFilters['filterFromHour'])->format('H');
-                }
-
-                if (isset($this->pageFilters['filterToHour'])) {
-                    $endHour = (int) Carbon::parse($this->pageFilters['filterToHour'])->format('H');
-                }
-
-                $query = Receipt::query()
-                    ->whereDate('created_at', $cStart)
+                // Hours are constrained by HourWindow (an overnight window spills into the next day)
+                $query = $this->constrainPeriod(Receipt::query(), $cStart, $cEnd)
                     ->selectRaw('EXTRACT(HOUR FROM created_at)::int as hour, SUM('.$column.') as total')
                     // PostgreSQL requires GROUP BY to reference the same
                     // expression as the SELECT list, not its alias.
                     ->groupByRaw('EXTRACT(HOUR FROM created_at)');
 
                 // Apply other filters but not hour filters
-                $query = $this->applyFiltersExceptHours($query);
+                $query = $this->applyFilters($query);
 
                 if ($status == $normalStatus) {
                     $query->whereNotIn('receipt_status', [
@@ -136,17 +128,13 @@ class SalesSummaryChart extends ChartWidget
                     return ['data' => [], 'labels' => []];
                 }
 
-                // Get the actual hour range from data
-                $actualMinHour = $results->keys()->min();
-                $actualMaxHour = $results->keys()->max();
-
-                // Use filter range if specified, otherwise use data range
-                $displayStartHour = max($startHour, $actualMinHour);
-                $displayEndHour = min($endHour, $actualMaxHour);
+                // Trim the configured hours to the span that has data, keeping chronological order
+                $withData = array_keys(array_filter($hours, fn ($hour) => $results->has($hour)));
+                $hours = array_slice($hours, min($withData), max($withData) - min($withData) + 1);
 
                 $chartData = [];
                 $hourLabels = [];
-                for ($hour = $displayStartHour; $hour <= $displayEndHour; $hour++) {
+                foreach ($hours as $hour) {
                     $chartData[] = $results->has($hour) ? (float) $results[$hour]->total : 0;
                     $hourLabels[] = sprintf('%02d:00', $hour);
                 }
@@ -157,12 +145,18 @@ class SalesSummaryChart extends ChartWidget
                 ];
             } elseif ($cStart->diffInDays($cEnd) <= 31) {
                 // OPTIMIZED: Single query with GROUP BY DATE instead of N queries
-                $query = Receipt::query()
-                    ->whereBetween('created_at', [$cStart, $cEnd])
-                    ->selectRaw('DATE(created_at) as date, SUM('.$column.') as total')
+                // An overnight window's morning part belongs to the previous day's shift,
+                // so shift the timestamp back past the "To" time before taking the date.
+                $dateExpr = 'DATE(created_at)';
+                if (HourWindow::isOvernight($this->pageFilters['filterFromHour'] ?? null, $this->pageFilters['filterToHour'] ?? null)) {
+                    $dateExpr = "DATE(created_at - INTERVAL '".HourWindow::overnightShiftSeconds($this->pageFilters['filterToHour'])." seconds')";
+                }
+
+                $query = $this->constrainPeriod(Receipt::query(), $cStart, $cEnd)
+                    ->selectRaw($dateExpr.' as date, SUM('.$column.') as total')
                     // DATE() is valid on PostgreSQL too; only the alias-based
                     // GROUP BY needs to become the raw expression.
-                    ->groupByRaw('DATE(created_at)');
+                    ->groupByRaw($dateExpr);
 
                 $query = $this->applyFilters($query);
 
@@ -196,8 +190,7 @@ class SalesSummaryChart extends ChartWidget
                 $months = array_unique(array_map(fn ($d) => ['M' => $d->format('F'), 'Y' => $d->format('Y'), 'm' => $d->format('m')], $dates), SORT_REGULAR);
                 $months = array_values($months);
 
-                $query = Receipt::query()
-                    ->whereBetween('created_at', [$cStart, $cEnd])
+                $query = $this->constrainPeriod(Receipt::query(), $cStart, $cEnd)
                     ->selectRaw('EXTRACT(YEAR FROM created_at)::int as year, EXTRACT(MONTH FROM created_at)::int as month, SUM('.$column.') as total')
                     ->groupByRaw('EXTRACT(YEAR FROM created_at), EXTRACT(MONTH FROM created_at)');
 
@@ -235,8 +228,11 @@ class SalesSummaryChart extends ChartWidget
             }
         } else {
             // OPTIMIZED: Single query with GROUP BY MONTH instead of 12 queries
-            $query = Receipt::query()
-                ->whereYear('created_at', $year)
+            $query = $this->constrainPeriod(
+                Receipt::query(),
+                Carbon::createFromDate((int) $year, 1, 1),
+                Carbon::createFromDate((int) $year, 12, 31),
+            )
                 ->selectRaw('EXTRACT(MONTH FROM created_at)::int as month, SUM('.$column.') as total')
                 ->groupByRaw('EXTRACT(MONTH FROM created_at)');
 
@@ -266,38 +262,20 @@ class SalesSummaryChart extends ChartWidget
         }
     }
 
-    private function applyFilters($query)
+    private function constrainPeriod($query, Carbon $start, Carbon $end)
     {
-        if (isset($this->pageFilters['filterFromHour'])) {
-            $query = $query->whereTime('created_at', '>=', $this->pageFilters['filterFromHour']);
-        }
-
-        if (isset($this->pageFilters['filterToHour'])) {
-            $query = $query->whereTime('created_at', '<=', $this->pageFilters['filterToHour']);
-        }
-
-        if (isset($this->pageFilters['filterOutlet']) && count($this->pageFilters['filterOutlet']) > 0) {
-            $query = $query->whereIn('outlet_id', $this->pageFilters['filterOutlet']);
-        }
-
-        if (isset($this->pageFilters['filterStaff']) && count($this->pageFilters['filterStaff']) > 0) {
-            $query = $query->whereIn('staff_id', $this->pageFilters['filterStaff']);
-        }
-
-        if (isset($this->pageFilters['filterOrderOption']) && count($this->pageFilters['filterOrderOption']) > 0) {
-            $query = $query->whereIn('order_option_id', $this->pageFilters['filterOrderOption']);
-        }
-
-        if (isset($this->pageFilters['filterPosDevice']) && count($this->pageFilters['filterPosDevice']) > 0) {
-            $query = $query->whereIn('pos_device_id', $this->pageFilters['filterPosDevice']);
-        }
-
-        return $query;
+        return HourWindow::apply(
+            $query,
+            'created_at',
+            $start,
+            $end,
+            $this->pageFilters['filterFromHour'] ?? null,
+            $this->pageFilters['filterToHour'] ?? null,
+        );
     }
 
-    private function applyFiltersExceptHours($query)
+    private function applyFilters($query)
     {
-        // Apply all filters except hour filters (used in hourly view where we handle hours manually)
         if (isset($this->pageFilters['filterOutlet']) && count($this->pageFilters['filterOutlet']) > 0) {
             $query = $query->whereIn('outlet_id', $this->pageFilters['filterOutlet']);
         }

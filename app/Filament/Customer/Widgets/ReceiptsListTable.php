@@ -8,6 +8,7 @@ use App\Jobs\SendReceiptWithCleanup;
 use App\Models\Customer;
 use App\Models\Receipt;
 use App\Services\PdfGeneratorService;
+use App\Support\HourWindow;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
@@ -45,18 +46,21 @@ class ReceiptsListTable extends BaseWidget
                 $periodEnd = str_replace('/', '-', $period[1]);
             }
 
-            $query = $query->whereBetween('created_at', [Carbon::parse($periodStart)->startOfDay(), Carbon::parse($periodEnd)->endOfDay()]);
+            $windowStart = Carbon::parse($periodStart);
+            $windowEnd = Carbon::parse($periodEnd);
         } else {
-            $query = $query->whereYear('created_at', $year);
+            $windowStart = Carbon::createFromDate((int) $year, 1, 1);
+            $windowEnd = Carbon::createFromDate((int) $year, 12, 31);
         }
 
-        if (isset($filterData['filterFromHour'])) {
-            $query = $query->whereTime('created_at', '>=', $filterData['filterFromHour']);
-        }
-
-        if (isset($filterData['filterToHour'])) {
-            $query = $query->whereTime('created_at', '<=', $filterData['filterToHour']);
-        }
+        $query = HourWindow::apply(
+            $query,
+            'created_at',
+            $windowStart,
+            $windowEnd,
+            $filterData['filterFromHour'] ?? null,
+            $filterData['filterToHour'] ?? null,
+        );
 
         if (isset($filterData['filterOutlet']) && count($filterData['filterOutlet']) > 0) {
             $query = $query->whereIn('outlet_id', $filterData['filterOutlet']);
@@ -135,7 +139,7 @@ class ReceiptsListTable extends BaseWidget
                     ->modalDescription('Are you sure you want to cancel this receipt? This action cannot be undone')
                     ->modalSubmitActionLabel('Yes, Cancel receipt'),
             ])
-            ->query($this->queryData())
+            ->query(fn () => $this->queryData())
             // ->defaultSort('created_at', 'desc')
             ->emptyStateHeading('No receipts')
             // ->poll('5s')
