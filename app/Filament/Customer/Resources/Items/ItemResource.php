@@ -131,6 +131,12 @@ class ItemResource extends Resource
                                 return $get('sold_by') !== ItemSoldByEnum::Measurement()->value;
                             }),
 
+                        Toggle::make('outlet_pricing_enabled')
+                            ->label('Enable outlet-specific pricing')
+                            ->helperText('Requires one price for every selected outlet. Turn this off to edit the base price again.')
+                            ->live()
+                            ->columnSpanFull(),
+
                         TextInput::make('price')->numeric()->label('Price')
                             ->prefix('RM')
                             ->mask(RawJs::make('$money($input)'))
@@ -138,9 +144,7 @@ class ItemResource extends Resource
                             ->numeric()
                             ->placeholder('Price')
                             ->helperText('Leave the field blank to indicate the price upon sale')
-                            ->hidden(function (Get $get) {
-                                return boolval($get('variants_enabled'));
-                            }),
+                            ->visible(fn (Get $get): bool => ! (bool) $get('variants_enabled') && ! (bool) $get('outlet_pricing_enabled')),
 
                         TextInput::make('cost')->numeric()->label('Cost')
                             ->prefix('RM')
@@ -308,7 +312,8 @@ class ItemResource extends Resource
                                     ->mask(RawJs::make('$money($input)'))
                                     ->stripCharacters(',')
                                     ->numeric()
-                                    ->prefix('RM'),
+                                    ->prefix('RM')
+                                    ->visible(fn (Get $get): bool => ! (bool) $get('../../outlet_pricing_enabled')),
 
                                 TextInput::make('cost')
                                     ->columnSpan(1)
@@ -401,6 +406,7 @@ class ItemResource extends Resource
                         CheckboxList::make('outlet_options')
                             ->required()
                             ->searchable()
+                            ->live()
                             ->relationship('outlets', 'name')
                             ->gridDirection('row')
                             ->required()
@@ -411,6 +417,49 @@ class ItemResource extends Resource
                             ->selectAllAction(
                                 fn ($action) => $action->label('Select all outlets'),
                             ),
+                    ]),
+
+                Section::make('Outlet price overrides')
+                    ->description('Set one price for every selected outlet and variant. The base price is retained but is not used while this mode is enabled.')
+                    ->columnSpanFull()
+                    ->collapsible()
+                    ->visible(fn (Get $get): bool => (bool) $get('outlet_pricing_enabled') && ! empty($get('outlet_options') ?? []))
+                    ->schema([
+                        Repeater::make('outlet_price_overrides')
+                            ->label('Overrides')
+                            ->schema([
+                                Select::make('outlet_id')
+                                    ->label('Outlet')
+                                    ->options(fn (Get $get) => Outlet::query()
+                                        ->whereIn('id', $get('../../outlet_options') ?? [])
+                                        ->pluck('name', 'id'))
+                                    ->required()
+                                    ->searchable()
+                                    ->native(false),
+                                Select::make('variant_key')
+                                    ->label('Variant')
+                                    ->options(fn (Get $get) => collect($get('../../variant_option_json') ?? [])
+                                        ->filter(fn (array $variant) => filled($variant['id'] ?? null))
+                                        ->mapWithKeys(fn (array $variant) => [$variant['id'] => $variant['name'] ?? $variant['id']])
+                                        ->all())
+                                    ->required(fn (Get $get): bool => (bool) $get('../../variants_enabled'))
+                                    ->visible(fn (Get $get): bool => (bool) $get('../../variants_enabled'))
+                                    ->dehydrateStateUsing(fn ($state) => $state ?? '')
+                                    ->searchable()
+                                    ->native(false),
+                                TextInput::make('selling_price')
+                                    ->label('Outlet price')
+                                    ->prefix('RM')
+                                    ->mask(RawJs::make('$money($input)'))
+                                    ->stripCharacters(',')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->required(),
+                            ])
+                            ->columns(3)
+                            ->defaultItems(0)
+                            ->addActionLabel('Add outlet price override')
+                            ->columnSpanFull(),
                     ]),
 
                 // modifiers

@@ -37,6 +37,7 @@ class Item extends Model
         'unit',
         'sku',
         'price',
+        'outlet_pricing_enabled',
         'cost',
         'item_representation_id',
         'required_modifier_num',
@@ -54,6 +55,7 @@ class Item extends Model
             'variant_option_json' => 'array',
             'variants_enabled' => 'boolean',
             'tracking_enabled' => 'boolean',
+            'outlet_pricing_enabled' => 'boolean',
         ];
     }
 
@@ -127,6 +129,16 @@ class Item extends Model
     public function outlets(): BelongsToMany
     {
         return $this->belongsToMany(Outlet::class)->using(ItemOutlet::class)->withTimestamps(); // ->withPivot(['id'])
+    }
+
+    /**
+     * Explicit selling-price overrides keyed by outlet and (when applicable)
+     * the item's stable variant option id. When outlet pricing is disabled,
+     * the global price remains the active price; when enabled, rows are required.
+     */
+    public function outletPrices(): HasMany
+    {
+        return $this->hasMany(ItemOutletPrice::class);
     }
 
     public function discounts(): BelongsToMany
