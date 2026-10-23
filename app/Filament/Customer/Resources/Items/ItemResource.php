@@ -297,7 +297,11 @@ class ItemResource extends Resource
                             ->schema([
                                 // // Hidden id
                                 Hidden::make('id')
-                                    ->dehydrateStateUsing(fn (?string $state): string => $state ?? Ulid::generate()),
+                                    // Outlet-price rows need the stable variant ID before the
+                                    // item is saved for the first time. Generating it only while
+                                    // dehydrating made the selector empty on the create form.
+                                    ->default(fn (): string => (string) Ulid::generate())
+                                    ->dehydrateStateUsing(fn (?string $state): string => $state ?: (string) Ulid::generate()),
                                 Hidden::make('inventory_id')
                                     ->dehydrateStateUsing(fn (?string $state): ?string => $state ?? null),
                                 TextInput::make('name')
