@@ -428,7 +428,9 @@ class ItemResource extends Resource
                     ->description('Enter one price for every selected store. Store and variant rows are generated automatically.')
                     ->columnSpanFull()
                     ->collapsible()
-                    ->columns(fn (Get $get): int => (bool) $get('variants_enabled') ? 3 : 2)
+                    ->columns(fn (Get $get): array => [
+                        'default' => (bool) $get('variants_enabled') ? 3 : 2,
+                    ])
                     ->visible(fn (Get $get): bool => (bool) $get('outlet_pricing_enabled') && ! empty($get('outlet_options') ?? []))
                     ->schema(fn (Get $get): array => self::outletPriceFields(
                         $get('outlet_options') ?? [],
