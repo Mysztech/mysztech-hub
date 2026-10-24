@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Resources\v1\ItemResource;
+use App\Filament\Customer\Resources\Items\ItemResource as FilamentItemResource;
 use App\Models\Item;
 use Illuminate\Http\Request;
 
@@ -35,4 +36,31 @@ it('keeps variant payload prices numeric while outlet pricing is enabled', funct
 
     expect($item->variant_option_json[0]['price'])->toBeNull()
         ->and($variants[0]['price'])->toBe(0);
+});
+
+it('converts keyed simple outlet prices into persistence rows', function () {
+    $rows = FilamentItemResource::outletPriceOverrides([
+        'outlet-a' => ['_base' => '12.50'],
+        'outlet-b' => ['_base' => '15.00'],
+    ], false, []);
+
+    expect($rows)->toBe([
+        ['outlet_id' => 'outlet-a', 'variant_key' => '', 'selling_price' => '12.50'],
+        ['outlet_id' => 'outlet-b', 'variant_key' => '', 'selling_price' => '15.00'],
+    ]);
+});
+
+it('round trips variant outlet prices through the form state', function () {
+    $existing = [
+        ['outlet_id' => 'outlet-a', 'variant_key' => 'small', 'selling_price' => '8.00'],
+        ['outlet_id' => 'outlet-a', 'variant_key' => 'large', 'selling_price' => '10.00'],
+    ];
+
+    $values = FilamentItemResource::outletPriceValues($existing);
+    $rows = FilamentItemResource::outletPriceOverrides($values, true, [
+        ['id' => 'small', 'name' => 'Small'],
+        ['id' => 'large', 'name' => 'Large'],
+    ]);
+
+    expect($rows)->toBe($existing);
 });

@@ -95,7 +95,7 @@ class EditItem extends EditRecord
     {
         // low_stock_threshold is stored per inventory outlet, but edited as a single value
         $data['low_stock_threshold'] = $this->record->getLowStockThreshold();
-        $data['outlet_price_overrides'] = $this->record->outletPrices()
+        $existingOutletPriceOverrides = $this->record->outletPrices()
             ->orderBy('outlet_id')
             ->orderBy('variant_key')
             ->get(['outlet_id', 'variant_key', 'selling_price'])
@@ -105,6 +105,8 @@ class EditItem extends EditRecord
                 'selling_price' => $price->selling_price,
             ])
             ->all();
+
+        $data['outlet_price_values'] = ItemResource::outletPriceValues($existingOutletPriceOverrides);
 
         // No other transformation needed - use variants_enabled directly
         return $data;
@@ -120,8 +122,12 @@ class EditItem extends EditRecord
         $this->lowStockThreshold = $data['low_stock_threshold'] ?? null;
         unset($data['low_stock_threshold']);
 
-        $this->outletPriceOverrides = $data['outlet_price_overrides'] ?? [];
-        unset($data['outlet_price_overrides']);
+        $this->outletPriceOverrides = ItemResource::outletPriceOverrides(
+            $data['outlet_price_values'] ?? [],
+            (bool) ($data['variants_enabled'] ?? false),
+            $data['variant_option_json'] ?? [],
+        );
+        unset($data['outlet_price_values']);
 
         app(ItemOutletPriceService::class)->validateStrict(
             (bool) ($data['outlet_pricing_enabled'] ?? false),

@@ -235,6 +235,7 @@ class ItemResource extends Resource
                                     $set('sku', null);
                                     $set('inventory_id', null);
                                 }
+
                                 // When disabled, enableTracking() will handle inventory transition automatically on save
                             }),
 
@@ -424,47 +425,16 @@ class ItemResource extends Resource
                     ]),
 
                 Section::make('Outlet price overrides')
-                    ->description('Set one price for every selected outlet and variant. The base price is retained but is not used while this mode is enabled.')
+                    ->description('Enter one price for every selected store. Store and variant rows are generated automatically.')
                     ->columnSpanFull()
                     ->collapsible()
+                    ->columns(fn (Get $get): int => (bool) $get('variants_enabled') ? 3 : 2)
                     ->visible(fn (Get $get): bool => (bool) $get('outlet_pricing_enabled') && ! empty($get('outlet_options') ?? []))
-                    ->schema([
-                        Repeater::make('outlet_price_overrides')
-                            ->label('Overrides')
-                            ->schema([
-                                Select::make('outlet_id')
-                                    ->label('Outlet')
-                                    ->options(fn (Get $get) => Outlet::query()
-                                        ->whereIn('id', $get('../../outlet_options') ?? [])
-                                        ->pluck('name', 'id'))
-                                    ->required()
-                                    ->searchable()
-                                    ->native(false),
-                                Select::make('variant_key')
-                                    ->label('Variant')
-                                    ->options(fn (Get $get) => collect($get('../../variant_option_json') ?? [])
-                                        ->filter(fn (array $variant) => filled($variant['id'] ?? null))
-                                        ->mapWithKeys(fn (array $variant) => [$variant['id'] => $variant['name'] ?? $variant['id']])
-                                        ->all())
-                                    ->required(fn (Get $get): bool => (bool) $get('../../variants_enabled'))
-                                    ->visible(fn (Get $get): bool => (bool) $get('../../variants_enabled'))
-                                    ->dehydrateStateUsing(fn ($state) => $state ?? '')
-                                    ->searchable()
-                                    ->native(false),
-                                TextInput::make('selling_price')
-                                    ->label('Outlet price')
-                                    ->prefix('RM')
-                                    ->mask(RawJs::make('$money($input)'))
-                                    ->stripCharacters(',')
-                                    ->numeric()
-                                    ->minValue(0)
-                                    ->required(),
-                            ])
-                            ->columns(3)
-                            ->defaultItems(0)
-                            ->addActionLabel('Add outlet price override')
-                            ->columnSpanFull(),
-                    ]),
+                    ->schema(fn (Get $get): array => self::outletPriceFields(
+                        $get('outlet_options') ?? [],
+                        (bool) $get('variants_enabled'),
+                        $get('variant_option_json') ?? [],
+                    )),
 
                 // modifiers
                 Section::make('Modifiers')
@@ -610,6 +580,126 @@ class ItemResource extends Resource
                             ->key('image_path'),
                     ]),
             ]);
+    }
+
+    /**
+     * Generate stable price fields from the selected outlets and variants.
+     * This is intentionally read-only with respect to Livewire state.
+     *
+     * @param  array<int, string>  $outletIds
+     * @param  array<int, array<string, mixed>>  $variants
+     * @return array<int, \Filament\Schemas\Components\Component>
+     */
+    public static function outletPriceFields(array $outletIds, bool $variantsEnabled, array $variants): array
+    {
+        $outletIds = collect($outletIds)
+            ->filter(fn ($outletId): bool => filled($outletId))
+            ->map(fn ($outletId): string => (string) $outletId)
+            ->values();
+
+        $priceTargets = $variantsEnabled
+            ? collect($variants)
+                ->filter(fn (array $variant): bool => filled($variant['id'] ?? null))
+                ->map(fn (array $variant): array => [
+                    'state_key' => (string) $variant['id'],
+                    'name' => (string) ($variant['name'] ?? $variant['id']),
+                ])
+                ->values()
+            : collect([['state_key' => '_base', 'name' => '']]);
+
+        if ($outletIds->isEmpty() || $priceTargets->isEmpty()) {
+            return [];
+        }
+
+        $outletNames = Outlet::query()
+            ->whereIn('id', $outletIds->all())
+            ->pluck('name', 'id');
+
+        $priceFields = $outletIds
+            ->flatMap(function (string $outletId) use ($priceTargets, $outletNames, $variantsEnabled) {
+                return $priceTargets->flatMap(function (array $target) use ($outletId, $outletNames, $variantsEnabled): array {
+                    $componentKey = $outletId.'_'.$target['state_key'];
+
+                    return [
+                        Placeholder::make('outlet_price_label_'.$componentKey)
+                            ->hiddenLabel()
+                            ->content((string) ($outletNames->get($outletId) ?? 'Selected outlet')),
+                        ...($variantsEnabled ? [
+                            Placeholder::make('outlet_price_variant_'.$componentKey)
+                                ->hiddenLabel()
+                                ->content($target['name']),
+                        ] : []),
+                        TextInput::make("outlet_price_values.{$outletId}.{$target['state_key']}")
+                            ->hiddenLabel()
+                            ->prefix('RM')
+                            ->mask(RawJs::make('$money($input)'))
+                            ->stripCharacters(',')
+                            ->numeric()
+                            ->minValue(0)
+                            ->required(),
+                    ];
+                });
+            })
+            ->all();
+
+        return [
+            Placeholder::make('outlet_price_store_header')
+                ->hiddenLabel()
+                ->content(new HtmlString('<strong>Store</strong>')),
+            ...($variantsEnabled ? [
+                Placeholder::make('outlet_price_variant_header')
+                    ->hiddenLabel()
+                    ->content(new HtmlString('<strong>Variant</strong>')),
+            ] : []),
+            Placeholder::make('outlet_price_value_header')
+                ->hiddenLabel()
+                ->content(new HtmlString('<strong>Price</strong>')),
+            ...$priceFields,
+        ];
+    }
+
+    /** @param array<int, array<string, mixed>> $overrides */
+    public static function outletPriceValues(array $overrides): array
+    {
+        $values = [];
+
+        foreach ($overrides as $override) {
+            $outletId = (string) ($override['outlet_id'] ?? '');
+            $stateKey = filled($override['variant_key'] ?? null)
+                ? (string) $override['variant_key']
+                : '_base';
+
+            if ($outletId !== '') {
+                $values[$outletId][$stateKey] = $override['selling_price'] ?? null;
+            }
+        }
+
+        return $values;
+    }
+
+    /**
+     * @param  array<string, array<string, mixed>>  $values
+     * @param  array<int, array<string, mixed>>  $variants
+     * @return array<int, array<string, mixed>>
+     */
+    public static function outletPriceOverrides(array $values, bool $variantsEnabled, array $variants): array
+    {
+        $variantKeys = $variantsEnabled
+            ? collect($variants)->pluck('id')->filter()->map(fn ($id): string => (string) $id)->values()->all()
+            : [''];
+
+        return collect($values)
+            ->flatMap(function ($outletValues, $outletId) use ($variantKeys, $variantsEnabled) {
+                $outletValues = is_array($outletValues) ? $outletValues : [];
+
+                return collect($variantKeys)->map(fn (string $variantKey): array => [
+                    'outlet_id' => (string) $outletId,
+                    'variant_key' => $variantKey,
+                    'selling_price' => $outletValues[$variantsEnabled ? $variantKey : '_base'] ?? null,
+                ]);
+            })
+            ->values()
+            ->all();
     }
 
     public static function table(Table $table): Table

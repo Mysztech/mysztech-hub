@@ -49,8 +49,12 @@ class CreateItem extends CreateRecord
         $this->lowStockThreshold = $data['low_stock_threshold'] ?? null;
         unset($data['low_stock_threshold']);
 
-        $this->outletPriceOverrides = $data['outlet_price_overrides'] ?? [];
-        unset($data['outlet_price_overrides']);
+        $this->outletPriceOverrides = ItemResource::outletPriceOverrides(
+            $data['outlet_price_values'] ?? [],
+            (bool) ($data['variants_enabled'] ?? false),
+            $data['variant_option_json'] ?? [],
+        );
+        unset($data['outlet_price_values']);
 
         app(ItemOutletPriceService::class)->validateStrict(
             (bool) ($data['outlet_pricing_enabled'] ?? false),
