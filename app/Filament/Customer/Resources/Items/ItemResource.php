@@ -31,6 +31,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -436,6 +437,7 @@ class ItemResource extends Resource
                         $get('outlet_options') ?? [],
                         (bool) $get('variants_enabled'),
                         $get('variant_option_json') ?? [],
+                        $get('price'),
                     )),
 
                 // modifiers
@@ -590,9 +592,9 @@ class ItemResource extends Resource
      *
      * @param  array<int, string>  $outletIds
      * @param  array<int, array<string, mixed>>  $variants
-     * @return array<int, \Filament\Schemas\Components\Component>
+     * @return array<int, Component>
      */
-    public static function outletPriceFields(array $outletIds, bool $variantsEnabled, array $variants): array
+    public static function outletPriceFields(array $outletIds, bool $variantsEnabled, array $variants, mixed $basePrice = null): array
     {
         $outletIds = collect($outletIds)
             ->filter(fn ($outletId): bool => filled($outletId))
@@ -605,9 +607,10 @@ class ItemResource extends Resource
                 ->map(fn (array $variant): array => [
                     'state_key' => (string) $variant['id'],
                     'name' => (string) ($variant['name'] ?? $variant['id']),
+                    'price' => $variant['price'] ?? null,
                 ])
                 ->values()
-            : collect([['state_key' => '_base', 'name' => '']]);
+            : collect([['state_key' => '_base', 'name' => '', 'price' => $basePrice]]);
 
         if ($outletIds->isEmpty() || $priceTargets->isEmpty()) {
             return [];
@@ -625,6 +628,7 @@ class ItemResource extends Resource
                     $priceContext = $variantsEnabled
                         ? "{$target['name']} at {$outletName}"
                         : $outletName;
+                    $defaultPrice = self::outletPriceDefault($target['price'] ?? null);
 
                     return [
                         Placeholder::make('outlet_price_label_'.$componentKey)
@@ -638,6 +642,7 @@ class ItemResource extends Resource
                         TextInput::make("outlet_price_values.{$outletId}.{$target['state_key']}")
                             ->label("Price for {$priceContext}")
                             ->hiddenLabel()
+                            ->default($defaultPrice)
                             ->prefix('RM')
                             ->mask(RawJs::make('$money($input)'))
                             ->stripCharacters(',')
@@ -668,6 +673,11 @@ class ItemResource extends Resource
                 ->content(new HtmlString('<strong>Price</strong>')),
             ...$priceFields,
         ];
+    }
+
+    public static function outletPriceDefault(mixed $price): string
+    {
+        return is_numeric($price) ? number_format((float) $price, 2, '.', '') : '0.00';
     }
 
     /** @param array<int, array<string, mixed>> $overrides */

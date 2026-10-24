@@ -1,7 +1,7 @@
 <?php
 
-use App\Http\Resources\v1\ItemResource;
 use App\Filament\Customer\Resources\Items\ItemResource as FilamentItemResource;
+use App\Http\Resources\v1\ItemResource;
 use App\Models\Item;
 use Illuminate\Http\Request;
 
@@ -63,4 +63,10 @@ it('round trips variant outlet prices through the form state', function () {
     ]);
 
     expect($rows)->toBe($existing);
+});
+
+it('defaults missing outlet prices to zero while preserving base and variant prices', function () {
+    expect(FilamentItemResource::outletPriceDefault('12.5'))->toBe('12.50')
+        ->and(FilamentItemResource::outletPriceDefault(0))->toBe('0.00')
+        ->and(FilamentItemResource::outletPriceDefault(null))->toBe('0.00');
 });
