@@ -619,24 +619,34 @@ class ItemResource extends Resource
             ->flatMap(function (string $outletId) use ($priceTargets, $outletNames, $variantsEnabled) {
                 return $priceTargets->flatMap(function (array $target) use ($outletId, $outletNames, $variantsEnabled): array {
                     $componentKey = $outletId.'_'.$target['state_key'];
+                    $outletName = (string) ($outletNames->get($outletId) ?? 'selected store');
+                    $priceContext = $variantsEnabled
+                        ? "{$target['name']} at {$outletName}"
+                        : $outletName;
 
                     return [
                         Placeholder::make('outlet_price_label_'.$componentKey)
                             ->hiddenLabel()
-                            ->content((string) ($outletNames->get($outletId) ?? 'Selected outlet')),
+                            ->content($outletName),
                         ...($variantsEnabled ? [
                             Placeholder::make('outlet_price_variant_'.$componentKey)
                                 ->hiddenLabel()
                                 ->content($target['name']),
                         ] : []),
                         TextInput::make("outlet_price_values.{$outletId}.{$target['state_key']}")
+                            ->label("Price for {$priceContext}")
                             ->hiddenLabel()
                             ->prefix('RM')
                             ->mask(RawJs::make('$money($input)'))
                             ->stripCharacters(',')
                             ->numeric()
                             ->minValue(0)
-                            ->required(),
+                            ->required()
+                            ->validationMessages([
+                                'required' => "Enter a price for {$priceContext}.",
+                                'numeric' => "The price for {$priceContext} must be a number.",
+                                'min' => "The price for {$priceContext} cannot be negative.",
+                            ]),
                     ];
                 });
             })
