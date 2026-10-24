@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 return new class extends Migration
@@ -13,6 +14,7 @@ return new class extends Migration
     public function up(): void
     {
         $rows = [];
+        $skippedPrices = 0;
 
         $insertRows = static function () use (&$rows): void {
             if ($rows === []) {
@@ -34,10 +36,16 @@ return new class extends Migration
             ])
             ->orderBy('item_outlet.item_id')
             ->cursor()
-            ->each(function (object $itemOutlet) use (&$rows, $insertRows): void {
+            ->each(function (object $itemOutlet) use (&$rows, &$skippedPrices, $insertRows): void {
                 $prices = $this->pricesForItemOutlet($itemOutlet);
 
                 foreach ($prices as $price) {
+                    if (! $this->priceFitsOutletPriceColumn($price['selling_price'])) {
+                        $skippedPrices++;
+
+                        continue;
+                    }
+
                     $rows[] = [
                         'id' => (string) Str::ulid(),
                         'item_id' => $itemOutlet->item_id,
@@ -55,6 +63,12 @@ return new class extends Migration
             });
 
         $insertRows();
+
+        if ($skippedPrices > 0) {
+            Log::warning('Skipped legacy item prices that cannot fit the outlet-price column.', [
+                'skipped_price_count' => $skippedPrices,
+            ]);
+        }
     }
 
     /**
@@ -85,6 +99,40 @@ return new class extends Migration
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * PostgreSQL rounds a numeric(16, 4) value before validating it. Keep only
+     * decimal values whose rounded absolute value remains below 10^12.
+     */
+    private function priceFitsOutletPriceColumn(mixed $price): bool
+    {
+        if (! is_int($price) && ! is_float($price) && ! is_string($price)) {
+            return false;
+        }
+
+        $price = trim((string) $price);
+
+        if (! preg_match('/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/', $price)) {
+            return false;
+        }
+
+        $unsignedPrice = ltrim($price, '+-');
+        [$whole, $fraction] = array_pad(explode('.', $unsignedPrice, 2), 2, '');
+        $whole = ltrim($whole, '0');
+        $whole = $whole === '' ? '0' : $whole;
+
+        if (strlen($whole) < 12) {
+            return true;
+        }
+
+        if (strlen($whole) > 12 || $whole !== '999999999999') {
+            return false;
+        }
+
+        // The maximum stored value is 999999999999.9999. A fifth fractional
+        // digit of 5 or more would round this boundary up and overflow.
+        return strlen($fraction) <= 4 || $fraction[4] < '5';
     }
 
     public function down(): void

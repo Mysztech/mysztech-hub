@@ -121,10 +121,31 @@ test('the outlet-price backfill copies legacy simple and variant prices without 
             'created_at' => now(),
             'updated_at' => now(),
         ],
+        [
+            'id' => 'item-invalid-simple',
+            'price' => '1000000000000',
+            'variants_enabled' => false,
+            'variant_option_json' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
+        [
+            'id' => 'item-invalid-variant',
+            'price' => null,
+            'variants_enabled' => true,
+            'variant_option_json' => json_encode([
+                ['id' => 'valid', 'name' => 'Valid', 'price' => 7.5],
+                ['id' => 'too-large', 'name' => 'Too large', 'price' => '1000000000000'],
+            ]),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ],
     ]);
     DB::table('item_outlet')->insert([
         ['item_id' => 'item-simple', 'outlet_id' => 'outlet-a', 'created_at' => now(), 'updated_at' => now()],
         ['item_id' => 'item-variant', 'outlet_id' => 'outlet-a', 'created_at' => now(), 'updated_at' => now()],
+        ['item_id' => 'item-invalid-simple', 'outlet_id' => 'outlet-a', 'created_at' => now(), 'updated_at' => now()],
+        ['item_id' => 'item-invalid-variant', 'outlet_id' => 'outlet-a', 'created_at' => now(), 'updated_at' => now()],
     ]);
     DB::table('item_outlet_prices')->insert([
         ['id' => 'existing-small', 'item_id' => 'item-variant', 'outlet_id' => 'outlet-a', 'variant_key' => 'small', 'selling_price' => 9, 'created_at' => now(), 'updated_at' => now()],
@@ -148,5 +169,11 @@ test('the outlet-price backfill copies legacy simple and variant prices without 
             ->where('outlet_id', 'outlet-a')
             ->where('variant_key', 'large')
             ->value('selling_price'))->toEqual('10.0000')
-        ->and(DB::table('item_outlet_prices')->where('variant_key', 'open')->exists())->toBeFalse();
+        ->and(DB::table('item_outlet_prices')
+            ->where('item_id', 'item-invalid-variant')
+            ->where('variant_key', 'valid')
+            ->value('selling_price'))->toEqual('7.5000')
+        ->and(DB::table('item_outlet_prices')->where('variant_key', 'open')->exists())->toBeFalse()
+        ->and(DB::table('item_outlet_prices')->where('item_id', 'item-invalid-simple')->exists())->toBeFalse()
+        ->and(DB::table('item_outlet_prices')->where('variant_key', 'too-large')->exists())->toBeFalse();
 });
