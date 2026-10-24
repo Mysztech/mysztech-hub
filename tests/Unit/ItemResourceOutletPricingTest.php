@@ -65,8 +65,38 @@ it('round trips variant outlet prices through the form state', function () {
     expect($rows)->toBe($existing);
 });
 
-it('defaults missing outlet prices to zero while preserving base and variant prices', function () {
+it('derives missing outlet prices from their existing base price or leaves them open', function () {
     expect(FilamentItemResource::outletPriceDefault('12.5'))->toBe('12.50')
         ->and(FilamentItemResource::outletPriceDefault(0))->toBe('0.00')
-        ->and(FilamentItemResource::outletPriceDefault(null))->toBe('0.00');
+        ->and(FilamentItemResource::outletPriceDefault(null))->toBeNull();
+});
+
+it('fills every new outlet from the base price without overwriting an open price', function () {
+    $values = FilamentItemResource::fillMissingOutletPriceValues(
+        ['outlet-a' => ['_base' => null]],
+        ['outlet-a', 'outlet-b'],
+        false,
+        [],
+        '10',
+    );
+
+    expect($values)->toBe([
+        'outlet-a' => ['_base' => null],
+        'outlet-b' => ['_base' => '10.00'],
+    ]);
+});
+
+it('initializes every selected outlet as open price when no base price exists', function () {
+    $values = FilamentItemResource::fillMissingOutletPriceValues(
+        [],
+        ['outlet-a', 'outlet-b'],
+        false,
+        [],
+        null,
+    );
+
+    expect($values)->toBe([
+        'outlet-a' => ['_base' => null],
+        'outlet-b' => ['_base' => null],
+    ]);
 });

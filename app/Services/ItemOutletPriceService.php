@@ -104,11 +104,11 @@ class ItemOutletPriceService
 
     /**
      * Validate the form state before its Item and outlet relationships are
-     * persisted, so strict pricing cannot leave a partially saved item.
+     * persisted. A null outlet price deliberately represents open price.
      *
-     * @param array<int, string> $outletIds
-     * @param array<int, string> $variantKeys
-     * @param array<int, array<string, mixed>> $overrides
+     * @param  array<int, string>  $outletIds
+     * @param  array<int, string>  $variantKeys
+     * @param  array<int, array<string, mixed>>  $overrides
      */
     public function validateStrict(bool $enabled, array $outletIds, array $variantKeys, array $overrides): void
     {
@@ -122,22 +122,7 @@ class ItemOutletPriceService
             ]);
         }
 
-        $valid = collect($overrides)
-            ->filter(fn (array $override) => filled($override['outlet_id'] ?? null) && filled($override['selling_price'] ?? null))
-            ->filter(fn (array $override) => in_array((string) $override['outlet_id'], $outletIds, true)
-                && in_array((string) ($override['variant_key'] ?? ''), $variantKeys, true));
-
-        $submittedKeys = $valid
-            ->map(fn (array $override) => (string) $override['outlet_id'].'|'.(string) ($override['variant_key'] ?? ''));
-
-        $requiredKeys = collect($outletIds)
-            ->flatMap(fn (string $outletId) => collect($variantKeys)
-                ->map(fn (string $variantKey) => $outletId.'|'.$variantKey));
-
-        if ($submittedKeys->count() !== $submittedKeys->unique()->count() || $requiredKeys->diff($submittedKeys)->isNotEmpty()) {
-            throw ValidationException::withMessages([
-                'outlet_price_overrides' => 'Set one price for every selected outlet and every current variant.',
-            ]);
-        }
+        // No numeric override is required: a missing override resolves to an
+        // open price in strict outlet-pricing mode.
     }
 }

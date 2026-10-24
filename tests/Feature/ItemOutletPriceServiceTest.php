@@ -89,12 +89,13 @@ it('does not fall back to the base price while strict outlet pricing is enabled'
     expect(app(ItemOutletPriceService::class)->resolve($item, 'outlet-a'))->toBeNull();
 });
 
-it('requires a price for every outlet when strict pricing is enabled', function () {
+it('allows open prices when strict outlet pricing is enabled', function () {
     $service = app(ItemOutletPriceService::class);
 
     expect(fn () => $service->validateStrict(true, ['outlet-a', 'outlet-b'], [''], [
-        ['outlet_id' => 'outlet-a', 'variant_key' => '', 'selling_price' => 10],
-    ]))->toThrow(ValidationException::class);
+        ['outlet_id' => 'outlet-a', 'variant_key' => '', 'selling_price' => null],
+        ['outlet_id' => 'outlet-b', 'variant_key' => '', 'selling_price' => null],
+    ]))->not->toThrow(ValidationException::class);
 });
 
 it('supports independent variant prices and a zero-price override', function () {

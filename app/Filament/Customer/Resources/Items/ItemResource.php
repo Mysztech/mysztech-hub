@@ -134,8 +134,21 @@ class ItemResource extends Resource
 
                         Toggle::make('outlet_pricing_enabled')
                             ->label('Enable outlet-specific pricing')
-                            ->helperText('Requires one price for every selected outlet. Turn this off to edit the base price again.')
+                            ->helperText('Copies the current price to each selected outlet. Leave an outlet price blank for open price. Turn this off to edit the base price again.')
                             ->live()
+                            ->afterStateUpdated(function (mixed $state, Get $get, Set $set): void {
+                                if (! $state) {
+                                    return;
+                                }
+
+                                $set('outlet_price_values', self::fillMissingOutletPriceValues(
+                                    $get('outlet_price_values') ?? [],
+                                    $get('outlet_options') ?? [],
+                                    (bool) $get('variants_enabled'),
+                                    $get('variant_option_json') ?? [],
+                                    $get('price'),
+                                ));
+                            })
                             ->columnSpanFull(),
 
                         TextInput::make('price')->numeric()->label('Price')
@@ -413,6 +426,19 @@ class ItemResource extends Resource
                             ->required()
                             ->searchable()
                             ->live()
+                            ->afterStateUpdated(function (mixed $state, Get $get, Set $set): void {
+                                if (! $get('outlet_pricing_enabled')) {
+                                    return;
+                                }
+
+                                $set('outlet_price_values', self::fillMissingOutletPriceValues(
+                                    $get('outlet_price_values') ?? [],
+                                    is_array($state) ? $state : [],
+                                    (bool) $get('variants_enabled'),
+                                    $get('variant_option_json') ?? [],
+                                    $get('price'),
+                                ));
+                            })
                             ->relationship('outlets', 'name')
                             ->gridDirection('row')
                             ->required()
@@ -426,7 +452,7 @@ class ItemResource extends Resource
                     ]),
 
                 Section::make('Outlet price overrides')
-                    ->description('Enter one price for every selected store. Store and variant rows are generated automatically.')
+                    ->description('Set a price for each selected store, or leave it blank for open price. Store and variant rows are generated automatically.')
                     ->columnSpanFull()
                     ->collapsible()
                     ->columns(fn (Get $get): array => [
@@ -648,9 +674,7 @@ class ItemResource extends Resource
                             ->stripCharacters(',')
                             ->numeric()
                             ->minValue(0)
-                            ->required()
                             ->validationMessages([
-                                'required' => "Enter a price for {$priceContext}.",
                                 'numeric' => "The price for {$priceContext} must be a number.",
                                 'min' => "The price for {$priceContext} cannot be negative.",
                             ]),
@@ -675,9 +699,52 @@ class ItemResource extends Resource
         ];
     }
 
-    public static function outletPriceDefault(mixed $price): string
+    public static function outletPriceDefault(mixed $price): ?string
     {
-        return is_numeric($price) ? number_format((float) $price, 2, '.', '') : '0.00';
+        return is_numeric($price) ? number_format((float) $price, 2, '.', '') : null;
+    }
+
+    /**
+     * Fill only missing outlet-price form state. Existing values, including a
+     * deliberate null for open price, are never overwritten.
+     *
+     * @param  array<string, array<string, mixed>>  $values
+     * @param  array<int, string>  $outletIds
+     * @param  array<int, array<string, mixed>>  $variants
+     * @return array<string, array<string, mixed>>
+     */
+    public static function fillMissingOutletPriceValues(array $values, array $outletIds, bool $variantsEnabled, array $variants, mixed $basePrice = null): array
+    {
+        $outletIds = collect($outletIds)
+            ->filter(fn ($outletId): bool => filled($outletId))
+            ->map(fn ($outletId): string => (string) $outletId)
+            ->values();
+
+        $priceTargets = $variantsEnabled
+            ? collect($variants)
+                ->filter(fn (array $variant): bool => filled($variant['id'] ?? null))
+                ->map(fn (array $variant): array => [
+                    'state_key' => (string) $variant['id'],
+                    'price' => $variant['price'] ?? null,
+                ])
+                ->values()
+            : collect([['state_key' => '_base', 'price' => $basePrice]]);
+
+        return $outletIds
+            ->mapWithKeys(function (string $outletId) use ($values, $priceTargets): array {
+                $outletValues = is_array($values[$outletId] ?? null) ? $values[$outletId] : [];
+
+                foreach ($priceTargets as $target) {
+                    $stateKey = $target['state_key'];
+
+                    if (! array_key_exists($stateKey, $outletValues)) {
+                        $outletValues[$stateKey] = self::outletPriceDefault($target['price']);
+                    }
+                }
+
+                return [$outletId => $outletValues];
+            })
+            ->all();
     }
 
     /** @param array<int, array<string, mixed>> $overrides */
