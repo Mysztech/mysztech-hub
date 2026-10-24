@@ -6,6 +6,7 @@ use App\Services\ItemOutletPriceService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 
 beforeEach(function () {
     $tables = ['item_outlet_prices', 'item_outlet', 'outlets', 'items'];
@@ -93,7 +94,7 @@ it('requires a price for every outlet when strict pricing is enabled', function 
 
     expect(fn () => $service->validateStrict(true, ['outlet-a', 'outlet-b'], [''], [
         ['outlet_id' => 'outlet-a', 'variant_key' => '', 'selling_price' => 10],
-    ]))->toThrow(\Illuminate\Validation\ValidationException::class);
+    ]))->toThrow(ValidationException::class);
 });
 
 it('supports independent variant prices and a zero-price override', function () {
@@ -122,7 +123,12 @@ it('supports independent variant prices and a zero-price override', function () 
 });
 
 it('removes overrides for outlets no longer assigned to the item', function () {
-    $item = Item::forceCreate(['id' => 'item-sync', 'name' => 'Tea', 'price' => 4]);
+    $item = Item::forceCreate([
+        'id' => 'item-sync',
+        'name' => 'Tea',
+        'price' => 4,
+        'outlet_pricing_enabled' => true,
+    ]);
     DB::table('outlets')->insert(['id' => 'outlet-a', 'name' => 'Outlet A', 'created_at' => now(), 'updated_at' => now()]);
     DB::table('item_outlet')->insert(['item_id' => $item->id, 'outlet_id' => 'outlet-a', 'created_at' => now(), 'updated_at' => now()]);
 

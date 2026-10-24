@@ -6,6 +6,9 @@ use App\ApiPaginatorTrait;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\v1\ItemOutletPriceResource;
 use App\Models\ItemOutletPrice;
+use App\Models\Staff;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Throwable;
 
@@ -13,13 +16,19 @@ class ItemOutletPriceController extends Controller
 {
     use ApiPaginatorTrait;
 
-    public function list()
+    public function list(Request $request)
     {
-        $take = request()->get('take', 10);
-        $lastSyncAt = request()->header('last-sync-at');
+        $companyId = $this->companyId($request);
+
+        if ($companyId === null) {
+            return $this->return_api(false, Response::HTTP_FORBIDDEN, 'Your account is not linked to a company.', null, null);
+        }
+
+        $take = $request->get('take', 10);
+        $lastSyncAt = $request->header('last-sync-at');
 
         try {
-            $query = ItemOutletPrice::query();
+            $query = $this->queryForCompany($companyId);
 
             if ($lastSyncAt) {
                 $query->withTrashed()->where('updated_at', '>', $lastSyncAt);
@@ -40,10 +49,16 @@ class ItemOutletPriceController extends Controller
         }
     }
 
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
+        $companyId = $this->companyId($request);
+
+        if ($companyId === null) {
+            return $this->return_api(false, Response::HTTP_FORBIDDEN, 'Your account is not linked to a company.', null, null);
+        }
+
         try {
-            $model = ItemOutletPrice::find($id);
+            $model = $this->queryForCompany($companyId)->find($id);
 
             if (! $model) {
                 return $this->return_api(false, Response::HTTP_NOT_FOUND, 'Item outlet price not found', null, null);
@@ -53,5 +68,20 @@ class ItemOutletPriceController extends Controller
         } catch (Throwable $th) {
             return $this->return_api(false, Response::HTTP_INTERNAL_SERVER_ERROR, $th->getMessage(), null, null);
         }
+    }
+
+    private function companyId(Request $request): ?string
+    {
+        $staff = $request->user()?->staff()->withoutGlobalScopes()->first();
+
+        return $staff instanceof Staff && filled($staff->company_id)
+            ? (string) $staff->company_id
+            : null;
+    }
+
+    private function queryForCompany(string $companyId): Builder
+    {
+        return ItemOutletPrice::query()
+            ->whereHas('outlet', fn (Builder $query): Builder => $query->where('company_id', $companyId));
     }
 }
