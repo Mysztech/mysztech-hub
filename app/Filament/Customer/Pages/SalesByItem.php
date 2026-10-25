@@ -6,6 +6,8 @@ use App\Enums\ItemSoldByEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\ReceiptStatusEnum;
 use App\Models\Item;
+use App\Models\ReceiptItem;
+use App\Support\HourWindow;
 use App\Traits\HasDashboardFilter;
 use Carbon\Carbon;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -15,6 +17,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Url;
 
 class SalesByItem extends Page implements HasForms, HasTable
@@ -61,12 +64,12 @@ class SalesByItem extends Page implements HasForms, HasTable
         $periodFilter = $filterData['filterPeriod'] ?? null;
         $fromHrFilter = $filterData['filterFromHour'] ?? null;
         $toHrFilter = $filterData['filterToHour'] ?? null;
-        $outletFilter = isset($filterData['filterOutlet']) && !empty($filterData['filterOutlet']) ? $filterData['filterOutlet'] : null;
-        $staffFilter = isset($filterData['filterStaff']) && !empty($filterData['filterStaff']) ? $filterData['filterStaff'] : null;
-        $orderOptionFilter = isset($filterData['filterOrderOption']) && !empty($filterData['filterOrderOption']) ? $filterData['filterOrderOption'] : null;
-        $posDeviceFilter = isset($filterData['filterPosDevice']) && !empty($filterData['filterPosDevice']) ? $filterData['filterPosDevice'] : null;
+        $outletFilter = isset($filterData['filterOutlet']) && ! empty($filterData['filterOutlet']) ? $filterData['filterOutlet'] : null;
+        $staffFilter = isset($filterData['filterStaff']) && ! empty($filterData['filterStaff']) ? $filterData['filterStaff'] : null;
+        $orderOptionFilter = isset($filterData['filterOrderOption']) && ! empty($filterData['filterOrderOption']) ? $filterData['filterOrderOption'] : null;
+        $posDeviceFilter = isset($filterData['filterPosDevice']) && ! empty($filterData['filterPosDevice']) ? $filterData['filterPosDevice'] : null;
 
-        if (!isset($filterData['filterYear']) && !isset($filterData['filterPeriod'])) {
+        if (! isset($filterData['filterYear']) && ! isset($filterData['filterPeriod'])) {
             $yearFilter = Carbon::now()->year;
         }
 
@@ -105,7 +108,7 @@ class SalesByItem extends Page implements HasForms, HasTable
      * those orphaned rows were counted before, so this stays a pure removal
      * of cancelled sales.
      *
-     * @param  \Illuminate\Database\Eloquent\Builder<\App\Models\ReceiptItem>  $query
+     * @param  Builder<ReceiptItem>  $query
      */
     public static function excludeCancelledReceipts($query): void
     {
@@ -114,7 +117,7 @@ class SalesByItem extends Page implements HasForms, HasTable
         // raises "operator does not exist: character varying = integer".
         $query->whereDoesntHave(
             'receipt',
-            fn($q) => $q->where('receipt_status', (string) ReceiptStatusEnum::Cancelled()->value)
+            fn ($q) => $q->where('receipt_status', (string) ReceiptStatusEnum::Cancelled()->value)
         );
     }
 
@@ -122,14 +125,23 @@ class SalesByItem extends Page implements HasForms, HasTable
     {
         self::excludeCancelledReceipts($query);
 
-        $query->when($filters['yearFilter'], fn($q) => $q->whereYear('created_at', $filters['yearFilter']))
-            ->when($filters['periodFilter'], fn($q) => $q->whereBetween('created_at', [Carbon::parse($filters['periodStart'])->startOfDay(), Carbon::parse($filters['periodEnd'])->endOfDay()]))
-            ->when($filters['fromHrFilter'], fn($q) => $q->whereTime('created_at', '>=', $filters['fromHrFilter']))
-            ->when($filters['toHrFilter'], fn($q) => $q->whereTime('created_at', '<=', $filters['toHrFilter']))
-            ->when($filters['outletFilter'], fn($q) => $q->whereHas('receipt', fn($q) => $q->whereIn('outlet_id', $filters['outletFilter'])))
-            ->when($filters['staffFilter'], fn($q) => $q->whereHas('receipt', fn($q) => $q->whereIn('staff_id', $filters['staffFilter'])))
-            ->when($filters['orderOptionFilter'], fn($q) => $q->whereHas('receipt', fn($q) => $q->whereIn('order_option_id', $filters['orderOptionFilter'])))
-            ->when($filters['posDeviceFilter'], fn($q) => $q->whereHas('receipt', fn($q) => $q->whereIn('pos_device_id', $filters['posDeviceFilter'])));
+        $start = null;
+        $end = null;
+        if ($filters['yearFilter']) {
+            $start = Carbon::createFromDate((int) $filters['yearFilter'], 1, 1);
+            $end = Carbon::createFromDate((int) $filters['yearFilter'], 12, 31);
+        }
+        if ($filters['periodFilter']) {
+            $start = Carbon::parse($filters['periodStart']);
+            $end = Carbon::parse($filters['periodEnd']);
+        }
+
+        HourWindow::apply($query, 'created_at', $start, $end, $filters['fromHrFilter'], $filters['toHrFilter']);
+
+        $query->when($filters['outletFilter'], fn ($q) => $q->whereHas('receipt', fn ($q) => $q->whereIn('outlet_id', $filters['outletFilter'])))
+            ->when($filters['staffFilter'], fn ($q) => $q->whereHas('receipt', fn ($q) => $q->whereIn('staff_id', $filters['staffFilter'])))
+            ->when($filters['orderOptionFilter'], fn ($q) => $q->whereHas('receipt', fn ($q) => $q->whereIn('order_option_id', $filters['orderOptionFilter'])))
+            ->when($filters['posDeviceFilter'], fn ($q) => $q->whereHas('receipt', fn ($q) => $q->whereIn('pos_device_id', $filters['posDeviceFilter'])));
     }
 
     public static function generateQuery($filterData)
@@ -285,7 +297,7 @@ class SalesByItem extends Page implements HasForms, HasTable
                     ->state(function (Item $record) {
                         return $record->receiptItems
                             ->where('is_refunded', false)
-                            ->sum(fn($receiptItem) => $receiptItem->quantity * $record->cost);
+                            ->sum(fn ($receiptItem) => $receiptItem->quantity * $record->cost);
                     })
                     ->label('Cost')
                     ->numeric(
@@ -305,7 +317,7 @@ class SalesByItem extends Page implements HasForms, HasTable
 
                         $totalCost = $record->receiptItems
                             ->where('is_refunded', false)
-                            ->sum(fn($receiptItem) => $receiptItem->quantity * $record->cost);
+                            ->sum(fn ($receiptItem) => $receiptItem->quantity * $record->cost);
 
                         return $netSales - $totalCost;
                     })

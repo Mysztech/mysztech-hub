@@ -5,6 +5,7 @@ namespace App\Filament\Customer\Pages;
 use App\Enums\PermissionEnum;
 use App\Enums\ReceiptStatusEnum;
 use App\Models\Category;
+use App\Support\HourWindow;
 use App\Traits\HasDashboardFilter;
 use Carbon\Carbon;
 use Filament\Forms\Concerns\InteractsWithForms;
@@ -84,18 +85,14 @@ class SalesByCategory extends Page implements HasForms, HasTable
             // or they keep counting towards the category totals.
             SalesByItem::excludeCancelledReceipts($query);
 
-            $query->whereBetween('created_at', [$startDate, $endDate]);
-
-            // Apply time filters if set
-            if (! empty($filterData['filterFromHour'])) {
-                $fromTime = Carbon::parse($filterData['filterFromHour'])->format('H:i:s');
-                $query->whereRaw('created_at::time >= ?', [$fromTime]);
-            }
-
-            if (! empty($filterData['filterToHour'])) {
-                $toTime = Carbon::parse($filterData['filterToHour'])->format('H:i:s');
-                $query->whereRaw('created_at::time <= ?', [$toTime]);
-            }
+            HourWindow::apply(
+                $query,
+                'created_at',
+                $startDate,
+                $endDate,
+                $filterData['filterFromHour'] ?? null,
+                $filterData['filterToHour'] ?? null,
+            );
 
             // Apply staff filter if set
             if (isset($filterData['filterStaff']) && ! empty($filterData['filterStaff'])) {

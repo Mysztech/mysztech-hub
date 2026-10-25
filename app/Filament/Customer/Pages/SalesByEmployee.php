@@ -6,6 +6,7 @@ use App\Enums\PermissionEnum;
 use App\Enums\ReceiptStatusEnum;
 use App\Models\Outlet;
 use App\Models\Staff;
+use App\Support\HourWindow;
 use App\Traits\HasDashboardFilter;
 use BezhanSalleh\FilamentShield\Traits\HasPageShield;
 use Carbon\Carbon;
@@ -91,18 +92,14 @@ class SalesByEmployee extends Page implements HasForms, HasTable
 
         // Build a base receipt query with common filters
         $baseReceiptQuery = function ($query) use ($filterData, $startDate, $endDate) {
-            $query->whereBetween('created_at', [$startDate, $endDate]);
-
-            // Apply time filters if set
-            if (! empty($filterData['filterFromHour'])) {
-                $fromTime = Carbon::parse($filterData['filterFromHour'])->format('H:i:s');
-                $query->whereRaw('created_at::time >= ?', [$fromTime]);
-            }
-
-            if (! empty($filterData['filterToHour'])) {
-                $toTime = Carbon::parse($filterData['filterToHour'])->format('H:i:s');
-                $query->whereRaw('created_at::time <= ?', [$toTime]);
-            }
+            HourWindow::apply(
+                $query,
+                'created_at',
+                $startDate,
+                $endDate,
+                $filterData['filterFromHour'] ?? null,
+                $filterData['filterToHour'] ?? null,
+            );
 
             // Apply staff filter if set
             if (isset($filterData['filterStaff']) && ! empty($filterData['filterStaff'])) {

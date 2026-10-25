@@ -4,6 +4,7 @@ namespace App\Filament\Customer\Widgets;
 
 use App\Enums\ReceiptStatusEnum;
 use App\Models\Receipt;
+use App\Support\HourWindow;
 use Carbon\Carbon;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget as BaseWidget;
@@ -81,18 +82,21 @@ class ReceiptsStats extends BaseWidget
                 $periodEnd = str_replace('/', '-', $period[1]);
             }
 
-            $query = $query->whereBetween('created_at', [Carbon::parse($periodStart)->startOfDay(), Carbon::parse($periodEnd)->endOfDay()]);
+            $windowStart = Carbon::parse($periodStart);
+            $windowEnd = Carbon::parse($periodEnd);
         } else {
-            $query = $query->whereYear('created_at', $year);
+            $windowStart = Carbon::createFromDate((int) $year, 1, 1);
+            $windowEnd = Carbon::createFromDate((int) $year, 12, 31);
         }
 
-        if (isset($this->pageFilters['filterFromHour'])) {
-            $query = $query->whereTime('created_at', '>=', $this->pageFilters['filterFromHour']);
-        }
-
-        if (isset($this->pageFilters['filterToHour'])) {
-            $query = $query->whereTime('created_at', '<=', $this->pageFilters['filterToHour']);
-        }
+        $query = HourWindow::apply(
+            $query,
+            'created_at',
+            $windowStart,
+            $windowEnd,
+            $this->pageFilters['filterFromHour'] ?? null,
+            $this->pageFilters['filterToHour'] ?? null,
+        );
 
         if (isset($this->pageFilters['filterOutlet']) && count($this->pageFilters['filterOutlet']) > 0) {
             $query = $query->whereIn('outlet_id', $this->pageFilters['filterOutlet']);

@@ -4,6 +4,7 @@ namespace App\Filament\Exports;
 
 use App\Enums\ReceiptStatusEnum;
 use App\Models\Receipt;
+use App\Support\HourWindow;
 use Carbon\Carbon;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
@@ -36,21 +37,21 @@ class SalesSummaryExporter extends Exporter
             $periodStart = str_replace('/', '-', $period[0]);
             $periodEnd = str_replace('/', '-', $period[1]);
 
-            $query = $query->whereBetween('created_at', [
-                Carbon::parse($periodStart)->startOfDay(),
-                Carbon::parse($periodEnd)->endOfDay(),
-            ]);
+            $windowStart = Carbon::parse($periodStart);
+            $windowEnd = Carbon::parse($periodEnd);
         } else {
-            $query = $query->whereYear('created_at', $year);
+            $windowStart = Carbon::createFromDate((int) $year, 1, 1);
+            $windowEnd = Carbon::createFromDate((int) $year, 12, 31);
         }
 
-        if (isset($filterData['filterFromHour'])) {
-            $query = $query->whereTime('created_at', '>=', $filterData['filterFromHour']);
-        }
-
-        if (isset($filterData['filterToHour'])) {
-            $query = $query->whereTime('created_at', '<=', $filterData['filterToHour']);
-        }
+        $query = HourWindow::apply(
+            $query,
+            'created_at',
+            $windowStart,
+            $windowEnd,
+            $filterData['filterFromHour'] ?? null,
+            $filterData['filterToHour'] ?? null,
+        );
 
         if (! empty($filterData['filterOutlet'])) {
             $query = $query->whereIn('outlet_id', $filterData['filterOutlet']);
