@@ -19,6 +19,7 @@ use App\Http\Controllers\api\v1\DiscountSaleItemController;
 use App\Http\Controllers\api\v1\EmailController;
 use App\Http\Controllers\api\v1\FeatureController;
 use App\Http\Controllers\api\v1\ForgotPasswordController;
+use App\Http\Controllers\api\v2\Internal\HqController;
 use App\Http\Controllers\api\v1\InventoryController;
 use App\Http\Controllers\api\v1\InventoryOutletController;
 use App\Http\Controllers\api\v1\InventoryTransactionController;
@@ -73,9 +74,22 @@ use App\Http\Controllers\api\v2\DebugReportController;
 use App\Http\Middleware\AuthenticateStaffSessionRelease;
 use Illuminate\Support\Facades\Route;
 
-// Only authorize developer can use this API by providing the API key using X-Authorization key in the header
-// middleware('auth.apikey')->
-Route::prefix('v2')->name('v2.')->group(function () {
+    // Only authorize developer can use this API by providing the API key using X-Authorization key in the header
+    // middleware('auth.apikey')->
+    Route::prefix('v2')->name('v2.')->group(function () {
+    Route::prefix('internal/hq')->middleware('hq.service-key')->group(function () {
+    Route::get('directory/divisions', [HqController::class, 'divisions']);
+    Route::get('directory/companies', [HqController::class, 'companies']);
+    Route::get('directory/outlets', [HqController::class, 'outlets']);
+    Route::get('reports/overview', [HqController::class, 'overview']);
+    Route::get('reports/sales-trend', [HqController::class, 'salesTrend']);
+    Route::get('reports/rankings', [HqController::class, 'rankings']);
+    Route::get('reports/transactions', [HqController::class, 'transactions']);
+    Route::get('reports/outlet/{outletId}', [HqController::class, 'outlet']);
+    Route::get('reports/outlet/{outletId}/health', [HqController::class, 'health']);
+    });
+
+
     // Route::group(function () {
     // Email verification
     Route::prefix('email')->name('email.')->group(function () {
