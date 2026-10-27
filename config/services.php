@@ -44,4 +44,8 @@ return [
         'connect_timeout' => (int) env('MTS_RECEIPT_WEBHOOK_CONNECT_TIMEOUT', 5),
     ],
 
+    'hq' => [
+    'service_key' => env('HQ_SERVICE_KEY'),
+    ],
+
 ];
