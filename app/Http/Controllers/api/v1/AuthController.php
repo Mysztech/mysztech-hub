@@ -10,12 +10,16 @@ use App\Http\Resources\v1\UserResource;
 use App\Models\Company;
 use App\Models\PosDevice;
 use App\Models\Staff;
+use App\Models\StaffSession;
 use App\Models\User;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Laravel\Sanctum\NewAccessToken;
+use Laravel\Sanctum\PersonalAccessToken;
 use Seshac\Otp\Otp;
 
 class AuthController extends Controller
@@ -191,6 +195,58 @@ class AuthController extends Controller
         return $this->return_api(true, Response::HTTP_OK, null, null, null);
     }
 
+    /**
+     * Release only the staff PIN session bound to this bearer token and POS device.
+     *
+     * This intentionally does not touch the device, its owner token, or any shift.
+     */
+    public function logoutStaffSession(Request $request)
+    {
+        $posDeviceId = $request->header('pos-device-id');
+        if (! $posDeviceId || ! PosDevice::find($posDeviceId)) {
+            return $this->return_api(false, Response::HTTP_UNPROCESSABLE_ENTITY, __('Invalid POS Device ID'), null, null);
+        }
+
+        /** @var PersonalAccessToken $accessToken */
+        $accessToken = $request->attributes->get('staff_session_access_token');
+
+        $result = DB::transaction(function () use ($accessToken, $posDeviceId) {
+            $staffSession = StaffSession::query()
+                ->where('personal_access_token_id', $accessToken->getKey())
+                ->lockForUpdate()
+                ->first();
+
+            if (! $staffSession) {
+                return 'not_a_staff_session';
+            }
+
+            if ($staffSession->pos_device_id !== $posDeviceId) {
+                return 'wrong_device';
+            }
+
+            if ($staffSession->released_at) {
+                return 'already_released';
+            }
+
+            $staffSession->forceFill(['released_at' => now()])->save();
+            $accessToken->forceFill(['expires_at' => now()])->save();
+
+            return 'released';
+        });
+
+        if ($result === 'wrong_device') {
+            return $this->return_api(false, Response::HTTP_FORBIDDEN, __('This staff session belongs to another POS device.'), null, null);
+        }
+
+        return $this->return_api(
+            true,
+            Response::HTTP_OK,
+            $result === 'released' ? __('Staff session released.') : __('Staff session already released.'),
+            null,
+            null,
+        );
+    }
+
     // Login
     public function loginPin(Request $request)
     {
@@ -222,22 +278,72 @@ class AuthController extends Controller
             return $this->return_api(false, Response::HTTP_UNAUTHORIZED, __('You do not have permission to access POS device'), null, null);
         }
 
-        $currentShift = $staff->currentShift()->whereNull('closed_at')
-            ->whereHas('posDevice', function ($q) use ($posDeviceId) {
-                $q->where('is_active', true);
-                $q->where('id', '!=', $posDeviceId);
-            })->first();
-        if ($currentShift != null) {
+        $token = DB::transaction(function () use ($staff, $posDeviceId) {
+            // Locking the staff row makes two simultaneous device logins resolve
+            // deterministically instead of creating two active staff sessions.
+            $lockedStaff = Staff::query()->whereKey($staff->getKey())->lockForUpdate()->firstOrFail();
+
+            $activeSessionOnAnotherDevice = StaffSession::query()
+                ->active()
+                ->where('staff_id', $lockedStaff->getKey())
+                ->where('pos_device_id', '!=', $posDeviceId)
+                ->whereHas('posDevice', fn ($query) => $query->where('is_active', true))
+                ->exists();
+
+            if ($activeSessionOnAnotherDevice) {
+                return null;
+            }
+
+            // Sessions created before this release feature have no device-bound
+            // token record. Keep their existing shift-based protection until a
+            // subsequent PIN login creates a StaffSession for that device.
+            $legacyCurrentShift = $lockedStaff->currentShift()
+                ->whereNull('closed_at')
+                ->whereHas('posDevice', function ($query) use ($posDeviceId) {
+                    $query->where('is_active', true)->where('id', '!=', $posDeviceId);
+                })
+                ->first();
+
+            if ($legacyCurrentShift && ! StaffSession::query()
+                ->where('staff_id', $lockedStaff->getKey())
+                ->where('pos_device_id', $legacyCurrentShift->pos_device_id)
+                ->exists()) {
+                return null;
+            }
+
+            $existingSession = StaffSession::query()
+                ->where('staff_id', $lockedStaff->getKey())
+                ->where('pos_device_id', $posDeviceId)
+                ->lockForUpdate()
+                ->first();
+
+            // Re-authenticating on the same device replaces the prior PIN token.
+            if ($existingSession?->personal_access_token_id) {
+                PersonalAccessToken::query()
+                    ->whereKey($existingSession->personal_access_token_id)
+                    ->update(['expires_at' => now()]);
+            }
+
+            /** @var NewAccessToken $newAccessToken */
+            $newAccessToken = $lockedStaff->user->createToken('staff-pin-session');
+
+            StaffSession::updateOrCreate(
+                ['staff_id' => $lockedStaff->getKey(), 'pos_device_id' => $posDeviceId],
+                [
+                    'personal_access_token_id' => $newAccessToken->accessToken->getKey(),
+                    'released_at' => null,
+                ],
+            );
+
+            return $newAccessToken;
+        });
+
+        if (! $token) {
             return $this->return_api(false, Response::HTTP_UNAUTHORIZED, __('This staff already logged in on another device or outlet.'), null, null);
         }
 
         $user = $staff->user;
-
-        // Manually authenticate the user
-        // Auth::login($user);
-
-        // Create access token
-        $user->access_token = $user->createToken('auth-token')->plainTextToken;
+        $user->access_token = $token->plainTextToken;
 
         if ($user->access_token == null) {
             return $this->return_api(false, Response::HTTP_UNAUTHORIZED, __('Access token could not be generated'), null, null);

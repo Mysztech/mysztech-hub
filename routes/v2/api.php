@@ -70,6 +70,7 @@ use App\Http\Controllers\api\v1\WorldDivisionController;
 use App\Http\Controllers\api\v2\AccessControlController;
 use App\Http\Controllers\api\v2\DataCleanupController;
 use App\Http\Controllers\api\v2\DebugReportController;
+use App\Http\Middleware\AuthenticateStaffSessionRelease;
 use Illuminate\Support\Facades\Route;
 
 // Only authorize developer can use this API by providing the API key using X-Authorization key in the header
@@ -109,6 +110,12 @@ Route::prefix('v2')->name('v2.')->group(function () {
     // App Versions
     Route::get('app-versions/list', [AppVersionController::class, 'list'])->name('listAppVersions');
     Route::get('app-versions/{id}', [AppVersionController::class, 'show'])->name('showAppVersion');
+
+    // This deliberately does not use auth:sanctum: it also accepts a retry of
+    // the just-released, expired staff token and is a no-op after the first call.
+    Route::post('staff-session/logout', [AuthController::class, 'logoutStaffSession'])
+        ->middleware(AuthenticateStaffSessionRelease::class)
+        ->name('staff-session.logout');
 
     // Protected routes
     Route::middleware('auth:sanctum')->group(function () {
