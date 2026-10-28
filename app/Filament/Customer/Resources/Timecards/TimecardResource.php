@@ -4,6 +4,7 @@ namespace App\Filament\Customer\Resources\Timecards;
 
 use App\Filament\Customer\Resources\Timecards\Pages\ListTimecards;
 use App\Filament\Customer\Resources\TimecardResource\Pages;
+use App\Models\StaffSession;
 use App\Models\Timecard;
 use Carbon\Carbon;
 use Filament\Actions\Action;
@@ -16,7 +17,9 @@ use Filament\Tables;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class TimecardResource extends Resource
 {
@@ -77,25 +80,47 @@ class TimecardResource extends Resource
                             ->helperText(fn (Timecard $record): string => 'Clocked in at '.Carbon::parse($record->clock_in)->format('d-m-Y H:i')),
                     ])
                     ->action(function (Timecard $record, array $data): void {
-                        if ($record->clock_out !== null) {
-                            return;
-                        }
+                        DB::transaction(function () use ($record, $data): void {
+                            $timecard = Timecard::query()
+                                ->whereKey($record->getKey())
+                                ->lockForUpdate()
+                                ->firstOrFail();
 
-                        $clockIn = Carbon::parse($record->clock_in);
-                        $clockOut = $clockIn->copy()->setTimeFromTimeString($data['clock_out']);
+                            if ($timecard->clock_out !== null) {
+                                return;
+                            }
 
-                        if (! $clockOut->isAfter($clockIn)) {
-                            throw ValidationException::withMessages([
-                                'clock_out' => 'Clock out time must be after the clock in time.',
-                            ]);
-                        }
+                            $clockIn = Carbon::parse($timecard->clock_in);
+                            $clockOut = $clockIn->copy()->setTimeFromTimeString($data['clock_out']);
 
-                        $record->clock_out = $clockOut;
-                        $record->total_hour = 0;
-                        $record->save();
+                            if (! $clockOut->isAfter($clockIn)) {
+                                throw ValidationException::withMessages([
+                                    'clock_out' => 'Clock out time must be after the clock in time.',
+                                ]);
+                            }
+
+                            $timecard->clock_out = $clockOut;
+                            $timecard->total_hour = 0;
+                            $timecard->save();
+
+                            StaffSession::query()
+                                ->active()
+                                ->where('staff_id', $timecard->staff_id)
+                                ->lockForUpdate()
+                                ->get()
+                                ->each(function (StaffSession $session): void {
+                                    $session->forceFill(['released_at' => now()])->save();
+
+                                    if ($session->personal_access_token_id !== null) {
+                                        PersonalAccessToken::query()
+                                            ->whereKey($session->personal_access_token_id)
+                                            ->update(['expires_at' => now()]);
+                                    }
+                                });
+                        });
 
                         Notification::make()
-                            ->title('Clocked out successfully')
+                            ->title('Clocked out and POS session released successfully')
                             ->success()
                             ->send();
                     }),
