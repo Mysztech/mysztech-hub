@@ -5,13 +5,18 @@ namespace App\Filament\Customer\Resources\Timecards;
 use App\Filament\Customer\Resources\Timecards\Pages\ListTimecards;
 use App\Filament\Customer\Resources\TimecardResource\Pages;
 use App\Models\Timecard;
+use Carbon\Carbon;
+use Filament\Actions\Action;
 use Filament\Forms;
+use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Form;
+use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Validation\ValidationException;
 
 class TimecardResource extends Resource
 {
@@ -53,7 +58,48 @@ class TimecardResource extends Resource
                     ->relationship('outlet', 'name')
                     ->native(false),
             ])
-            ->recordActions([])
+            ->recordActions([
+                Action::make('clock_out')
+                    ->label('Clock Out')
+                    ->icon('heroicon-o-stop-circle')
+                    ->color('danger')
+                    ->visible(fn (Timecard $record): bool => $record->clock_out === null)
+                    ->requiresConfirmation()
+                    ->modalHeading('Clock Out')
+                    ->modalDescription('Enter the time the staff member clocked out.')
+                    ->modalSubmitActionLabel('Clock Out')
+                    ->form([
+                        TimePicker::make('clock_out')
+                            ->label('Clock Out Time')
+                            ->seconds(false)
+                            ->default(fn (): string => now()->format('H:i'))
+                            ->required()
+                            ->helperText(fn (Timecard $record): string => 'Clocked in at '.Carbon::parse($record->clock_in)->format('d-m-Y H:i')),
+                    ])
+                    ->action(function (Timecard $record, array $data): void {
+                        if ($record->clock_out !== null) {
+                            return;
+                        }
+
+                        $clockIn = Carbon::parse($record->clock_in);
+                        $clockOut = $clockIn->copy()->setTimeFromTimeString($data['clock_out']);
+
+                        if (! $clockOut->isAfter($clockIn)) {
+                            throw ValidationException::withMessages([
+                                'clock_out' => 'Clock out time must be after the clock in time.',
+                            ]);
+                        }
+
+                        $record->clock_out = $clockOut;
+                        $record->total_hour = 0;
+                        $record->save();
+
+                        Notification::make()
+                            ->title('Clocked out successfully')
+                            ->success()
+                            ->send();
+                    }),
+            ])
             ->toolbarActions([])
             ->defaultSort('updated_at', 'desc');
     }
