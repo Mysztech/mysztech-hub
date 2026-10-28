@@ -11,6 +11,8 @@ use App\Models\Inventory;
 use App\Models\InventoryTransaction;
 use App\Models\Item;
 use App\Models\ItemRepresentation;
+use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\Modifier;
 use App\Models\OrderOption;
 use App\Models\Outlet;
@@ -32,6 +34,8 @@ use App\Observers\InventoryObserver;
 use App\Observers\InventoryTransactionObserver;
 use App\Observers\ItemObserver;
 use App\Observers\ItemRepresentationObserver;
+use App\Observers\KitchenSaleItemObserver;
+use App\Observers\KitchenSaleObserver;
 use App\Observers\ModifierObserver;
 use App\Observers\OrderOptionObserver;
 use App\Observers\OutletObserver;
@@ -82,5 +86,8 @@ class ObserverServiceProvider extends ServiceProvider
         InventoryTransaction::observe(InventoryTransactionObserver::class);
         Receipt::observe(ReceiptWebhookObserver::class);
         Shift::observe(ShiftObserver::class);
+        // KDS has its own ticket stream; these observers do not alter POS sales or printer state.
+        Sale::observe(KitchenSaleObserver::class);
+        SaleItem::observe(KitchenSaleItemObserver::class);
     }
 }
