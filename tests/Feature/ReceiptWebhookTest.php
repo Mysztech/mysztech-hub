@@ -189,6 +189,27 @@ test('it posts a signed, complete receipt payload', function () {
     });
 });
 
+test('it sends zero tax when tax values are missing', function () {
+    $receipt = createWebhookReceipt(['total_taxes' => null]);
+    ReceiptItem::create([
+        'id' => '01JWEBHOOKITEM0000000000002',
+        'receipt_id' => $receipt->id,
+        'name' => 'Teh',
+        'price' => '2.00',
+        'quantity' => '1.000',
+        'total_tax' => null,
+        'net_sale' => '2.00',
+    ]);
+
+    $payload = app(ReceiptCreatedWebhookPayload::class)->make(
+        $receipt->fresh(['receiptItems']),
+        '0c02f913-57ca-4d45-9e84-a6f5d1f35229',
+    );
+
+    expect($payload['data']['receipt']['totals']['tax'])->toBe('0.00')
+        ->and($payload['data']['receipt']['items'][0]['tax'])->toBe('0.00');
+});
+
 test('it throws for an unsuccessful response so the queue retries the delivery', function () {
     $receipt = createWebhookReceipt();
 
@@ -204,14 +225,14 @@ test('it throws for an unsuccessful response so the queue retries the delivery',
         ->toThrow(RuntimeException::class, 'Receipt webhook endpoint returned HTTP 503.');
 });
 
-function createWebhookReceipt(): Receipt
+function createWebhookReceipt(array $overrides = []): Receipt
 {
     DB::table('outlets')->updateOrInsert(
         ['id' => '01JWEBHOOKOUTLET000000000001'],
         ['name' => 'MTS Test Outlet', 'created_at' => now(), 'updated_at' => now()],
     );
 
-    return Receipt::create([
+    return Receipt::create(array_merge([
         'id' => '01JWEBHOOKRECEIPT00000000001',
         'show_uuid' => 'INV001-000220',
         'outlet_id' => '01JWEBHOOKOUTLET000000000001',
@@ -235,5 +256,5 @@ function createWebhookReceipt(): Receipt
         'open_order_name' => 'Order - 16:12',
         'running_number' => '71',
         'remarks' => '',
-    ]);
+    ], $overrides));
 }
