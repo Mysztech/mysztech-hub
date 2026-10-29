@@ -16,7 +16,7 @@ return new class extends Migration
             $table->string('device_id')->unique();
             $table->string('name');
             $table->string('host', 255);
-            $table->unsignedSmallInteger('port')->default(8080);
+            $table->unsignedInteger('port')->default(8080);
             // DepartmentPrinter IDs. Keeping this JSON makes a display capable of serving multiple stations.
             $table->json('department_ids');
             $table->string('pairing_status')->default('pending')->index();

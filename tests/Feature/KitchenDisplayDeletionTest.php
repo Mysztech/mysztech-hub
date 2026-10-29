@@ -19,7 +19,7 @@ test('deleting a kitchen display removes its legacy delivery data', function () 
         'device_id' => (string) Str::uuid(),
         'name' => 'Deletion Test Display',
         'host' => '127.0.0.1',
-        'port' => 8080,
+        'port' => 34059,
         'department_ids' => json_encode([(string) Str::ulid()], JSON_THROW_ON_ERROR),
         'pairing_status' => 'paired',
         'pairing_nonce_hash' => hash('sha256', 'nonce'),
