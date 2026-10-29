@@ -70,7 +70,7 @@ class ReceiptCreatedWebhookPayload
                     'totals' => [
                         'gross_sale' => $this->decimal($receipt, 'gross_sale'),
                         'discount' => $this->decimal($receipt, 'total_discount'),
-                        'tax' => $this->decimal($receipt, 'total_taxes'),
+                        'tax' => $this->decimal($receipt, 'total_taxes') ?? '0.00',
                         'included_tax' => $this->decimal($receipt, 'total_included_taxes'),
                         'cash_rounding' => $this->decimal($receipt, 'total_cash_rounding'),
                         'adjusted_price' => $this->decimal($receipt, 'adjusted_price'),
@@ -94,7 +94,7 @@ class ReceiptCreatedWebhookPayload
                             'unit_price' => $this->decimal($item, 'price'),
                             'gross_amount' => $this->decimal($item, 'gross_amount'),
                             'discount' => $this->decimal($item, 'total_discount'),
-                            'tax' => $this->decimal($item, 'total_tax'),
+                            'tax' => $this->decimal($item, 'total_tax') ?? '0.00',
                             'net_sale' => $this->decimal($item, 'net_sale'),
                             'is_refunded' => (bool) $item->is_refunded,
                             'total_refunded' => $this->decimal($item, 'total_refunded'),
