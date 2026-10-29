@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class KitchenDisplay extends Model
 {
@@ -37,5 +38,18 @@ class KitchenDisplay extends Model
     public function posDevice(): BelongsTo { return $this->belongsTo(PosDevice::class); }
     public function pairedBy(): BelongsTo { return $this->belongsTo(User::class, 'paired_by_user_id'); }
     public function tokens(): HasMany { return $this->hasMany(KitchenDisplayToken::class); }
-    public function tickets(): HasMany { return $this->hasMany(KitchenTicket::class); }
+
+    public function deletePermanently(): void
+    {
+        DB::transaction(function (): void {
+            DB::table('kitchen_ticket_events')->whereIn('kitchen_ticket_id', function ($query): void {
+                $query->select('id')->from('kitchen_tickets')->where('kitchen_display_id', $this->id);
+            })->delete();
+            DB::table('kitchen_tickets')->where('kitchen_display_id', $this->id)->delete();
+
+            $this->tokens()->each(fn (KitchenDisplayToken $token) => $token->personalAccessToken?->delete());
+            $this->tokens()->delete();
+            $this->delete();
+        });
+    }
 }

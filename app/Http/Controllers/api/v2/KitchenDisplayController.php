@@ -2,13 +2,11 @@
 
 namespace App\Http\Controllers\api\v2;
 
-use App\Events\KitchenDisplayTestMessage;
 use App\Http\Controllers\Controller;
 use App\Models\DepartmentPrinter;
 use App\Models\KitchenDisplay;
 use App\Models\KitchenDisplayToken;
 use App\Models\PosDevice;
-use App\Services\KitchenTicketService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Hash;
@@ -16,7 +14,6 @@ use Illuminate\Support\Facades\Hash;
 class KitchenDisplayController extends Controller
 {
     private const PAIRING_MINUTES = 10;
-    private const TOKEN_DAYS = 90;
 
     public function startPairing(Request $request)
     {
@@ -74,33 +71,20 @@ class KitchenDisplayController extends Controller
             return $this->return_api(false, Response::HTTP_UNPROCESSABLE_ENTITY, 'The pairing challenge is invalid or expired.', null, null);
         }
 
+        // Revoke tokens issued by the retired cloud-ticket flow.
         $kitchenDisplay->tokens()->whereNull('revoked_at')->each(function (KitchenDisplayToken $token): void {
-            $token->personal_access_token_id && $token->personalAccessToken?->delete();
+            $token->personalAccessToken?->delete();
             $token->update(['revoked_at' => now()]);
         });
-        $expiresAt = now()->addDays(self::TOKEN_DAYS);
-        $newToken = $user->createToken('kitchen-display:'.$kitchenDisplay->id, ['kitchen-display:access'], $expiresAt);
-        $kitchenDisplay->tokens()->create([
-            'personal_access_token_id' => $newToken->accessToken->id,
-            'token_hash' => $newToken->accessToken->token,
-            'expires_at' => $expiresAt,
-        ]);
-        $kitchenDisplay->update(['pairing_status' => 'paired', 'paired_at' => now(), 'last_seen_at' => now()]);
-        app(KitchenTicketService::class)->reconcileDisplay($kitchenDisplay->fresh());
+        $kitchenDisplay->update(['pairing_status' => 'paired', 'paired_at' => now()]);
 
         return $this->return_api(true, Response::HTTP_OK, null, [
             'display_id' => $kitchenDisplay->id,
-            'access_token' => $newToken->plainTextToken,
-            'expires_at' => $expiresAt,
-            'handoff' => [
-                // The KDS initiated the LAN connection to the POS. The POS returns
-                // this credential bundle over that already-established connection;
-                // the backend never attempts to dial a private outlet IP.
-                'transport' => 'existing-kds-to-pos-ip-connection',
-                'api_base_url' => url('/api/v2'),
-                'broadcast_auth_url' => url('/broadcasting/auth'),
-                'channel_name' => 'private-kitchen-display-'.$kitchenDisplay->id,
-                'echo_channel' => 'kitchen-display-'.$kitchenDisplay->id,
+            'pairing_status' => 'paired',
+            'delivery' => [
+                'transport' => 'pos-lan',
+                'direction' => 'kds-connects-to-pos',
+                'protocol' => 'kitchen-order.v1',
             ],
         ], null);
     }
@@ -128,9 +112,6 @@ class KitchenDisplayController extends Controller
         ]);
         if (isset($data['department_ids'])) $this->assertDepartmentsBelongToCompany($user, $data['department_ids']);
         $kitchenDisplay->update($data);
-        if (array_key_exists('department_ids', $data) || array_key_exists('is_enabled', $data)) {
-            app(KitchenTicketService::class)->reconcileDisplay($kitchenDisplay->fresh());
-        }
         return $this->return_api(true, Response::HTTP_OK, null, $kitchenDisplay->fresh(), null);
     }
 
@@ -138,25 +119,8 @@ class KitchenDisplayController extends Controller
     {
         $user = $this->staffUser($request);
         $this->assertOutletAccess($user, $kitchenDisplay->outlet_id);
-        $kitchenDisplay->tokens()->whereNull('revoked_at')->each(function (KitchenDisplayToken $token): void {
-            $token->personalAccessToken?->delete();
-            $token->update(['revoked_at' => now()]);
-        });
-        $kitchenDisplay->update(['pairing_status' => 'revoked', 'is_enabled' => false]);
-        app(KitchenTicketService::class)->reconcileDisplay($kitchenDisplay->fresh());
+        $kitchenDisplay->deletePermanently();
         return $this->return_api(true, Response::HTTP_OK, null, null, null);
-    }
-
-    public function test(Request $request, KitchenDisplay $kitchenDisplay)
-    {
-        $user = $this->staffUser($request);
-        $this->assertOutletAccess($user, $kitchenDisplay->outlet_id);
-        abort_if($kitchenDisplay->pairing_status !== 'paired' || ! $kitchenDisplay->is_enabled, 409, 'The kitchen display is not active.');
-        KitchenDisplayTestMessage::dispatch($kitchenDisplay);
-        return $this->return_api(true, Response::HTTP_OK, null, [
-            'pairing_status' => $kitchenDisplay->pairing_status, 'last_seen_at' => $kitchenDisplay->last_seen_at,
-            'test_broadcast_sent' => true,
-        ], null);
     }
 
     private function staffUser(Request $request)

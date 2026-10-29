@@ -72,8 +72,6 @@ use App\Http\Controllers\api\v2\AccessControlController;
 use App\Http\Controllers\api\v2\DataCleanupController;
 use App\Http\Controllers\api\v2\DebugReportController;
 use App\Http\Controllers\api\v2\KitchenDisplayController;
-use App\Http\Controllers\api\v2\KitchenTicketController;
-use App\Http\Middleware\EnsureKitchenDisplayToken;
 use App\Http\Middleware\RejectKitchenDisplayToken;
 use App\Http\Middleware\AuthenticateStaffSessionRelease;
 use Illuminate\Support\Facades\Route;
@@ -135,14 +133,8 @@ use Illuminate\Support\Facades\Route;
         ->middleware(AuthenticateStaffSessionRelease::class)
         ->name('staff-session.logout');
 
-    Route::middleware(['auth:sanctum', EnsureKitchenDisplayToken::class])->group(function () {
-        Route::get('kitchen-tickets', [KitchenTicketController::class, 'index']);
-        Route::patch('kitchen-tickets/{kitchenTicket}/status', [KitchenTicketController::class, 'updateStatus']);
-        Route::post('kitchen-tickets/{kitchenTicket}/ack', [KitchenTicketController::class, 'acknowledge']);
-    });
-
     // Protected POS/back-office routes. Display credentials are explicitly rejected
-    // here so they cannot inherit the paired staff user's broader POS permissions.
+    // here so previously issued display tokens cannot inherit POS permissions.
     Route::middleware(['auth:sanctum', RejectKitchenDisplayToken::class])->group(function () {
         // Kitchen display provisioning is performed by a staff/POS token.
         Route::post('kitchen-displays/pair/start', [KitchenDisplayController::class, 'startPairing'])->middleware('throttle:10,1');
@@ -150,7 +142,6 @@ use Illuminate\Support\Facades\Route;
         Route::get('kitchen-displays', [KitchenDisplayController::class, 'index']);
         Route::patch('kitchen-displays/{kitchenDisplay}', [KitchenDisplayController::class, 'update']);
         Route::delete('kitchen-displays/{kitchenDisplay}', [KitchenDisplayController::class, 'destroy']);
-        Route::post('kitchen-displays/{kitchenDisplay}/test', [KitchenDisplayController::class, 'test']);
 
         // To logout
         Route::get('logout', [AuthController::class, 'logout']);
