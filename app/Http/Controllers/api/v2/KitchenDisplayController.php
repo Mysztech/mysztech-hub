@@ -55,6 +55,7 @@ class KitchenDisplayController extends Controller
 
         return $this->return_api(true, Response::HTTP_CREATED, null, [
             'id' => $display->id, 'pairing_status' => $display->pairing_status,
+            'host' => $display->host, 'port' => $display->port,
             'expires_at' => $display->pairing_expires_at,
         ], null);
     }

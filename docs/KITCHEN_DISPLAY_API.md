@@ -1,4 +1,4 @@
-.0# Kitchen Display LAN Integration
+# Kitchen Display LAN Integration
 
 **Protocol:** `kitchen-order.v1`
 
@@ -78,7 +78,7 @@ The operator enters or discovers the POS LAN address. KDS opens a persistent
 WebSocket connection:
 
 ```text
-ws://{pos-ip}:{pos-port}/kds
+ws://{pos-ip}:8080/kds
 ```
 
 For production outlet networks, use `wss://` when the POS can provide a locally
@@ -130,14 +130,15 @@ Content-Type: application/json
 }
 ```
 
-`host` and `port` identify the POS LAN service to which the KDS connected.
+`host` identifies the POS LAN address. The supported POS LAN service listens on
+port `8080`, so clients connect to `ws://{host}:8080/kds`.
 
 Validation:
 
 - `display_id`: required string, maximum 128 characters
 - `name`: required string, maximum 120 characters
 - `host`: required IPv4 or IPv6 address
-- `port`: required integer from 1 to 65535
+- `port`: required integer from 1 to 65535; send `8080` for the supported POS LAN endpoint
 - `outlet_id`: required existing outlet available to the staff user
 - `department_ids`: required non-empty array of departments belonging to the staff company
 - `nonce`: required string, maximum 255 characters
@@ -154,6 +155,8 @@ Success: `201 Created`
   "data": {
     "id": "kitchen-display-id",
     "pairing_status": "pending",
+    "host": "192.168.1.10",
+    "port": 8080,
     "expires_at": "2026-10-29T10:10:00Z"
   },
   "errors": null
@@ -392,6 +395,9 @@ Validation:
 
 Success returns the updated display object in `data`. POS must immediately update
 its live connection routing after changing departments or `is_enabled`.
+
+Existing displays that contain an older random port are not changed automatically.
+Update them with this endpoint using `"port": 8080`, or pair the display again.
 
 ### 4.3 Delete a paired display
 
