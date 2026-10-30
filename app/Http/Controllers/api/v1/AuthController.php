@@ -11,6 +11,7 @@ use App\Models\Company;
 use App\Models\PosDevice;
 use App\Models\Staff;
 use App\Models\StaffSession;
+use App\Models\Shift;
 use App\Models\User;
 use Exception;
 use Illuminate\Http\Request;
@@ -230,6 +231,18 @@ class AuthController extends Controller
 
             $staffSession->forceFill(['released_at' => now()])->save();
             $accessToken->forceFill(['expires_at' => now()])->save();
+
+            $staff = Staff::query()
+                ->whereKey($staffSession->staff_id)
+                ->lockForUpdate()
+                ->first();
+
+            if ($staff?->current_shift_id && Shift::query()
+                ->whereKey($staff->current_shift_id)
+                ->where('pos_device_id', $posDeviceId)
+                ->exists()) {
+                $staff->update(['current_shift_id' => null]);
+            }
 
             return 'released';
         });

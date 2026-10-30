@@ -82,7 +82,7 @@ function pinLogin(object $test, PosDevice $device)
     ])->postJson('/api/v2/login-pin', ['pin' => '2468']);
 }
 
-test('staff clock-out releases only the staff token and leaves the device and shift untouched', function () {
+test('staff clock-out releases the staff token and clears its current shift assignment', function () {
     $shift = Shift::withoutGlobalScopes()->create([
         'outlet_id' => $this->outlet->id,
         'pos_device_id' => $this->deviceA->id,
@@ -119,7 +119,7 @@ test('staff clock-out releases only the staff token and leaves the device and sh
         ->and($this->ownerToken->accessToken->fresh()->expires_at)->toBeNull()
         ->and($this->deviceA->fresh()->is_active)->toBeTrue()
         ->and($shift->fresh()->closed_at)->toBeNull()
-        ->and($this->staff->fresh()->current_shift_id)->toBe($shift->id);
+        ->and($this->staff->fresh()->current_shift_id)->toBeNull();
 });
 
 test('a released staff can immediately PIN-login on another device while the shift stays open', function () {
