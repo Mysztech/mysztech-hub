@@ -1,16 +1,20 @@
 <?php
 
 use App\Enums\PermissionEnum;
+use App\Filament\Customer\Resources\Timecards\Pages\ListTimecards;
 use App\Models\Company;
 use App\Models\Outlet;
 use App\Models\PosDevice;
 use App\Models\Shift;
 use App\Models\Staff;
 use App\Models\StaffSession;
+use App\Models\Timecard;
 use App\Models\User;
+use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\PersonalAccessToken;
+use Livewire\Livewire;
 use Spatie\Permission\Models\Permission;
 
 uses(RefreshDatabase::class);
@@ -72,6 +76,8 @@ beforeEach(function () {
 
     $permission = Permission::findOrCreate(PermissionEnum::AccessPOS()->value, 'web');
     $this->staffUser->givePermissionTo($permission);
+
+    Filament::setCurrentPanel(Filament::getPanel('customer'));
 });
 
 function pinLogin(object $test, PosDevice $device)
@@ -82,7 +88,56 @@ function pinLogin(object $test, PosDevice $device)
     ])->postJson('/api/v2/login-pin', ['pin' => '2468']);
 }
 
-test('staff clock-out releases only the staff token and leaves the device and shift untouched', function () {
+test('attendance clock-out releases the POS session and lets the staff log in elsewhere', function () {
+    $shift = Shift::withoutGlobalScopes()->create([
+        'outlet_id' => $this->outlet->id,
+        'pos_device_id' => $this->deviceA->id,
+        'pos_device_name' => $this->deviceA->name,
+        'opened_by' => $this->staff->id,
+        'starting_cash' => 100,
+    ]);
+    $this->staff->update(['current_shift_id' => $shift->id]);
+
+    $timecard = Timecard::withoutGlobalScopes()->create([
+        'staff_id' => $this->staff->id,
+        'outlet_id' => $this->outlet->id,
+        'shift_id' => $shift->id,
+        'clock_in' => now()->subHours(2),
+    ]);
+
+    pinLogin($this, $this->deviceA)->assertOk();
+
+    $permission = Permission::findOrCreate(PermissionEnum::ManageEmployee()->value, 'web');
+    $this->staffUser->givePermissionTo($permission);
+
+    $future = now()->addMinute();
+
+    Livewire::actingAs($this->staffUser)
+        ->test(ListTimecards::class)
+        ->callTableAction('clock_out', $timecard, [
+            'clock_out_date' => $future->toDateString(),
+            'clock_out_time' => $future->format('H:i'),
+        ])
+        ->assertHasTableActionErrors(['clock_out_time']);
+
+    $clockOut = now()->subHour();
+
+    Livewire::actingAs($this->staffUser)
+        ->test(ListTimecards::class)
+        ->callTableAction('clock_out', $timecard, [
+            'clock_out_date' => $clockOut->toDateString(),
+            'clock_out_time' => $clockOut->format('H:i'),
+        ])
+        ->assertHasNoTableActionErrors();
+
+    expect($timecard->fresh()->clock_out)->toStartWith($clockOut->format('Y-m-d H:i'))
+        ->and($this->staff->fresh()->current_shift_id)->toBeNull()
+        ->and(StaffSession::query()->where('pos_device_id', $this->deviceA->id)->firstOrFail()->released_at)->not->toBeNull();
+
+    pinLogin($this, $this->deviceB)->assertOk();
+});
+
+test('staff clock-out releases the staff token and clears its current shift assignment', function () {
     $shift = Shift::withoutGlobalScopes()->create([
         'outlet_id' => $this->outlet->id,
         'pos_device_id' => $this->deviceA->id,
@@ -119,7 +174,7 @@ test('staff clock-out releases only the staff token and leaves the device and sh
         ->and($this->ownerToken->accessToken->fresh()->expires_at)->toBeNull()
         ->and($this->deviceA->fresh()->is_active)->toBeTrue()
         ->and($shift->fresh()->closed_at)->toBeNull()
-        ->and($this->staff->fresh()->current_shift_id)->toBe($shift->id);
+        ->and($this->staff->fresh()->current_shift_id)->toBeNull();
 });
 
 test('a released staff can immediately PIN-login on another device while the shift stays open', function () {

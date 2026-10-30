@@ -4,11 +4,13 @@ namespace App\Filament\Customer\Resources\Timecards;
 
 use App\Filament\Customer\Resources\Timecards\Pages\ListTimecards;
 use App\Filament\Customer\Resources\TimecardResource\Pages;
+use App\Models\Staff;
 use App\Models\StaffSession;
 use App\Models\Timecard;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Forms;
+use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
@@ -72,7 +74,12 @@ class TimecardResource extends Resource
                     ->modalDescription('Enter the time the staff member clocked out.')
                     ->modalSubmitActionLabel('Clock Out')
                     ->form([
-                        TimePicker::make('clock_out')
+                        DatePicker::make('clock_out_date')
+                            ->label('Clock Out Date')
+                            ->default(fn (): string => now()->toDateString())
+                            ->maxDate(now())
+                            ->required(),
+                        TimePicker::make('clock_out_time')
                             ->label('Clock Out Time')
                             ->seconds(false)
                             ->default(fn (): string => now()->format('H:i'))
@@ -91,17 +98,29 @@ class TimecardResource extends Resource
                             }
 
                             $clockIn = Carbon::parse($timecard->clock_in);
-                            $clockOut = $clockIn->copy()->setTimeFromTimeString($data['clock_out']);
+                            $clockOut = Carbon::parse($data['clock_out_date'])
+                                ->setTimeFromTimeString($data['clock_out_time']);
 
                             if (! $clockOut->isAfter($clockIn)) {
                                 throw ValidationException::withMessages([
-                                    'clock_out' => 'Clock out time must be after the clock in time.',
+                                    'clock_out_time' => 'Clock out time must be after the clock in time.',
+                                ]);
+                            }
+
+                            if ($clockOut->isFuture()) {
+                                throw ValidationException::withMessages([
+                                    'clock_out_time' => 'Clock out date and time cannot be in the future.',
                                 ]);
                             }
 
                             $timecard->clock_out = $clockOut;
                             $timecard->total_hour = 0;
                             $timecard->save();
+
+                            Staff::query()
+                                ->whereKey($timecard->staff_id)
+                                ->lockForUpdate()
+                                ->update(['current_shift_id' => null]);
 
                             StaffSession::query()
                                 ->active()

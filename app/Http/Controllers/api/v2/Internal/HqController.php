@@ -20,7 +20,7 @@ class HqController extends Controller
     public function divisions(Request $request): JsonResponse
     {
         $perPage = $this->directoryPerPage($request);
-        $countryIds = Country::query()->where('code', 'MY')->pluck('id');
+        $countryIds = Country::query()->where('code', 'my')->pluck('id');
         $divisions = Division::query()
             ->whereIn('country_id', $countryIds)
             ->orderBy('name')
