@@ -127,6 +127,9 @@ return [
         \App\Models\InventoryTransaction::class => [
             \App\Models\Scopes\OutletScope::class,
         ],
+        \App\Models\PurchaseOrder::class => [
+            \App\Models\Scopes\OutletScope::class,
+        ],
         \App\Models\Discount::class => [
             \App\Models\Scopes\OutletScope::class,
         ],
