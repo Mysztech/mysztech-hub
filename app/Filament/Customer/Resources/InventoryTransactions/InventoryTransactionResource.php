@@ -270,7 +270,7 @@ class InventoryTransactionResource extends Resource
     public static function reasonLabel(?string $reason): ?string
     {
         if ($reason !== null && str_contains(strtoupper($reason), 'VOID ORDER')) {
-            return 'Returned Item';
+            return str_ireplace('VOID ORDER', 'Returned Item', $reason);
         }
 
         return match ($reason) {
