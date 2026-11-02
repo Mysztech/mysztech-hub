@@ -86,6 +86,21 @@ it('fills every new outlet from the base price without overwriting an open price
     ]);
 });
 
+it('initializes every selected outlet from the base price', function () {
+    $values = FilamentItemResource::fillMissingOutletPriceValues(
+        [],
+        ['outlet-a', 'outlet-b'],
+        false,
+        [],
+        '8',
+    );
+
+    expect($values)->toBe([
+        'outlet-a' => ['_base' => '8.00'],
+        'outlet-b' => ['_base' => '8.00'],
+    ]);
+});
+
 it('initializes every selected outlet as open price when no base price exists', function () {
     $values = FilamentItemResource::fillMissingOutletPriceValues(
         [],
