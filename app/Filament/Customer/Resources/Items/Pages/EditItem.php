@@ -122,8 +122,18 @@ class EditItem extends EditRecord
         $this->lowStockThreshold = $data['low_stock_threshold'] ?? null;
         unset($data['low_stock_threshold']);
 
-        $this->outletPriceOverrides = ItemResource::outletPriceOverrides(
+        $formState = $this->form->getRawState();
+        $outletIds = $formState['outlet_options'] ?? $this->record->outlets()->pluck('outlets.id')->all();
+        $data['outlet_price_values'] = ItemResource::fillMissingOutletPriceValues(
             $data['outlet_price_values'] ?? [],
+            $outletIds,
+            (bool) ($data['variants_enabled'] ?? false),
+            $data['variant_option_json'] ?? [],
+            $formState['price'] ?? $this->record->price,
+        );
+
+        $this->outletPriceOverrides = ItemResource::outletPriceOverrides(
+            $data['outlet_price_values'],
             (bool) ($data['variants_enabled'] ?? false),
             $data['variant_option_json'] ?? [],
         );
@@ -131,7 +141,7 @@ class EditItem extends EditRecord
 
         app(ItemOutletPriceService::class)->validateStrict(
             (bool) ($data['outlet_pricing_enabled'] ?? false),
-            $data['outlet_options'] ?? $this->record->outlets()->pluck('outlets.id')->all(),
+            $outletIds,
             (bool) ($data['variants_enabled'] ?? false)
                 ? collect($data['variant_option_json'] ?? [])->pluck('id')->filter()->map(fn ($id) => (string) $id)->all()
                 : [''],
