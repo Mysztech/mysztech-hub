@@ -178,7 +178,7 @@ it('only offers reasons recorded for the selected transaction type', function ()
 
 it('labels POS void-order stock additions as returned items', function () {
     expect(InventoryTransactionResource::reasonLabel('Stock addition (VOID ORDER) from POS device MTS DEMO'))
-        ->toBe('Stock addition (Returned Item) from POS device MTS DEMO');
+        ->toBe('Stock addition (RETURNED ITEM) from POS device MTS DEMO');
 });
 
 =======
