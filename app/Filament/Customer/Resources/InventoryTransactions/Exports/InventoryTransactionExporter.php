@@ -3,6 +3,7 @@
 namespace App\Filament\Customer\Resources\InventoryTransactions\Exports;
 
 use App\Enums\TransactionTypeEnum;
+use App\Filament\Customer\Resources\InventoryTransactions\InventoryTransactionResource;
 use App\Models\InventoryTransaction;
 use Filament\Actions\Exports\ExportColumn;
 use Filament\Actions\Exports\Exporter;
@@ -94,14 +95,7 @@ class InventoryTransactionExporter extends Exporter
                 ->formatStateUsing(fn($state) => number_format((float) $state, 3)),
             ExportColumn::make('reason')
                 ->label('Reason')
-                ->formatStateUsing(fn ($state) => match ($state) {
-                    'damage' => 'Damage',
-                    'count' => 'Stock Count',
-                    'receiving' => 'Receiving',
-                    'transfer' => 'Transfer',
-                    'other' => 'Other',
-                    default => $state,
-                }),
+                ->formatStateUsing(fn ($state) => InventoryTransactionResource::reasonLabel($state)),
             ExportColumn::make('notes')
                 ->label('Notes'),
         ];
