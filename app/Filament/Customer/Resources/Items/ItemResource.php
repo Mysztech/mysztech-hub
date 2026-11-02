@@ -142,7 +142,7 @@ class ItemResource extends Resource
                                 }
 
                                 $set('outlet_price_values', self::fillMissingOutletPriceValues(
-                                    $get('outlet_price_values') ?? [],
+                                    [],
                                     $get('outlet_options') ?? [],
                                     (bool) $get('variants_enabled'),
                                     $get('variant_option_json') ?? [],
