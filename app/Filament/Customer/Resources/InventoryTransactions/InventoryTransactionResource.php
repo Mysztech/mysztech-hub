@@ -7,11 +7,8 @@ use App\Filament\Customer\Resources\InventoryTransactions\Pages\ListInventoryTra
 use App\Models\InventoryTransaction;
 use Carbon\Carbon;
 use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Select;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
-use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Components\Utilities\Set;
 use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
@@ -174,7 +171,18 @@ class InventoryTransactionResource extends Resource
                     ->label('Reason')
                     ->alignCenter()
                     ->toggleable()
-                    ->formatStateUsing(fn ($state) => self::reasonLabel($state))
+                    ->formatStateUsing(function ($state) {
+                        $reasonLabel = match ($state) {
+                            'damage' => 'Damage',
+                            'count' => 'Stock Count',
+                            'receiving' => 'Receiving',
+                            'transfer' => 'Transfer',
+                            'other' => 'Other',
+                            default => $state,
+                        };
+
+                        return $reasonLabel;
+                    })
                     ->alignCenter(),
 
                 TextColumn::make('notes')
@@ -194,16 +202,20 @@ class InventoryTransactionResource extends Resource
                 SelectFilter::make('type')
                     ->native(false)
                     ->options(TransactionTypeEnum::toArray())
-                    ->label('Transaction Type')
-                    ->modifyFormFieldUsing(fn (Select $field): Select => $field
-                        ->live()
-                        ->afterStateUpdated(fn (Set $set) => $set('../reason.value', null))),
+                    ->label('Transaction Type'),
 
                 SelectFilter::make('reason')
                     ->native(false)
-                    ->label('Reason')
-                    ->modifyFormFieldUsing(fn (Select $field): Select => $field
-                        ->options(fn (Get $get): array => self::reasonOptions($get('../type.value')))),
+                    ->options([
+                        'Stock Count' => 'Stock Count',
+                        'Receiving Item' => 'Receiving Item',
+                        'Damage' => 'Damage',
+                        'Lost' => 'Lost',
+                        'Return' => 'Return',
+                        'Expired' => 'Expired',
+                        'Internal Use' => 'Internal Use',
+                    ])
+                    ->label('Reason'),
 
                 SelectFilter::make('outlet_id')
                     ->native(false)
@@ -254,6 +266,7 @@ class InventoryTransactionResource extends Resource
             ->defaultSort('performed_at', 'desc');
     }
 
+<<<<<<< HEAD
     private static function reasonOptions(string|int|null $type): array
     {
         return InventoryTransaction::query()
@@ -283,6 +296,8 @@ class InventoryTransactionResource extends Resource
         };
     }
 
+=======
+>>>>>>> parent of 5b1be76 (Merge branch 'staging_v3' of https://github.com/developermysztechnology/mts-pos-system-v2 into syad-v4)
     public static function getPages(): array
     {
         return [

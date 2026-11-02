@@ -2,7 +2,6 @@
 
 use App\Enums\PermissionEnum;
 use App\Enums\TransactionTypeEnum;
-use App\Filament\Customer\Resources\InventoryTransactions\InventoryTransactionResource;
 use App\Filament\Customer\Resources\InventoryTransactions\Pages\ListInventoryTransactions;
 use App\Models\InventoryTransaction;
 use App\Models\User;
@@ -95,13 +94,12 @@ afterEach(function () {
     Schema::dropAllTables();
 });
 
-function makeListedInventoryTransaction(TransactionTypeEnum $type, string $name, ?string $reason = null): InventoryTransaction
+function makeListedInventoryTransaction(TransactionTypeEnum $type, string $name): InventoryTransaction
 {
     return InventoryTransaction::forceCreate([
         'id' => (string) Str::ulid(),
         'name' => $name,
         'type' => $type,
-        'reason' => $reason,
         'quantity' => 10,
         'stock_after' => 10,
         'performed_at' => now(),
@@ -118,6 +116,7 @@ it('offers the transaction type enum values as the list page type filter options
         ->and($filter->getOptions())->not->toHaveKey('adjustment');
 });
 
+<<<<<<< HEAD
 it('only offers reasons recorded for the selected transaction type', function () {
     makeListedInventoryTransaction(TransactionTypeEnum::Adjustment(), 'Stock count', 'Stock Count');
     makeListedInventoryTransaction(TransactionTypeEnum::In(), 'Receiving', 'Receiving Item');
@@ -182,6 +181,8 @@ it('labels POS void-order stock additions as returned items', function () {
         ->toBe('Stock addition (Returned Item) from POS device MTS DEMO');
 });
 
+=======
+>>>>>>> parent of 5b1be76 (Merge branch 'staging_v3' of https://github.com/developermysztechnology/mts-pos-system-v2 into syad-v4)
 it('filters inventory transactions by Stock In, Stock Out and Adjustment using the enum values', function () {
     $stockIn = makeListedInventoryTransaction(TransactionTypeEnum::In(), 'Stock In Row');
     $stockOut = makeListedInventoryTransaction(TransactionTypeEnum::Out(), 'Stock Out Row');
