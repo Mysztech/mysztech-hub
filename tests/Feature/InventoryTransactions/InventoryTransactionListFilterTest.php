@@ -2,6 +2,7 @@
 
 use App\Enums\PermissionEnum;
 use App\Enums\TransactionTypeEnum;
+use App\Filament\Customer\Resources\InventoryTransactions\InventoryTransactionResource;
 use App\Filament\Customer\Resources\InventoryTransactions\Pages\ListInventoryTransactions;
 use App\Models\InventoryTransaction;
 use App\Models\User;
@@ -94,12 +95,13 @@ afterEach(function () {
     Schema::dropAllTables();
 });
 
-function makeListedInventoryTransaction(TransactionTypeEnum $type, string $name): InventoryTransaction
+function makeListedInventoryTransaction(TransactionTypeEnum $type, string $name, ?string $reason = null): InventoryTransaction
 {
     return InventoryTransaction::forceCreate([
         'id' => (string) Str::ulid(),
         'name' => $name,
         'type' => $type,
+        'reason' => $reason,
         'quantity' => 10,
         'stock_after' => 10,
         'performed_at' => now(),
@@ -114,6 +116,70 @@ it('offers the transaction type enum values as the list page type filter options
         ->and($filter->getOptions())->not->toHaveKey('in')
         ->and($filter->getOptions())->not->toHaveKey('out')
         ->and($filter->getOptions())->not->toHaveKey('adjustment');
+});
+
+it('only offers reasons recorded for the selected transaction type', function () {
+    makeListedInventoryTransaction(TransactionTypeEnum::Adjustment(), 'Stock count', 'Stock Count');
+    makeListedInventoryTransaction(TransactionTypeEnum::In(), 'Receiving', 'Receiving Item');
+    makeListedInventoryTransaction(TransactionTypeEnum::In(), 'Refund', 'Item Refund');
+    makeListedInventoryTransaction(TransactionTypeEnum::Out(), 'Damage', 'Damage');
+    makeListedInventoryTransaction(TransactionTypeEnum::Out(), 'Lost', 'Lost');
+    makeListedInventoryTransaction(TransactionTypeEnum::Out(), 'Return', 'Return');
+    makeListedInventoryTransaction(TransactionTypeEnum::Out(), 'Expired', 'Expired');
+    makeListedInventoryTransaction(TransactionTypeEnum::Out(), 'Internal use', 'Internal Use');
+    makeListedInventoryTransaction(TransactionTypeEnum::Out(), 'Transfer', 'Internal Transfer');
+
+    $component = Livewire::test(ListInventoryTransactions::class);
+    $reasonField = fn () => $component->instance()
+        ->getTableFiltersForm()
+        ->getComponent('reason')
+        ->getChildSchema()
+        ->getComponent('value');
+
+    expect($reasonField()->getOptions())->toBe([
+        'Damage' => 'Damage',
+        'Expired' => 'Expired',
+        'Internal Transfer' => 'Internal Transfer',
+        'Internal Use' => 'Internal Use',
+        'Item Refund' => 'Item Refund',
+        'Lost' => 'Lost',
+        'Receiving Item' => 'Receiving Item',
+        'Return' => 'Return',
+        'Stock Count' => 'Stock Count',
+    ]);
+
+    $component->set('tableFilters.type.value', TransactionTypeEnum::In()->value);
+    expect($reasonField()->getOptions())->toBe([
+        'Item Refund' => 'Item Refund',
+        'Receiving Item' => 'Receiving Item',
+    ]);
+
+    $component->set('tableFilters.type.value', TransactionTypeEnum::Out()->value);
+    expect($reasonField()->getOptions())->toBe([
+        'Damage' => 'Damage',
+        'Expired' => 'Expired',
+        'Internal Transfer' => 'Internal Transfer',
+        'Internal Use' => 'Internal Use',
+        'Lost' => 'Lost',
+        'Return' => 'Return',
+    ]);
+
+    $component
+        ->set('tableFilters.reason.value', 'Damage')
+        ->set('tableFilters.type.value', TransactionTypeEnum::In()->value)
+        ->assertSet('tableFilters.reason.value', null);
+    expect($reasonField()->getOptions())->toBe([
+        'Item Refund' => 'Item Refund',
+        'Receiving Item' => 'Receiving Item',
+    ]);
+
+    $component->set('tableFilters.type.value', TransactionTypeEnum::Adjustment()->value);
+    expect($reasonField()->getOptions())->toBe(['Stock Count' => 'Stock Count']);
+});
+
+it('labels POS void-order stock additions as returned items', function () {
+    expect(InventoryTransactionResource::reasonLabel('Stock addition (VOID ORDER) from POS device MTS DEMO'))
+        ->toBe('Returned Item');
 });
 
 it('filters inventory transactions by Stock In, Stock Out and Adjustment using the enum values', function () {
