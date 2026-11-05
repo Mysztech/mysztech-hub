@@ -266,38 +266,6 @@ class InventoryTransactionResource extends Resource
             ->defaultSort('performed_at', 'desc');
     }
 
-<<<<<<< HEAD
-    private static function reasonOptions(string|int|null $type): array
-    {
-        return InventoryTransaction::query()
-            ->when(filled($type), fn (Builder $query) => $query->where('type', (string) $type))
-            ->whereNotNull('reason')
-            ->where('reason', '!=', '')
-            ->distinct()
-            ->orderBy('reason')
-            ->pluck('reason')
-            ->mapWithKeys(fn (string $reason): array => [$reason => self::reasonLabel($reason)])
-            ->all();
-    }
-
-    public static function reasonLabel(?string $reason): ?string
-    {
-        if ($reason !== null && str_contains(strtoupper($reason), 'VOID ORDER')) {
-            return str_ireplace('VOID ORDER', 'RETURNED ITEM', $reason);
-        }
-
-        return match ($reason) {
-            'damage' => 'Damage',
-            'count' => 'Stock Count',
-            'receiving' => 'Receiving',
-            'transfer' => 'Transfer',
-            'other' => 'Other',
-            default => $reason,
-        };
-    }
-
-=======
->>>>>>> parent of 5b1be76 (Merge branch 'staging_v3' of https://github.com/developermysztechnology/mts-pos-system-v2 into syad-v4)
     public static function getPages(): array
     {
         return [
