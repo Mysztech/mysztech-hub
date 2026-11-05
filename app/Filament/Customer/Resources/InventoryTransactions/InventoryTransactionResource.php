@@ -266,7 +266,6 @@ class InventoryTransactionResource extends Resource
             ->defaultSort('performed_at', 'desc');
     }
 
-<<<<<<< HEAD
     private static function reasonOptions(string|int|null $type): array
     {
         return InventoryTransaction::query()
@@ -296,8 +295,6 @@ class InventoryTransactionResource extends Resource
         };
     }
 
-=======
->>>>>>> parent of 5b1be76 (Merge branch 'staging_v3' of https://github.com/developermysztechnology/mts-pos-system-v2 into syad-v4)
     public static function getPages(): array
     {
         return [
