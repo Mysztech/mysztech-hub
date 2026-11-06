@@ -2,17 +2,21 @@
 
 namespace App\Observers;
 
-use App\Enums\RoleEnum;
-use App\Http\Resources\v1\ItemResource;
 use App\Models\Item;
-use App\Traits\DispatchesDataChangeEvents;
+use App\Models\ModifierOption;
+use Illuminate\Validation\ValidationException;
 
 class ItemObserver
 {
-
     // Handle deleting items
     public function deleting(Item $item): void
     {
+        if (ModifierOption::query()->where('item_id', $item->getKey())->exists()) {
+            throw ValidationException::withMessages([
+                'item' => 'This item is used in a combo set. Remove it from the modifier option first.',
+            ]);
+        }
+
         $item->outlets()->detach();
         $item->taxes()->detach();
         $item->modifiers()->detach();

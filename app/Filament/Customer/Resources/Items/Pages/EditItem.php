@@ -4,6 +4,7 @@ namespace App\Filament\Customer\Resources\Items\Pages;
 
 use App\Filament\Customer\Resources\Items\ItemResource;
 use App\Models\Inventory;
+use App\Models\ModifierOption;
 use App\Services\ItemOutletPriceService;
 use App\Support\DeletionImpact;
 use Filament\Actions\DeleteAction;
@@ -58,6 +59,18 @@ class EditItem extends EditRecord
                 ->modalDescription('Are you sure you\'d like to delete this item? This cannot be undone. Please note that Items with *Tracking Enabled* cannot be deleted. Please disable tracking')
                 ->modalSubmitActionLabel('Yes, delete it')
                 ->using(function ($record, $action) {
+                    if (ModifierOption::query()->where('item_id', $record->getKey())->exists()) {
+                        Notification::make()
+                            ->danger()
+                            ->title('Cannot Delete Item')
+                            ->body('This item is used in a combo set. Remove it from the modifier option first.')
+                            ->send();
+
+                        $action->cancel();
+
+                        return false;
+                    }
+
                     if ($record->tracking_enabled) {
                         Notification::make()
                             ->danger()
@@ -66,6 +79,8 @@ class EditItem extends EditRecord
                             ->send();
 
                         $action->cancel(); // 100% cancels delete in all environments
+
+                        return false;
                     }
 
                     return $record->delete();
