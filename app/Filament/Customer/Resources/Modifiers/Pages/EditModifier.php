@@ -70,12 +70,8 @@ class EditModifier extends EditRecord
 
     private function applyModifierToCategoryItems(array $categoryIds): void
     {
-        // Get all items from the selected categories
-        $items = Item::whereIn('category_id', $categoryIds)->get();
-
-        // Attach the modifier to each item
-        foreach ($items as $item) {
-            $item->modifiers()->syncWithoutDetaching([$this->record->id]);
-        }
+        $this->record->items()->syncWithoutDetaching(
+            Item::whereIn('category_id', $categoryIds)->pluck('id')
+        );
     }
 }

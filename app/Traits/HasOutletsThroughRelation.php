@@ -20,37 +20,38 @@ trait HasOutletsThroughRelation
     public function outlets()
     {
         $query = Outlet::withoutGlobalScopes();
+        $attributes = $this->getAttributes();
 
         // Determine which relationship to use based on available foreign keys
-        if (property_exists($this, 'discount_id') && $this->discount_id) {
-            $query->whereHas('discounts', function ($query) {
+        if ($discountId = $attributes['discount_id'] ?? null) {
+            $query->whereHas('discounts', function ($query) use ($discountId) {
                 $query->withoutGlobalScopes()
-                    ->where('discounts.id', $this->discount_id);
+                    ->where('discounts.id', $discountId);
             });
-        } elseif (property_exists($this, 'tax_id') && $this->tax_id) {
-            $query->whereHas('taxes', function ($query) {
+        } elseif ($taxId = $attributes['tax_id'] ?? null) {
+            $query->whereHas('taxes', function ($query) use ($taxId) {
                 $query->withoutGlobalScopes()
-                    ->where('taxes.id', $this->tax_id);
+                    ->where('taxes.id', $taxId);
             });
-        } elseif (property_exists($this, 'item_id') && $this->item_id) {
-            $query->whereHas('items', function ($query) {
+        } elseif ($itemId = $attributes['item_id'] ?? null) {
+            $query->whereHas('items', function ($query) use ($itemId) {
                 $query->withoutGlobalScopes()
-                    ->where('items.id', $this->item_id);
+                    ->where('items.id', $itemId);
             });
-        } elseif (property_exists($this, 'modifier_id') && $this->modifier_id) {
-            $query->whereHas('modifiers', function ($query) {
+        } elseif ($modifierId = $attributes['modifier_id'] ?? null) {
+            $query->whereHas('modifiers', function ($query) use ($modifierId) {
                 $query->withoutGlobalScopes()
-                    ->where('modifiers.id', $this->modifier_id);
+                    ->where('modifiers.id', $modifierId);
             });
-        } elseif (property_exists($this, 'page_id') && $this->page_id) {
-            $query->whereHas('pages', function ($query) {
+        } elseif ($pageId = $attributes['page_id'] ?? null) {
+            $query->whereHas('pages', function ($query) use ($pageId) {
                 $query->withoutGlobalScopes()
-                    ->where('pages.id', $this->page_id);
+                    ->where('pages.id', $pageId);
             });
-        } elseif (property_exists($this, 'variant_id') && $this->variant_id) {
-            $query->whereHas('variants', function ($query) {
+        } elseif ($variantId = $attributes['variant_id'] ?? null) {
+            $query->whereHas('variants', function ($query) use ($variantId) {
                 $query->withoutGlobalScopes()
-                    ->where('variants.id', $this->variant_id);
+                    ->where('variants.id', $variantId);
             });
         }
 
