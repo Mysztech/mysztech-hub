@@ -94,12 +94,13 @@ afterEach(function () {
     Schema::dropAllTables();
 });
 
-function makeListedInventoryTransaction(TransactionTypeEnum $type, string $name): InventoryTransaction
+function makeListedInventoryTransaction(TransactionTypeEnum $type, string $name, ?string $reason = null): InventoryTransaction
 {
     return InventoryTransaction::forceCreate([
         'id' => (string) Str::ulid(),
         'name' => $name,
         'type' => $type,
+        'reason' => $reason,
         'quantity' => 10,
         'stock_after' => 10,
         'performed_at' => now(),
@@ -177,7 +178,7 @@ it('only offers reasons recorded for the selected transaction type', function ()
 
 it('labels POS void-order stock additions as returned items', function () {
     expect(InventoryTransactionResource::reasonLabel('Stock addition (VOID ORDER) from POS device MTS DEMO'))
-        ->toBe('Stock addition (RETURNED ITEM) from POS device MTS DEMO');
+        ->toBe('Stock addition (Returned Item) from POS device MTS DEMO');
 });
 
 it('filters inventory transactions by Stock In, Stock Out and Adjustment using the enum values', function () {
