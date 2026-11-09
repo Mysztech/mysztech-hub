@@ -121,6 +121,8 @@ it('only offers reasons recorded for the selected transaction type', function ()
     makeListedInventoryTransaction(TransactionTypeEnum::Adjustment(), 'Stock count', 'Stock Count');
     makeListedInventoryTransaction(TransactionTypeEnum::In(), 'Receiving', 'Receiving Item');
     makeListedInventoryTransaction(TransactionTypeEnum::In(), 'Refund', 'Item Refund');
+    makeListedInventoryTransaction(TransactionTypeEnum::In(), 'Returned from Syad', 'Stock addition (VOID ORDER) from POS device Syad');
+    makeListedInventoryTransaction(TransactionTypeEnum::In(), 'Returned from Nama Test', 'Stock addition (VOID ORDER) from POS device NAMA TEST');
     makeListedInventoryTransaction(TransactionTypeEnum::Out(), 'Damage', 'Damage');
     makeListedInventoryTransaction(TransactionTypeEnum::Out(), 'Lost', 'Lost');
     makeListedInventoryTransaction(TransactionTypeEnum::Out(), 'Return', 'Return');
@@ -144,6 +146,7 @@ it('only offers reasons recorded for the selected transaction type', function ()
         'Lost' => 'Lost',
         'Receiving Item' => 'Receiving Item',
         'Return' => 'Return',
+        'RETURNED ITEM' => 'RETURNED ITEM',
         'Stock Count' => 'Stock Count',
     ]);
 
@@ -151,6 +154,7 @@ it('only offers reasons recorded for the selected transaction type', function ()
     expect($reasonField()->getOptions())->toBe([
         'Item Refund' => 'Item Refund',
         'Receiving Item' => 'Receiving Item',
+        'RETURNED ITEM' => 'RETURNED ITEM',
     ]);
 
     $component->set('tableFilters.type.value', TransactionTypeEnum::Out()->value);
@@ -178,7 +182,7 @@ it('only offers reasons recorded for the selected transaction type', function ()
 
 it('labels POS void-order stock additions as returned items', function () {
     expect(InventoryTransactionResource::reasonLabel('Stock addition (VOID ORDER) from POS device MTS DEMO'))
-        ->toBe('Stock addition (RETURNED ITEM) from POS device MTS DEMO');
+        ->toBe('RETURNED ITEM');
 });
 
 it('filters inventory transactions by Stock In, Stock Out and Adjustment using the enum values', function () {

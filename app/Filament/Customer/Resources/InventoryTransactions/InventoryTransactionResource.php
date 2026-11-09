@@ -203,7 +203,16 @@ class InventoryTransactionResource extends Resource
                     ->native(false)
                     ->label('Reason')
                     ->modifyFormFieldUsing(fn (Select $field): Select => $field
-                        ->options(fn (Get $get): array => self::reasonOptions($get('../type.value')))),
+                        ->options(fn (Get $get): array => self::reasonOptions($get('../type.value'))))
+                    ->query(function (Builder $query, array $data): Builder {
+                        $reason = $data['value'] ?? null;
+
+                        if ($reason === 'RETURNED ITEM') {
+                            return $query->whereRaw('UPPER(reason) LIKE ?', ['%VOID ORDER%']);
+                        }
+
+                        return $query->when(filled($reason), fn (Builder $query) => $query->where('reason', $reason));
+                    }),
 
                 SelectFilter::make('outlet_id')
                     ->native(false)
@@ -263,14 +272,18 @@ class InventoryTransactionResource extends Resource
             ->distinct()
             ->orderBy('reason')
             ->pluck('reason')
-            ->mapWithKeys(fn (string $reason): array => [$reason => self::reasonLabel($reason)])
+            ->mapWithKeys(function (string $reason): array {
+                $label = self::reasonLabel($reason);
+
+                return $label === 'RETURNED ITEM' ? [$label => $label] : [$reason => $label];
+            })
             ->all();
     }
 
     public static function reasonLabel(?string $reason): ?string
     {
         if ($reason !== null && str_contains(strtoupper($reason), 'VOID ORDER')) {
-            return str_ireplace('VOID ORDER', 'RETURNED ITEM', $reason);
+            return 'RETURNED ITEM';
         }
 
         return match ($reason) {
