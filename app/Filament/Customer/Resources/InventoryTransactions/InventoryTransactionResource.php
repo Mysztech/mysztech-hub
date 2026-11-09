@@ -18,6 +18,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 class InventoryTransactionResource extends Resource
 {
@@ -214,6 +215,19 @@ class InventoryTransactionResource extends Resource
                         return $query->when(filled($reason), fn (Builder $query) => $query->where('reason', $reason));
                     }),
 
+                SelectFilter::make('pos_device')
+                    ->native(false)
+                    ->label('POS Device')
+                    ->options(fn (): array => self::posDeviceOptions())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $device = $data['value'] ?? null;
+
+                        return $query->when(
+                            filled($device),
+                            fn (Builder $query) => $query->where('reason', 'like', '% from POS device '.$device),
+                        );
+                    }),
+
                 SelectFilter::make('outlet_id')
                     ->native(false)
                     ->relationship('outlet', 'name')
@@ -275,8 +289,21 @@ class InventoryTransactionResource extends Resource
             ->mapWithKeys(function (string $reason): array {
                 $label = self::reasonLabel($reason);
 
-                return $label === 'RETURNED ITEM' ? [$label => $label] : [$reason => $label];
+                return $label === 'RETURNED ITEM' ? [$label => 'Returned Item'] : [$reason => $label];
             })
+            ->all();
+    }
+
+    private static function posDeviceOptions(): array
+    {
+        return InventoryTransaction::query()
+            ->where('reason', 'like', '% from POS device %')
+            ->pluck('reason')
+            ->map(fn (string $reason): string => Str::after($reason, ' from POS device '))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->mapWithKeys(fn (string $device): array => [$device => $device])
             ->all();
     }
 

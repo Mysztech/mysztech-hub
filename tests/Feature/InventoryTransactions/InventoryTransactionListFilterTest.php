@@ -146,7 +146,7 @@ it('only offers reasons recorded for the selected transaction type', function ()
         'Lost' => 'Lost',
         'Receiving Item' => 'Receiving Item',
         'Return' => 'Return',
-        'RETURNED ITEM' => 'RETURNED ITEM',
+        'RETURNED ITEM' => 'Returned Item',
         'Stock Count' => 'Stock Count',
     ]);
 
@@ -154,7 +154,7 @@ it('only offers reasons recorded for the selected transaction type', function ()
     expect($reasonField()->getOptions())->toBe([
         'Item Refund' => 'Item Refund',
         'Receiving Item' => 'Receiving Item',
-        'RETURNED ITEM' => 'RETURNED ITEM',
+        'RETURNED ITEM' => 'Returned Item',
     ]);
 
     $component->set('tableFilters.type.value', TransactionTypeEnum::Out()->value);
@@ -183,6 +183,25 @@ it('only offers reasons recorded for the selected transaction type', function ()
 it('labels POS void-order stock additions as returned items', function () {
     expect(InventoryTransactionResource::reasonLabel('Stock addition (VOID ORDER) from POS device MTS DEMO'))
         ->toBe('RETURNED ITEM');
+});
+
+it('filters returned items by the POS device embedded in their reason', function () {
+    $syad = makeListedInventoryTransaction(TransactionTypeEnum::In(), 'Returned from Syad', 'Stock addition (VOID ORDER) from POS device Syad');
+    $namaTest = makeListedInventoryTransaction(TransactionTypeEnum::In(), 'Returned from Nama Test', 'Stock addition (VOID ORDER) from POS device NAMA TEST');
+    $other = makeListedInventoryTransaction(TransactionTypeEnum::In(), 'Receiving', 'Receiving Item');
+
+    $component = Livewire::test(ListInventoryTransactions::class);
+    $filter = $component->instance()->getTable()->getFilter('pos_device');
+
+    expect($filter->getOptions())->toBe([
+        'NAMA TEST' => 'NAMA TEST',
+        'Syad' => 'Syad',
+    ]);
+
+    $component
+        ->filterTable('pos_device', 'Syad')
+        ->assertCanSeeTableRecords([$syad])
+        ->assertCanNotSeeTableRecords([$namaTest, $other]);
 });
 
 it('filters inventory transactions by Stock In, Stock Out and Adjustment using the enum values', function () {
