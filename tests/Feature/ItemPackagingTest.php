@@ -62,7 +62,7 @@ beforeEach(function () {
         $table->string('item_packaging_set_id');
         $table->string('unit_item_id');
         $table->timestamps();
-        $table->unique(['item_packaging_set_id', 'unit_item_id']);
+        $table->unique(['item_packaging_set_id', 'unit_item_id'], 'ipsi_set_unit_unique');
     });
 
     Model::unsetEventDispatcher();
