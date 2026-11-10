@@ -159,7 +159,7 @@ class ItemResource extends Resource
                             ->numeric()
                             ->placeholder('Price')
                             ->helperText(fn (Get $get): string => (bool) $get('packaging_enabled')
-                                ? 'This is the packaging price. Unit prices are not added to it.'
+                                ? 'This is the combo price. Chosen item prices are not added to it.'
                                 : 'Leave the field blank to indicate the price upon sale')
                             ->visible(fn (Get $get): bool => ! (bool) $get('variants_enabled') && ! (bool) $get('outlet_pricing_enabled')),
 
@@ -224,56 +224,77 @@ class ItemResource extends Resource
                     ]),
 
                 Section::make('Unit & Packaging')
-                    ->description('Build this packaging from registered items. Component stock is not deducted when this packaging is sold.')
+                    ->description('Build a combo from required sets of registered item choices.')
                     ->columnSpanFull()
                     ->schema([
                         Toggle::make('packaging_enabled')
-                            ->label('Enable Unit & Packaging')
-                            ->helperText('The item keeps its own selling price. Turning this off keeps the saved unit setup.')
+                            ->label('Enable combo sets')
+                            ->helperText('The item keeps its own selling price. Turning this off keeps the saved set setup.')
                             ->default(false)
                             ->live(),
 
-                        Repeater::make('packaging_units')
-                            ->label('Registered units')
+                        Repeater::make('packaging_sets')
+                            ->label('Combo sets')
                             ->defaultItems(0)
-                            ->reorderable(false)
-                            ->addActionLabel('Add Unit')
+                            ->reorderable()
+                            ->addActionLabel('Add set')
                             ->addActionAlignment(Alignment::End)
                             ->required(fn (Get $get): bool => (bool) $get('packaging_enabled'))
                             ->minItems(1)
                             ->visible(fn (Get $get): bool => (bool) $get('packaging_enabled'))
-                            ->table([
-                                TableColumn::make('Registered item')->markAsRequired(),
-                                TableColumn::make('Quantity')->markAsRequired(),
-                            ])
                             ->schema([
-                                Select::make('unit_item_id')
-                                    ->label('Registered item')
-                                    ->options(fn (?Item $record): array => Item::query()
-                                        ->where('variants_enabled', false)
-                                        ->where('packaging_enabled', false)
-                                        ->whereHas('outlets', fn ($query) => $query->where('company_id', Auth::user()->staff->company_id))
-                                        ->when($record, fn ($query) => $query->whereKeyNot($record->getKey()))
-                                        ->orderBy('name')
-                                        ->pluck('name', 'id')
-                                        ->all())
-                                    ->required()
-                                    ->distinct()
-                                    ->disableOptionsWhenSelectedInSiblingRepeaterItems()
-                                    ->searchable()
-                                    ->preload(),
+                                Hidden::make('id'),
 
-                                TextInput::make('quantity')
-                                    ->numeric()
+                                TextInput::make('name')
+                                    ->label('Set name')
                                     ->required()
-                                    ->minValue(0.001)
-                                    ->step(0.001),
+                                    ->placeholder('e.g. Pasta'),
+
+                                TextInput::make('selection_count')
+                                    ->label('Need to choose')
+                                    ->integer()
+                                    ->required()
+                                    ->minValue(1),
+
+                                Repeater::make('choices')
+                                    ->label('Registered item choices')
+                                    ->defaultItems(0)
+                                    ->reorderable(false)
+                                    ->addActionLabel('Add registered item')
+                                    ->minItems(1)
+                                    ->table([
+                                        TableColumn::make('Registered item')->markAsRequired(),
+                                    ])
+                                    ->schema([
+                                        Hidden::make('id'),
+
+                                        Select::make('unit_item_id')
+                                            ->label('Registered item')
+                                            ->options(fn (?Item $record): array => Item::query()
+                                                ->where('variants_enabled', false)
+                                                ->where('packaging_enabled', false)
+                                                ->whereHas('outlets', fn ($query) => $query->where('company_id', Auth::user()->staff->company_id))
+                                                ->when($record, fn ($query) => $query->whereKeyNot($record->getKey()))
+                                                ->orderBy('name')
+                                                ->pluck('name', 'id')
+                                                ->all())
+                                            ->required()
+                                            ->distinct()
+                                            ->disableOptionsWhenSelectedInSiblingRepeaterItems()
+                                            ->searchable()
+                                            ->preload(),
+                                    ]),
                             ])
                             ->afterStateHydrated(function ($component, $state, ?Item $record): void {
                                 if ($record && blank($state)) {
-                                    $component->state($record->packagingUnits->map(fn (Item $unit): array => [
-                                        'unit_item_id' => $unit->id,
-                                        'quantity' => $unit->pivot->quantity,
+                                    $component->state($record->packagingSets()->with('choices')->get()->map(fn ($set): array => [
+                                        'id' => $set->id,
+                                        'name' => $set->name,
+                                        'selection_count' => $set->selection_count,
+                                        'choices' => $set->choices->map(fn ($choice): array => [
+                                            'id' => $choice->id,
+                                            'unit_item_id' => $choice->unit_item_id,
+                                        ])->all(),
                                     ])->all());
                                 }
                             }),

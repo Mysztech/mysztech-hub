@@ -4,20 +4,20 @@ namespace App\Http\Controllers\api\v1;
 
 use App\ApiPaginatorTrait;
 use App\Http\Controllers\Controller;
-use App\Http\Resources\v1\ItemPackagingUnitResource;
-use App\Models\ItemPackagingUnit;
+use App\Http\Resources\v1\ItemPackagingSetItemResource;
+use App\Models\ItemPackagingSetItem;
 use Illuminate\Http\Response;
 use Throwable;
 
-class ItemPackagingUnitController extends Controller
+class ItemPackagingSetItemController extends Controller
 {
     use ApiPaginatorTrait;
 
     public function list()
     {
         try {
-            $data = ItemPackagingUnit::query()
-                ->whereHas('item')
+            $data = ItemPackagingSetItem::query()
+                ->whereHas('packagingSet.item')
                 ->whereHas('unitItem')
                 ->paginate(request()->get('take', 10));
 
@@ -25,7 +25,7 @@ class ItemPackagingUnitController extends Controller
                 true,
                 Response::HTTP_OK,
                 null,
-                ItemPackagingUnitResource::collection($data),
+                ItemPackagingSetItemResource::collection($data),
                 null,
                 $this->apiPaginator($data),
             );

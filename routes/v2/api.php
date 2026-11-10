@@ -19,7 +19,6 @@ use App\Http\Controllers\api\v1\DiscountSaleItemController;
 use App\Http\Controllers\api\v1\EmailController;
 use App\Http\Controllers\api\v1\FeatureController;
 use App\Http\Controllers\api\v1\ForgotPasswordController;
-use App\Http\Controllers\api\v2\Internal\HqController;
 use App\Http\Controllers\api\v1\InventoryController;
 use App\Http\Controllers\api\v1\InventoryOutletController;
 use App\Http\Controllers\api\v1\InventoryTransactionController;
@@ -27,7 +26,8 @@ use App\Http\Controllers\api\v1\ItemController;
 use App\Http\Controllers\api\v1\ItemModifierController;
 use App\Http\Controllers\api\v1\ItemOutletController;
 use App\Http\Controllers\api\v1\ItemOutletPriceController;
-use App\Http\Controllers\api\v1\ItemPackagingUnitController;
+use App\Http\Controllers\api\v1\ItemPackagingSetController;
+use App\Http\Controllers\api\v1\ItemPackagingSetItemController;
 use App\Http\Controllers\api\v1\ItemRepresentationController;
 use App\Http\Controllers\api\v1\ItemTaxController;
 use App\Http\Controllers\api\v1\ModifierController;
@@ -72,26 +72,26 @@ use App\Http\Controllers\api\v1\WorldDivisionController;
 use App\Http\Controllers\api\v2\AccessControlController;
 use App\Http\Controllers\api\v2\DataCleanupController;
 use App\Http\Controllers\api\v2\DebugReportController;
+use App\Http\Controllers\api\v2\Internal\HqController;
 use App\Http\Controllers\api\v2\KitchenDisplayController;
-use App\Http\Middleware\RejectKitchenDisplayToken;
 use App\Http\Middleware\AuthenticateStaffSessionRelease;
+use App\Http\Middleware\RejectKitchenDisplayToken;
 use Illuminate\Support\Facades\Route;
 
-    // Only authorize developer can use this API by providing the API key using X-Authorization key in the header
-    // middleware('auth.apikey')->
-    Route::prefix('v2')->name('v2.')->group(function () {
+// Only authorize developer can use this API by providing the API key using X-Authorization key in the header
+// middleware('auth.apikey')->
+Route::prefix('v2')->name('v2.')->group(function () {
     Route::prefix('internal/hq')->middleware('hq.service-key')->group(function () {
-    Route::get('directory/divisions', [HqController::class, 'divisions']);
-    Route::get('directory/companies', [HqController::class, 'companies']);
-    Route::get('directory/outlets', [HqController::class, 'outlets']);
-    Route::get('reports/overview', [HqController::class, 'overview']);
-    Route::get('reports/sales-trend', [HqController::class, 'salesTrend']);
-    Route::get('reports/rankings', [HqController::class, 'rankings']);
-    Route::get('reports/transactions', [HqController::class, 'transactions']);
-    Route::get('reports/outlet/{outletId}', [HqController::class, 'outlet']);
-    Route::get('reports/outlet/{outletId}/health', [HqController::class, 'health']);
+        Route::get('directory/divisions', [HqController::class, 'divisions']);
+        Route::get('directory/companies', [HqController::class, 'companies']);
+        Route::get('directory/outlets', [HqController::class, 'outlets']);
+        Route::get('reports/overview', [HqController::class, 'overview']);
+        Route::get('reports/sales-trend', [HqController::class, 'salesTrend']);
+        Route::get('reports/rankings', [HqController::class, 'rankings']);
+        Route::get('reports/transactions', [HqController::class, 'transactions']);
+        Route::get('reports/outlet/{outletId}', [HqController::class, 'outlet']);
+        Route::get('reports/outlet/{outletId}/health', [HqController::class, 'health']);
     });
-
 
     // Route::group(function () {
     // Email verification
@@ -206,7 +206,8 @@ use Illuminate\Support\Facades\Route;
         Route::get('item-taxes/{id}', [ItemTaxController::class, 'show'])->name('showItemTax');
         Route::get('item-modifiers/list', [ItemModifierController::class, 'list'])->name('listItemModifiers');
         Route::get('item-modifiers/{id}', [ItemModifierController::class, 'show'])->name('showItemModifier');
-        Route::get('item-packaging-units/list', [ItemPackagingUnitController::class, 'list'])->name('listItemPackagingUnits');
+        Route::get('item-packaging-sets/list', [ItemPackagingSetController::class, 'list'])->name('listItemPackagingSets');
+        Route::get('item-packaging-set-items/list', [ItemPackagingSetItemController::class, 'list'])->name('listItemPackagingSetItems');
         Route::get('item-outlet/list', [ItemOutletController::class, 'list'])->name('listItemOutlet');
         Route::get('item-outlet-prices/list', [ItemOutletPriceController::class, 'list'])->name('listItemOutletPrices');
         Route::get('item-outlet-prices/{id}', [ItemOutletPriceController::class, 'show'])->name('showItemOutletPrice');

@@ -1,9 +1,11 @@
 <?php
 
 use App\Enums\ItemSoldByEnum;
-use App\Http\Resources\v1\ItemPackagingUnitResource;
+use App\Http\Resources\v1\ItemPackagingSetItemResource;
+use App\Http\Resources\v1\ItemPackagingSetResource;
 use App\Models\Item;
-use App\Models\ItemPackagingUnit;
+use App\Models\ItemPackagingSet;
+use App\Models\ItemPackagingSetItem;
 use App\Observers\ItemObserver;
 use App\Services\ItemPackagingService;
 use Illuminate\Database\Eloquent\Model;
@@ -14,7 +16,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 beforeEach(function () {
-    $tables = ['deleted_pivots', 'item_packaging_unit', 'item_outlet', 'outlets', 'items'];
+    $tables = ['item_packaging_set_items', 'item_packaging_sets', 'item_outlet', 'outlets', 'items'];
     $this->createdItemPackagingTables = false;
 
     if (collect($tables)->contains(fn (string $table): bool => Schema::hasTable($table))) {
@@ -46,23 +48,21 @@ beforeEach(function () {
         $table->unique(['item_id', 'outlet_id']);
     });
 
-    Schema::create('item_packaging_unit', function (Blueprint $table) {
+    Schema::create('item_packaging_sets', function (Blueprint $table) {
+        $table->string('id')->primary();
         $table->string('item_id');
-        $table->string('unit_item_id');
-        $table->decimal('quantity', 12, 3);
+        $table->string('name');
+        $table->unsignedInteger('selection_count');
+        $table->unsignedInteger('order_column')->default(0);
         $table->timestamps();
-        $table->unique(['item_id', 'unit_item_id']);
     });
 
-    Schema::create('deleted_pivots', function (Blueprint $table) {
-        $table->id();
-        $table->string('pivot_table');
-        $table->string('parent_model');
-        $table->string('parent_key');
-        $table->string('related_model');
-        $table->string('related_key');
-        $table->json('pivot_values')->nullable();
+    Schema::create('item_packaging_set_items', function (Blueprint $table) {
+        $table->string('id')->primary();
+        $table->string('item_packaging_set_id');
+        $table->string('unit_item_id');
         $table->timestamps();
+        $table->unique(['item_packaging_set_id', 'unit_item_id']);
     });
 
     Model::unsetEventDispatcher();
@@ -75,7 +75,7 @@ afterEach(function () {
         return;
     }
 
-    foreach (['deleted_pivots', 'item_packaging_unit', 'item_outlet', 'outlets', 'items'] as $table) {
+    foreach (['item_packaging_set_items', 'item_packaging_sets', 'item_outlet', 'outlets', 'items'] as $table) {
         Schema::dropIfExists($table);
     }
 });
@@ -104,99 +104,116 @@ function packagingTestOutlet(Item ...$items): void
     }
 }
 
-it('stores registered units without deriving the packaging price', function () {
-    $packaging = packagingTestItem('package-a', 'Breakfast Set', ['price' => 18]);
-    $coffee = packagingTestItem('unit-coffee', 'Coffee', ['price' => 7]);
-    packagingTestOutlet($packaging, $coffee);
+function westernComboSets(Item $pasta, Item $macCheese, Item $drink): array
+{
+    return [
+        [
+            'name' => 'Pasta',
+            'selection_count' => 2,
+            'choices' => [
+                ['unit_item_id' => $pasta->id],
+                ['unit_item_id' => $macCheese->id],
+            ],
+        ],
+        [
+            'name' => 'Drinks',
+            'selection_count' => 1,
+            'choices' => [
+                ['unit_item_id' => $drink->id],
+            ],
+        ],
+    ];
+}
 
-    app(ItemPackagingService::class)->sync($packaging, true, [
-        ['unit_item_id' => $coffee->id, 'quantity' => 2],
+it('stores named combo sets with selectable registered items and an independent price', function () {
+    $combo = packagingTestItem('combo-western', 'Western Combo', ['price' => 28]);
+    $bolognese = packagingTestItem('pasta-bolognese', 'Bolognese', ['price' => 15]);
+    $macCheese = packagingTestItem('pasta-mac-cheese', 'Mac Cheese', ['price' => 14]);
+    $orangeJuice = packagingTestItem('drink-orange', 'Orange Juice', ['price' => 6]);
+    packagingTestOutlet($combo, $bolognese, $macCheese, $orangeJuice);
+
+    app(ItemPackagingService::class)->sync($combo, true, westernComboSets($bolognese, $macCheese, $orangeJuice));
+    $bolognese->update(['price' => 18]);
+
+    expect($combo->fresh()->packaging_enabled)->toBeTrue()
+        ->and((float) $combo->fresh()->price)->toBe(28.0)
+        ->and($combo->packagingSets()->count())->toBe(2)
+        ->and($combo->packagingSets()->first()->name)->toBe('Pasta')
+        ->and($combo->packagingSets()->first()->selection_count)->toBe(2)
+        ->and($combo->packagingSets()->first()->choices()->count())->toBe(2);
+});
+
+it('retains saved combo sets when the combo switch is disabled', function () {
+    $combo = packagingTestItem('combo-western', 'Western Combo');
+    $bolognese = packagingTestItem('pasta-bolognese', 'Bolognese');
+    $macCheese = packagingTestItem('pasta-mac-cheese', 'Mac Cheese');
+    $orangeJuice = packagingTestItem('drink-orange', 'Orange Juice');
+    packagingTestOutlet($combo, $bolognese, $macCheese, $orangeJuice);
+
+    $service = app(ItemPackagingService::class);
+    $service->sync($combo, true, westernComboSets($bolognese, $macCheese, $orangeJuice));
+    $service->sync($combo->fresh(), false, []);
+
+    expect($combo->fresh()->packaging_enabled)->toBeFalse()
+        ->and($combo->packagingSets()->count())->toBe(2);
+});
+
+it('requires enough unique registered choices for every set', function () {
+    $combo = packagingTestItem('combo-western', 'Western Combo');
+    $pasta = packagingTestItem('pasta-bolognese', 'Bolognese');
+    packagingTestOutlet($combo, $pasta);
+
+    expect(fn () => app(ItemPackagingService::class)->sync($combo, true, [[
+        'name' => 'Pasta',
+        'selection_count' => 2,
+        'choices' => [['unit_item_id' => $pasta->id]],
+    ]]))->toThrow(ValidationException::class, 'needs at least 2 registered item choices');
+});
+
+it('rejects a choice unavailable at a combo outlet', function () {
+    $combo = packagingTestItem('combo-western', 'Western Combo');
+    $pasta = packagingTestItem('pasta-bolognese', 'Bolognese');
+    packagingTestOutlet($combo);
+
+    expect(fn () => app(ItemPackagingService::class)->sync($combo, true, [[
+        'name' => 'Pasta',
+        'selection_count' => 1,
+        'choices' => [['unit_item_id' => $pasta->id]],
+    ]]))->toThrow(ValidationException::class, 'available in every outlet');
+});
+
+it('prevents deleting an item offered in an active combo', function () {
+    $combo = packagingTestItem('combo-western', 'Western Combo');
+    $pasta = packagingTestItem('pasta-bolognese', 'Bolognese');
+    packagingTestOutlet($combo, $pasta);
+    app(ItemPackagingService::class)->sync($combo, true, [[
+        'name' => 'Pasta',
+        'selection_count' => 1,
+        'choices' => [['unit_item_id' => $pasta->id]],
+    ]]);
+
+    expect(fn () => (new ItemObserver)->deleting($pasta))
+        ->toThrow(ValidationException::class, 'offered in an active combo');
+});
+
+it('serializes combo sets and choices as outbound-only sync data', function () {
+    $set = new ItemPackagingSet([
+        'item_id' => 'combo-western',
+        'name' => 'Pasta',
+        'selection_count' => 2,
+        'order_column' => 0,
     ]);
-
-    $coffee->update(['price' => 9]);
-    $storedUnit = ItemPackagingUnit::query()->firstOrFail();
-
-    expect($packaging->fresh()->packaging_enabled)->toBeTrue()
-        ->and((float) $packaging->fresh()->price)->toBe(18.0)
-        ->and((float) $storedUnit->fresh()->quantity)->toBe(2.0)
-        ->and((float) $packaging->packagingUnits()->first()->pivot->quantity)->toBe(2.0);
-});
-
-it('retains the unit setup when packaging is disabled', function () {
-    $packaging = packagingTestItem('package-a', 'Breakfast Set');
-    $coffee = packagingTestItem('unit-coffee', 'Coffee');
-    packagingTestOutlet($packaging, $coffee);
-
-    $service = app(ItemPackagingService::class);
-    $service->sync($packaging, true, [['unit_item_id' => $coffee->id, 'quantity' => 1]]);
-    $service->sync($packaging->fresh(), false, []);
-
-    expect($packaging->fresh()->packaging_enabled)->toBeFalse()
-        ->and($packaging->packagingUnits()->count())->toBe(1);
-});
-
-it('rejects self references, nested packaging and fractional counted units', function () {
-    $packaging = packagingTestItem('package-a', 'Breakfast Set');
-    $nested = packagingTestItem('package-b', 'Nested Set', ['packaging_enabled' => true]);
-    $coffee = packagingTestItem('unit-coffee', 'Coffee');
-    packagingTestOutlet($packaging, $nested, $coffee);
-    $service = app(ItemPackagingService::class);
-
-    expect(fn () => $service->sync($packaging, true, [['unit_item_id' => $packaging->id, 'quantity' => 1]]))
-        ->toThrow(ValidationException::class, 'cannot contain itself')
-        ->and(fn () => $service->sync($packaging, true, [['unit_item_id' => $nested->id, 'quantity' => 1]]))
-        ->toThrow(ValidationException::class, 'cannot be nested')
-        ->and(fn () => $service->sync($packaging, true, [['unit_item_id' => $coffee->id, 'quantity' => 1.5]]))
-        ->toThrow(ValidationException::class, 'whole number');
-});
-
-it('rejects units unavailable at a packaging outlet', function () {
-    $packaging = packagingTestItem('package-a', 'Breakfast Set');
-    $coffee = packagingTestItem('unit-coffee', 'Coffee');
-    packagingTestOutlet($packaging);
-
-    expect(fn () => app(ItemPackagingService::class)->sync($packaging, true, [
-        ['unit_item_id' => $coffee->id, 'quantity' => 1],
-    ]))->toThrow(ValidationException::class, 'available in every outlet');
-});
-
-it('rejects variants on an item used by active packaging', function () {
-    $packaging = packagingTestItem('package-a', 'Breakfast Set');
-    $coffee = packagingTestItem('unit-coffee', 'Coffee');
-    packagingTestOutlet($packaging, $coffee);
-
-    $service = app(ItemPackagingService::class);
-    $service->sync($packaging, true, [['unit_item_id' => $coffee->id, 'quantity' => 1]]);
-    $coffee->variants_enabled = true;
-
-    expect(fn () => $service->sync($coffee, false, []))
-        ->toThrow(ValidationException::class, 'cannot use variants');
-});
-
-it('prevents deleting an item used by active packaging', function () {
-    $packaging = packagingTestItem('package-a', 'Breakfast Set');
-    $coffee = packagingTestItem('unit-coffee', 'Coffee');
-    packagingTestOutlet($packaging, $coffee);
-    app(ItemPackagingService::class)->sync($packaging, true, [['unit_item_id' => $coffee->id, 'quantity' => 1]]);
-
-    expect(fn () => (new ItemObserver)->deleting($coffee))
-        ->toThrow(ValidationException::class, 'used in Unit & Packaging');
-});
-
-it('serializes packaging units and tracks them as outbound-only sync data', function () {
-    $unit = new ItemPackagingUnit([
-        'item_id' => 'package-a',
-        'unit_item_id' => 'unit-coffee',
-        'quantity' => 2.5,
+    $set->id = 'set-pasta';
+    $choice = new ItemPackagingSetItem([
+        'item_packaging_set_id' => 'set-pasta',
+        'unit_item_id' => 'pasta-bolognese',
     ]);
-    $payload = (new ItemPackagingUnitResource($unit))->toArray(new Request);
+    $choice->id = 'choice-pasta';
 
-    expect($payload)
-        ->toMatchArray([
-            'item_id' => 'package-a',
-            'unit_item_id' => 'unit-coffee',
-            'quantity' => '2.500',
-        ])
-        ->and(config('data-sync.tracked_models'))->toContain(ItemPackagingUnit::class)
-        ->and(config('data-sync.syncable_models'))->not->toContain(ItemPackagingUnit::class);
+    expect((new ItemPackagingSetResource($set))->toArray(new Request))
+        ->toMatchArray(['name' => 'Pasta', 'selection_count' => 2])
+        ->and((new ItemPackagingSetItemResource($choice))->toArray(new Request))
+        ->toMatchArray(['item_packaging_set_id' => 'set-pasta', 'unit_item_id' => 'pasta-bolognese'])
+        ->and(config('data-sync.tracked_models'))->toContain(ItemPackagingSet::class, ItemPackagingSetItem::class)
+        ->and(config('data-sync.syncable_models'))->not->toContain(ItemPackagingSet::class, ItemPackagingSetItem::class);
 });

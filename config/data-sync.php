@@ -22,9 +22,10 @@ use App\Models\InventoryOutlet;
 use App\Models\InventoryTransaction;
 use App\Models\Item;
 use App\Models\ItemModifier;
-use App\Models\ItemRepresentation;
 use App\Models\ItemOutletPrice;
-use App\Models\ItemPackagingUnit;
+use App\Models\ItemPackagingSet;
+use App\Models\ItemPackagingSetItem;
+use App\Models\ItemRepresentation;
 use App\Models\ItemTax;
 use App\Models\Modifier;
 use App\Models\ModifierOption;
@@ -137,7 +138,8 @@ return [
         DiscountSaleItem::class,
         InventoryOutlet::class,
         ItemModifier::class,
-        ItemPackagingUnit::class,
+        ItemPackagingSet::class,
+        ItemPackagingSetItem::class,
         ItemOutletPrice::class,
         // \App\Models\ItemOutlet::class,
         ItemTax::class,

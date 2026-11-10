@@ -117,19 +117,14 @@ class Item extends Model
         return $this->belongsToMany(Modifier::class, 'item_modifier')->using(ItemModifier::class)->withPivot(['required_num'])->withTimestamps();
     }
 
-    public function packagingUnits(): BelongsToMany
+    public function packagingSets(): HasMany
     {
-        return $this->belongsToMany(Item::class, 'item_packaging_unit', 'item_id', 'unit_item_id')
-            ->using(ItemPackagingUnit::class)
-            ->withPivot(['quantity'])
-            ->withTimestamps();
+        return $this->hasMany(ItemPackagingSet::class)->orderBy('order_column');
     }
 
-    public function usedInPackaging(): BelongsToMany
+    public function selectedInPackagingSets(): BelongsToMany
     {
-        return $this->belongsToMany(Item::class, 'item_packaging_unit', 'unit_item_id', 'item_id')
-            ->using(ItemPackagingUnit::class)
-            ->withPivot(['quantity'])
+        return $this->belongsToMany(ItemPackagingSet::class, 'item_packaging_set_items', 'unit_item_id', 'item_packaging_set_id')
             ->withTimestamps();
     }
 

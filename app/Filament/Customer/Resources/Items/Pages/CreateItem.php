@@ -18,7 +18,7 @@ class CreateItem extends CreateRecord
 
     protected bool $packagingEnabled = false;
 
-    protected array $packagingUnits = [];
+    protected array $packagingSets = [];
 
     protected mixed $lowStockThreshold = null;
 
@@ -51,8 +51,8 @@ class CreateItem extends CreateRecord
         unset($data['modifiers_config']);
 
         $this->packagingEnabled = (bool) ($data['packaging_enabled'] ?? false);
-        $this->packagingUnits = $data['packaging_units'] ?? [];
-        unset($data['packaging_enabled'], $data['packaging_units']);
+        $this->packagingSets = $data['packaging_sets'] ?? [];
+        unset($data['packaging_enabled'], $data['packaging_sets']);
 
         // low_stock_threshold lives on the inventory_outlet pivot, not on the item
         $this->lowStockThreshold = $data['low_stock_threshold'] ?? null;
@@ -91,13 +91,13 @@ class CreateItem extends CreateRecord
     {
         $item = $this->record;
 
-        app(ItemPackagingService::class)->sync($item, $this->packagingEnabled, $this->packagingUnits);
+        app(ItemPackagingService::class)->sync($item, $this->packagingEnabled, $this->packagingSets);
 
         // Sync modifiers with required_num pivot data
-        if (!empty($this->modifiersConfig)) {
+        if (! empty($this->modifiersConfig)) {
             $syncData = [];
             foreach ($this->modifiersConfig as $config) {
-                if (!empty($config['modifier_id'])) {
+                if (! empty($config['modifier_id'])) {
                     $syncData[$config['modifier_id']] = [
                         'required_num' => $config['required_num'] ?? null,
                     ];
@@ -115,7 +115,7 @@ class CreateItem extends CreateRecord
 
         // Inventory is optional, while outlet pricing applies to every item.
         if ($trackingEnabled && $staff?->company_id && ! empty($outletIds)) {
-            $hasVariants = !empty($item->variant_option_json);
+            $hasVariants = ! empty($item->variant_option_json);
 
             DB::transaction(function () use ($item, $outletIds, $hasVariants, $staff) {
 
