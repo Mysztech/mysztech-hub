@@ -7,14 +7,18 @@ use App\Filament\Customer\Resources\InventoryTransactions\Pages\ListInventoryTra
 use App\Models\InventoryTransaction;
 use Carbon\Carbon;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Grid;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Str;
 
 class InventoryTransactionResource extends Resource
 {
@@ -171,18 +175,7 @@ class InventoryTransactionResource extends Resource
                     ->label('Reason')
                     ->alignCenter()
                     ->toggleable()
-                    ->formatStateUsing(function ($state) {
-                        $reasonLabel = match ($state) {
-                            'damage' => 'Damage',
-                            'count' => 'Stock Count',
-                            'receiving' => 'Receiving',
-                            'transfer' => 'Transfer',
-                            'other' => 'Other',
-                            default => $state,
-                        };
-
-                        return $reasonLabel;
-                    })
+                    ->formatStateUsing(fn ($state) => self::reasonLabel($state))
                     ->alignCenter(),
 
                 TextColumn::make('notes')
@@ -202,20 +195,38 @@ class InventoryTransactionResource extends Resource
                 SelectFilter::make('type')
                     ->native(false)
                     ->options(TransactionTypeEnum::toArray())
-                    ->label('Transaction Type'),
+                    ->label('Transaction Type')
+                    ->modifyFormFieldUsing(fn (Select $field): Select => $field
+                        ->live()
+                        ->afterStateUpdated(fn (Set $set) => $set('../reason.value', null))),
 
                 SelectFilter::make('reason')
                     ->native(false)
-                    ->options([
-                        'Stock Count' => 'Stock Count',
-                        'Receiving Item' => 'Receiving Item',
-                        'Damage' => 'Damage',
-                        'Lost' => 'Lost',
-                        'Return' => 'Return',
-                        'Expired' => 'Expired',
-                        'Internal Use' => 'Internal Use',
-                    ])
-                    ->label('Reason'),
+                    ->label('Reason')
+                    ->modifyFormFieldUsing(fn (Select $field): Select => $field
+                        ->options(fn (Get $get): array => self::reasonOptions($get('../type.value'))))
+                    ->query(function (Builder $query, array $data): Builder {
+                        $reason = $data['value'] ?? null;
+
+                        if ($reason === 'RETURNED ITEM') {
+                            return $query->whereRaw('UPPER(reason) LIKE ?', ['%VOID ORDER%']);
+                        }
+
+                        return $query->when(filled($reason), fn (Builder $query) => $query->where('reason', $reason));
+                    }),
+
+                SelectFilter::make('pos_device')
+                    ->native(false)
+                    ->label('POS Device')
+                    ->options(fn (): array => self::posDeviceOptions())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $device = $data['value'] ?? null;
+
+                        return $query->when(
+                            filled($device),
+                            fn (Builder $query) => $query->where('reason', 'like', '% from POS device '.$device),
+                        );
+                    }),
 
                 SelectFilter::make('outlet_id')
                     ->native(false)
@@ -275,14 +286,31 @@ class InventoryTransactionResource extends Resource
             ->distinct()
             ->orderBy('reason')
             ->pluck('reason')
-            ->mapWithKeys(fn (string $reason): array => [$reason => self::reasonLabel($reason)])
+            ->mapWithKeys(function (string $reason): array {
+                $label = self::reasonLabel($reason);
+
+                return $label === 'RETURNED ITEM' ? [$label => 'Returned Item'] : [$reason => $label];
+            })
+            ->all();
+    }
+
+    private static function posDeviceOptions(): array
+    {
+        return InventoryTransaction::query()
+            ->where('reason', 'like', '% from POS device %')
+            ->pluck('reason')
+            ->map(fn (string $reason): string => Str::after($reason, ' from POS device '))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->mapWithKeys(fn (string $device): array => [$device => $device])
             ->all();
     }
 
     public static function reasonLabel(?string $reason): ?string
     {
         if ($reason !== null && str_contains(strtoupper($reason), 'VOID ORDER')) {
-            return str_ireplace('VOID ORDER', 'RETURNED ITEM', $reason);
+            return 'RETURNED ITEM';
         }
 
         return match ($reason) {
