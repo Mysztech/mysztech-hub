@@ -28,7 +28,7 @@ return new class extends Migration
                 $table->foreignUlid('unit_item_id')->constrained('items')->cascadeOnDelete()->cascadeOnUpdate();
                 $table->timestamps();
 
-                $table->unique(['item_packaging_set_id', 'unit_item_id']);
+                $table->unique(['item_packaging_set_id', 'unit_item_id'], 'ipsi_set_unit_unique');
                 $table->index('unit_item_id');
             });
         }
