@@ -5,7 +5,6 @@ namespace App\Filament\Customer\Resources\Modifiers;
 use App\Filament\Customer\Resources\Modifiers\Pages\CreateModifier;
 use App\Filament\Customer\Resources\Modifiers\Pages\EditModifier;
 use App\Filament\Customer\Resources\Modifiers\Pages\ListModifiers;
-use App\Models\Item;
 use App\Models\Modifier;
 use App\Models\Outlet;
 use Filament\Actions\EditAction;
@@ -36,8 +35,6 @@ class ModifierResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-cog-6-tooth';
 
-    protected static ?string $navigationLabel = 'Modifiers & Combo Groups';
-
     protected static ?int $navigationSort = 40;
 
     public static function form(Schema $schema): Schema
@@ -48,15 +45,14 @@ class ModifierResource extends Resource
                     ->columns(2)
                     ->columnSpanFull()
                     ->schema([
-                        Section::make('Modifier or combo group')
-                            ->description('Create a combo group such as "Choose a drink", then link each option to a saved catalog item below.')
+                        Section::make()
                             ->columnSpanFull()
                             ->columns(2)
                             ->schema([
                                 TextInput::make('name')
                                     ->required()
-                                    ->placeholder('Ex: Add Ons or Choose a drink')
-                                    ->label('Group name'),
+                                    ->placeholder('Ex: Add Ons')
+                                    ->label('Name'),
 
                                 Select::make('categories')
                                     ->relationship('categories', 'name')
@@ -79,31 +75,12 @@ class ModifierResource extends Resource
                                 Repeater::make('modifierOptions')
                                     ->relationship('modifierOptions')
                                     ->table([
-                                        TableColumn::make('Catalog item'),
                                         TableColumn::make('name')->markAsRequired(),
                                         TableColumn::make('price')->markAsRequired(),
                                         TableColumn::make('cost'),
                                     ])
                                     ->compact()
                                     ->schema([
-                                        Select::make('item_id')
-                                            ->label('Catalog item')
-                                            ->options(fn () => Item::query()->orderBy('name')->pluck('name', 'id'))
-                                            ->searchable()
-                                            ->preload()
-                                            ->live()
-                                            ->helperText('For a combo, select the saved item here. Leave empty for a normal add-on.')
-                                            ->afterStateUpdated(function (?string $state, Set $set): void {
-                                                if (! $state) {
-                                                    return;
-                                                }
-
-                                                $item = Item::find($state);
-                                                if ($item) {
-                                                    $set('name', $item->name);
-                                                }
-                                            }),
-
                                         TextInput::make('name')
                                             ->columnSpan(2)
                                             ->required()

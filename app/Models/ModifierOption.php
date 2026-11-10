@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Observers\ModifierOptionObserver;
 use App\Traits\HasOutletsThroughRelation;
+
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -15,23 +17,23 @@ use Spatie\EloquentSortable\SortableTrait;
 class ModifierOption extends Model implements Sortable
 {
     use HasFactory;
-    use HasOutletsThroughRelation;
-    use HasUlids;
-    use KeepsDeletedModels;
     use SortableTrait;
-
+    use HasUlids;
+    use HasOutletsThroughRelation;
+    use KeepsDeletedModels;
+    
     protected $fillable = [
         'id',
         'modifier_id',
-        'item_id',
         'sale_modifier_id',
         'name',
         'price',
         'cost',
         'order_column',
         'created_at',
-        'updated_at',
+        'updated_at'
     ];
+
 
     public function buildSortQuery()
     {
@@ -41,11 +43,6 @@ class ModifierOption extends Model implements Sortable
     public function modifier(): BelongsTo
     {
         return $this->belongsTo(Modifier::class);
-    }
-
-    public function item(): BelongsTo
-    {
-        return $this->belongsTo(Item::class);
     }
 
     public function saleModifierOptions(): HasMany

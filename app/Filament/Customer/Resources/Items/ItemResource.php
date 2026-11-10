@@ -7,7 +7,6 @@ use App\Enums\ItemSoldByEnum;
 use App\Filament\Customer\Resources\Items\Pages\CreateItem;
 use App\Filament\Customer\Resources\Items\Pages\EditItem;
 use App\Filament\Customer\Resources\Items\Pages\ListItems;
-use App\Filament\Customer\Resources\Modifiers\ModifierResource as ModifierGroupResource;
 use App\Models\Category;
 use App\Models\Inventory;
 use App\Models\Item;
@@ -16,7 +15,6 @@ use App\Models\Outlet;
 use App\Models\Variant;
 use App\Models\VariantOption;
 use App\Rules\UniqueBarcodeInCompany;
-use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -468,18 +466,11 @@ class ItemResource extends Resource
                         $get('price'),
                     )),
 
-                Section::make('Combo groups & modifiers')
+                // modifiers
+                Section::make('Modifiers')
                     ->collapsible()
                     ->columns(1)
-                    ->description('For a combo: create a group such as "Choose a drink", add its saved item options, then select the group below and set Required Options to the number the customer must choose. Leave it empty for an optional group.')
-                    ->headerActions([
-                        Action::make('createComboGroup')
-                            ->label('Create combo group')
-                            ->icon('heroicon-o-plus')
-                            ->color('gray')
-                            ->url(ModifierGroupResource::getUrl('create'))
-                            ->openUrlInNewTab(),
-                    ])
+                    ->description('Leave "Required Options" empty for optional modifiers.')
                     ->columnSpanFull()
                     ->schema([
                         Placeholder::make('modifier_status')
@@ -488,8 +479,8 @@ class ItemResource extends Resource
                             ->hidden(Modifier::count() > 0)
                             ->content(new HtmlString('
                         <div class="flex flex-col justify-center items-center">
-                            <h1 class="text-md font-bold text-gray-500">No combo group or modifier yet</h1>
-                            <p class="text-gray-300">Use Create combo group above, then select it below.<p/>
+                            <h1 class="text-md font-bold text-gray-500">No modifier yet</h1>
+                            <p class="text-gray-300">To create a modifier, go to Items > Modifier<p/>
                         </div>
                     ')),
 
@@ -498,10 +489,10 @@ class ItemResource extends Resource
                             ->columnSpanFull()
                             ->defaultItems(0)
                             ->reorderable(false)
-                            ->addActionLabel('Add combo group / modifier')
+                            ->addActionLabel('Add Modifier')
                             ->addActionAlignment(Alignment::End)
                             ->table([
-                                TableColumn::make('Combo group / modifier')->markAsRequired(),
+                                TableColumn::make('Modifier')->markAsRequired(),
                                 TableColumn::make('Required Options'),
                             ])
                             ->schema([
