@@ -40,6 +40,7 @@ class ItemResource extends BaseResource
             'variants_enabled' => $this->variants_enabled ?? false,
             'tracking_enabled' => $this->tracking_enabled ?? false,
             'outlet_pricing_enabled' => $outletPricingEnabled,
+            'packaging_enabled' => $this->packaging_enabled ?? false,
             'variant_option_json' => ($this->variants_enabled && $variants !== [])
                 ? json_encode($variants)
                 : json_encode([]),

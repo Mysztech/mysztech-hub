@@ -56,6 +56,7 @@ class Item extends Model
             'variants_enabled' => 'boolean',
             'tracking_enabled' => 'boolean',
             'outlet_pricing_enabled' => 'boolean',
+            'packaging_enabled' => 'boolean',
         ];
     }
 
@@ -114,6 +115,22 @@ class Item extends Model
     public function modifiers(): BelongsToMany
     {
         return $this->belongsToMany(Modifier::class, 'item_modifier')->using(ItemModifier::class)->withPivot(['required_num'])->withTimestamps();
+    }
+
+    public function packagingUnits(): BelongsToMany
+    {
+        return $this->belongsToMany(Item::class, 'item_packaging_unit', 'item_id', 'unit_item_id')
+            ->using(ItemPackagingUnit::class)
+            ->withPivot(['quantity'])
+            ->withTimestamps();
+    }
+
+    public function usedInPackaging(): BelongsToMany
+    {
+        return $this->belongsToMany(Item::class, 'item_packaging_unit', 'unit_item_id', 'item_id')
+            ->using(ItemPackagingUnit::class)
+            ->withPivot(['quantity'])
+            ->withTimestamps();
     }
 
     public function taxes(): BelongsToMany

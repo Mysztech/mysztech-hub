@@ -15,6 +15,7 @@ use App\Models\Outlet;
 use App\Models\Variant;
 use App\Models\VariantOption;
 use App\Rules\UniqueBarcodeInCompany;
+use App\Services\ItemPackagingService;
 use Filament\Actions\BulkAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -157,7 +158,9 @@ class ItemResource extends Resource
                             ->stripCharacters(',')
                             ->numeric()
                             ->placeholder('Price')
-                            ->helperText('Leave the field blank to indicate the price upon sale')
+                            ->helperText(fn (Get $get): string => (bool) $get('packaging_enabled')
+                                ? 'This is the packaging price. Unit prices are not added to it.'
+                                : 'Leave the field blank to indicate the price upon sale')
                             ->visible(fn (Get $get): bool => ! (bool) $get('variants_enabled') && ! (bool) $get('outlet_pricing_enabled')),
 
                         TextInput::make('cost')->numeric()->label('Cost')
@@ -218,6 +221,62 @@ class ItemResource extends Resource
                             ->placeholder('0')
                             ->visible(fn (Get $get): bool => (bool) $get('tracking_enabled'))
                             ->columnSpanFull(),
+                    ]),
+
+                Section::make('Unit & Packaging')
+                    ->description('Build this packaging from registered items. Component stock is not deducted when this packaging is sold.')
+                    ->columnSpanFull()
+                    ->schema([
+                        Toggle::make('packaging_enabled')
+                            ->label('Enable Unit & Packaging')
+                            ->helperText('The item keeps its own selling price. Turning this off keeps the saved unit setup.')
+                            ->default(false)
+                            ->live(),
+
+                        Repeater::make('packaging_units')
+                            ->label('Registered units')
+                            ->defaultItems(0)
+                            ->reorderable(false)
+                            ->addActionLabel('Add Unit')
+                            ->addActionAlignment(Alignment::End)
+                            ->required(fn (Get $get): bool => (bool) $get('packaging_enabled'))
+                            ->minItems(1)
+                            ->visible(fn (Get $get): bool => (bool) $get('packaging_enabled'))
+                            ->table([
+                                TableColumn::make('Registered item')->markAsRequired(),
+                                TableColumn::make('Quantity')->markAsRequired(),
+                            ])
+                            ->schema([
+                                Select::make('unit_item_id')
+                                    ->label('Registered item')
+                                    ->options(fn (?Item $record): array => Item::query()
+                                        ->where('variants_enabled', false)
+                                        ->where('packaging_enabled', false)
+                                        ->whereHas('outlets', fn ($query) => $query->where('company_id', Auth::user()->staff->company_id))
+                                        ->when($record, fn ($query) => $query->whereKeyNot($record->getKey()))
+                                        ->orderBy('name')
+                                        ->pluck('name', 'id')
+                                        ->all())
+                                    ->required()
+                                    ->distinct()
+                                    ->disableOptionsWhenSelectedInSiblingRepeaterItems()
+                                    ->searchable()
+                                    ->preload(),
+
+                                TextInput::make('quantity')
+                                    ->numeric()
+                                    ->required()
+                                    ->minValue(0.001)
+                                    ->step(0.001),
+                            ])
+                            ->afterStateHydrated(function ($component, $state, ?Item $record): void {
+                                if ($record && blank($state)) {
+                                    $component->state($record->packagingUnits->map(fn (Item $unit): array => [
+                                        'unit_item_id' => $unit->id,
+                                        'quantity' => $unit->pivot->quantity,
+                                    ])->all());
+                                }
+                            }),
                     ]),
 
                 // variants
@@ -913,6 +972,7 @@ class ItemResource extends Resource
                         DB::transaction(function () use ($records, $outletIds) {
                             foreach ($records as $record) {
                                 $record->outlets()->sync($outletIds);
+                                app(ItemPackagingService::class)->validateOutletCoverage($record);
 
                                 if ($record->tracking_enabled) {
                                     // same as EditItem: keep inventory outlets in sync with the item

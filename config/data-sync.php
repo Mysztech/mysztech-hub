@@ -24,6 +24,7 @@ use App\Models\Item;
 use App\Models\ItemModifier;
 use App\Models\ItemRepresentation;
 use App\Models\ItemOutletPrice;
+use App\Models\ItemPackagingUnit;
 use App\Models\ItemTax;
 use App\Models\Modifier;
 use App\Models\ModifierOption;
@@ -136,6 +137,7 @@ return [
         DiscountSaleItem::class,
         InventoryOutlet::class,
         ItemModifier::class,
+        ItemPackagingUnit::class,
         ItemOutletPrice::class,
         // \App\Models\ItemOutlet::class,
         ItemTax::class,

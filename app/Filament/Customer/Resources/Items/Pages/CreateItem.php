@@ -5,6 +5,7 @@ namespace App\Filament\Customer\Resources\Items\Pages;
 use App\Filament\Customer\Resources\Items\ItemResource;
 use App\Models\Inventory;
 use App\Services\ItemOutletPriceService;
+use App\Services\ItemPackagingService;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -14,6 +15,10 @@ class CreateItem extends CreateRecord
     protected static string $resource = ItemResource::class;
 
     protected ?array $modifiersConfig = null;
+
+    protected bool $packagingEnabled = false;
+
+    protected array $packagingUnits = [];
 
     protected mixed $lowStockThreshold = null;
 
@@ -44,6 +49,10 @@ class CreateItem extends CreateRecord
         // Extract modifiers_config before saving (it's not a database column)
         $this->modifiersConfig = $data['modifiers_config'] ?? [];
         unset($data['modifiers_config']);
+
+        $this->packagingEnabled = (bool) ($data['packaging_enabled'] ?? false);
+        $this->packagingUnits = $data['packaging_units'] ?? [];
+        unset($data['packaging_enabled'], $data['packaging_units']);
 
         // low_stock_threshold lives on the inventory_outlet pivot, not on the item
         $this->lowStockThreshold = $data['low_stock_threshold'] ?? null;
@@ -81,6 +90,8 @@ class CreateItem extends CreateRecord
     protected function afterCreate(): void
     {
         $item = $this->record;
+
+        app(ItemPackagingService::class)->sync($item, $this->packagingEnabled, $this->packagingUnits);
 
         // Sync modifiers with required_num pivot data
         if (!empty($this->modifiersConfig)) {
