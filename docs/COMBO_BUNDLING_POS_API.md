@@ -79,7 +79,10 @@ POS identifies a combo when the item response contains:
 ```
 
 `last-sync-at` is optional for the item endpoint. A combo is sold at the combo
-item's own price, not the price of its choices.
+item's own price, not the price of its choices. When a registered choice has
+`variants_enabled: true`, POS parses that item's JSON-encoded
+`variant_option_json` to ask the customer for a variant; the chosen variant does
+not change the combo price.
 
 ### 3.2 Sets
 
@@ -136,8 +139,10 @@ Before adding a combo to an order, POS must:
 
 1. Load every set whose `item_id` matches the combo.
 2. Show only choices registered under that set.
-3. Require exactly `selection_count` selected item IDs for each set.
-4. Save the selections with the sale item as shown below.
+3. Require exactly `selection_count` selected items for each set.
+4. For a selected item with `variants_enabled: true`, require one variant from
+   its `variant_option_json`.
+5. Save the selections with the sale item as shown below.
 
 POS must not create or update `ItemPackagingSet` or `ItemPackagingSetItem` via
 pending changes. They are outbound-only Back Office configuration.
@@ -163,7 +168,7 @@ the selections are stored in `packaging_selection_json`.
       "model_name": "SaleItem",
       "model_id": "sale-item-western-combo",
       "operation": "created",
-      "data": "{\"id\":\"sale-item-western-combo\",\"sale_id\":\"sale-123\",\"item_id\":\"combo-western\",\"price\":\"28.00\",\"quantity\":\"1\",\"packaging_selection_json\":[{\"item_packaging_set_id\":\"set-pasta\",\"unit_item_ids\":[\"pasta-bolognese\",\"pasta-mac-cheese\"]},{\"item_packaging_set_id\":\"set-drinks\",\"unit_item_ids\":[\"drink-orange\"]}],\"created_at\":\"2026-11-11T10:00:00Z\",\"updated_at\":\"2026-11-11T10:00:00Z\"}"
+      "data": "{\"id\":\"sale-item-western-combo\",\"sale_id\":\"sale-123\",\"item_id\":\"combo-western\",\"price\":\"28.00\",\"quantity\":\"1\",\"packaging_selection_json\":[{\"item_packaging_set_id\":\"set-pasta\",\"choices\":[{\"unit_item_id\":\"pasta-bolognese\",\"variant_option_id\":\"spaghetti\"},{\"unit_item_id\":\"pasta-mac-cheese\"}]},{\"item_packaging_set_id\":\"set-drinks\",\"choices\":[{\"unit_item_id\":\"drink-orange\"}]}],\"created_at\":\"2026-11-11T10:00:00Z\",\"updated_at\":\"2026-11-11T10:00:00Z\"}"
     }
   ]
 }
@@ -176,7 +181,15 @@ the selections are stored in `packaging_selection_json`.
 [
   {
     "item_packaging_set_id": "set-pasta",
-    "unit_item_ids": ["pasta-bolognese", "pasta-mac-cheese"]
+    "choices": [
+      {
+        "unit_item_id": "pasta-bolognese",
+        "variant_option_id": "spaghetti"
+      },
+      {
+        "unit_item_id": "pasta-mac-cheese"
+      }
+    ]
   }
 ]
 ```
@@ -199,7 +212,7 @@ string, consistent with `modifier_json` and `variant_option_json`:
   "item_id": "combo-western",
   "quantity": "1.000",
   "price": "28.00",
-  "packaging_selection_json": "[{\"item_packaging_set_id\":\"set-pasta\",\"unit_item_ids\":[\"pasta-bolognese\",\"pasta-mac-cheese\"]}]"
+  "packaging_selection_json": "[{\"item_packaging_set_id\":\"set-pasta\",\"choices\":[{\"unit_item_id\":\"pasta-bolognese\",\"variant_option_id\":\"spaghetti\"}]}]"
 }
 ```
 

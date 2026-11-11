@@ -236,7 +236,6 @@ class ComboSetResource extends Resource
     private static function availableItemsQuery(?string $categoryId = null): Builder
     {
         return Item::query()
-            ->where('variants_enabled', false)
             ->where('packaging_enabled', false)
             ->whereHas('outlets', fn (Builder $query) => $query->where('company_id', Auth::user()->staff->company_id))
             ->when($categoryId === self::UNCATEGORIZED_CATEGORY, fn (Builder $query) => $query->whereNull('category_id'))

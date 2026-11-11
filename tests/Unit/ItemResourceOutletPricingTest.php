@@ -148,13 +148,25 @@ it('includes a combo selection snapshot in the sale item API payload', function 
     $saleItem = new SaleItem([
         'item_id' => 'combo-western',
         'packaging_selection_json' => [
-            ['item_packaging_set_id' => 'set-pasta', 'unit_item_ids' => ['pasta-bolognese', 'pasta-mac-cheese']],
+            [
+                'item_packaging_set_id' => 'set-pasta',
+                'choices' => [
+                    ['unit_item_id' => 'pasta-bolognese', 'variant_option_id' => 'spaghetti'],
+                    ['unit_item_id' => 'pasta-mac-cheese'],
+                ],
+            ],
         ],
     ]);
 
     $payload = (new SaleItemResource($saleItem))->toArray(new Request);
 
     expect($payload['packaging_selection_json'])->toBe(json_encode([
-        ['item_packaging_set_id' => 'set-pasta', 'unit_item_ids' => ['pasta-bolognese', 'pasta-mac-cheese']],
+        [
+            'item_packaging_set_id' => 'set-pasta',
+            'choices' => [
+                ['unit_item_id' => 'pasta-bolognese', 'variant_option_id' => 'spaghetti'],
+                ['unit_item_id' => 'pasta-mac-cheese'],
+            ],
+        ],
     ]));
 });

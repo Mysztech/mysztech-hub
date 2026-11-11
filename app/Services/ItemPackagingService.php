@@ -72,10 +72,6 @@ class ItemPackagingService
             ->whereHas('item', fn ($query) => $query->where('packaging_enabled', true))
             ->get()
             ->each(function (ItemPackagingSet $set) use ($item, $itemOutletIds): void {
-                if ($item->variants_enabled) {
-                    $this->fail("{$item->name} is used in {$set->item->name} and cannot use variants.");
-                }
-
                 if ($item->packaging_enabled) {
                     $this->fail("{$item->name} is used in {$set->item->name} and cannot be another combo.");
                 }
@@ -137,7 +133,7 @@ class ItemPackagingService
                     $this->fail('A combo cannot contain itself.');
                 }
 
-                if ($unit->variants_enabled || $unit->packaging_enabled) {
+                if ($unit->packaging_enabled) {
                     $this->fail("{$unit->name} cannot be offered as a combo choice.");
                 }
 

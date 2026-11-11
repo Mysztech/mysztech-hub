@@ -189,6 +189,21 @@ it('requires enough unique registered choices for every set', function () {
     ]]))->toThrow(ValidationException::class, 'needs at least 2 registered item choices');
 });
 
+it('allows a variant item as a registered combo choice', function () {
+    $combo = packagingTestItem('combo-western', 'Western Combo');
+    $pasta = packagingTestItem('pasta-bolognese', 'Bolognese', ['variants_enabled' => true]);
+    packagingTestOutlet($combo, $pasta);
+
+    app(ItemPackagingService::class)->sync($combo, true, [[
+        'name' => 'Pasta',
+        'selection_count' => 1,
+        'choices' => [['unit_item_id' => $pasta->id]],
+    ]]);
+
+    expect($combo->fresh()->packagingSets()->first()->choices()->pluck('unit_item_id')->all())
+        ->toBe([$pasta->id]);
+});
+
 it('rejects a choice unavailable at a combo outlet', function () {
     $combo = packagingTestItem('combo-western', 'Western Combo');
     $pasta = packagingTestItem('pasta-bolognese', 'Bolognese');
