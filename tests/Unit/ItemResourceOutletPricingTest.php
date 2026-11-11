@@ -117,9 +117,9 @@ it('initializes every selected outlet as open price when no base price exists', 
     ]);
 });
 
-it('registers combo sets as a separate sidebar resource', function () {
+it('registers unit and packaging as a separate sidebar resource', function () {
     expect(collect(FilamentItemResource::getNavigationItems())->map(fn ($item) => $item->getLabel()))
-        ->not->toContain('Combo Sets')
+        ->not->toContain('Unit & Packaging')
         ->and(collect(ComboSetResource::getNavigationItems())->map(fn ($item) => $item->getLabel()))
-        ->toContain('Combo Sets');
+        ->toContain('Unit & Packaging');
 });

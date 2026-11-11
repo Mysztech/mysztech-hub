@@ -32,7 +32,7 @@ class ComboSetResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-rectangle-stack';
 
-    protected static ?string $navigationLabel = 'Combo Sets';
+    protected static ?string $navigationLabel = 'Unit & Packaging';
 
     protected static ?int $navigationSort = 25;
 
