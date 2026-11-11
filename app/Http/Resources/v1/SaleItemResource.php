@@ -38,6 +38,7 @@ class SaleItemResource extends BaseResource
             'sale_modifier_count' => $this->sale_modifier_count,
             'modifier_json' => $this->modifier_json != null ? json_encode($this->modifier_json) : null,
             'variant_option_json' => $this->variant_option_json != null ? json_encode($this->variant_option_json) : null,
+            'packaging_selection_json' => $this->packaging_selection_json != null ? json_encode($this->packaging_selection_json) : null,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

@@ -38,6 +38,7 @@ class SaleItem extends Model
         'total_after_disc_and_tax',
         'modifier_json',
         'variant_option_json',
+        'packaging_selection_json',
         'created_at',
         'updated_at',
         'tax_included_after_discount',
@@ -58,7 +59,8 @@ class SaleItem extends Model
         'is_printed_voided' => 'boolean',
         'is_printed_kitchen' => 'boolean',
         'modifier_json' => 'array',
-        'variant_option_json' => 'array'
+        'variant_option_json' => 'array',
+        'packaging_selection_json' => 'array',
     ];
 
     public function sale()

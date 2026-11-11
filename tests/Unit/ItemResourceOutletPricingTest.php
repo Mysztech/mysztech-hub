@@ -3,7 +3,9 @@
 use App\Filament\Customer\Resources\ComboSets\ComboSetResource;
 use App\Filament\Customer\Resources\Items\ItemResource as FilamentItemResource;
 use App\Http\Resources\v1\ItemResource;
+use App\Http\Resources\v1\SaleItemResource;
 use App\Models\Item;
+use App\Models\SaleItem;
 use Illuminate\Http\Request;
 
 it('keeps an outlet-priced item API-compatible without persisting a base price', function () {
@@ -140,4 +142,19 @@ it('maps checklist selections back to saved combo choices', function () {
             ['id' => null, 'unit_item_id' => 'pasta-mac-cheese'],
         ],
     ]]);
+});
+
+it('includes a combo selection snapshot in the sale item API payload', function () {
+    $saleItem = new SaleItem([
+        'item_id' => 'combo-western',
+        'packaging_selection_json' => [
+            ['item_packaging_set_id' => 'set-pasta', 'unit_item_ids' => ['pasta-bolognese', 'pasta-mac-cheese']],
+        ],
+    ]);
+
+    $payload = (new SaleItemResource($saleItem))->toArray(new Request);
+
+    expect($payload['packaging_selection_json'])->toBe(json_encode([
+        ['item_packaging_set_id' => 'set-pasta', 'unit_item_ids' => ['pasta-bolognese', 'pasta-mac-cheese']],
+    ]));
 });
