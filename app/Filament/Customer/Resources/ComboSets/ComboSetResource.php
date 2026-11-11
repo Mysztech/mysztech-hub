@@ -6,40 +6,52 @@ use App\Filament\Customer\Resources\ComboSets\Pages\CreateComboSet;
 use App\Filament\Customer\Resources\ComboSets\Pages\EditComboSet;
 use App\Filament\Customer\Resources\ComboSets\Pages\ListComboSets;
 use App\Filament\Customer\Resources\Items\ItemResource;
+use App\Models\Category;
 use App\Models\Item;
-use App\Models\ItemPackagingSet;
-use App\Services\ItemPackagingService;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
-use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\ValidationException;
 
 class ComboSetResource extends Resource
 {
-    protected static ?string $model = ItemPackagingSet::class;
+    private const ALL_CATEGORIES = '__all__';
+
+    private const UNCATEGORIZED_CATEGORY = '__uncategorized__';
+
+    private const ITEM_OPTIONS_LIMIT = 5;
+
+    protected static ?string $model = Item::class;
 
     protected static string|\UnitEnum|null $navigationGroup = 'Items';
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-rectangle-stack';
 
-    protected static ?string $navigationLabel = 'Unit & Packaging';
+    protected static ?string $navigationLabel = 'Combo and Bundling';
+
+    protected static ?string $modelLabel = 'Combo';
+
+    protected static ?string $pluralModelLabel = 'Combo and Bundling';
 
     protected static ?int $navigationSort = 25;
 
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->whereHas('item.outlets', fn (Builder $query) => $query->where('company_id', Auth::user()->staff->company_id));
+            ->where('packaging_enabled', true)
+            ->whereHas('outlets', fn (Builder $query) => $query->where('company_id', Auth::user()->staff->company_id));
     }
 
     public static function canViewAny(): bool
@@ -54,12 +66,12 @@ class ComboSetResource extends Resource
 
     public static function canEdit(Model $record): bool
     {
-        return ItemResource::canEdit($record->item);
+        return ItemResource::canEdit($record);
     }
 
     public static function canDelete(Model $record): bool
     {
-        return ItemResource::canDelete($record->item);
+        return ItemResource::canDelete($record);
     }
 
     public static function canDeleteAny(): bool
@@ -69,58 +81,117 @@ class ComboSetResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema
-            ->components([
-                Section::make('Combo set')
-                    ->description('Choose the saved product sold as this combo, then define one required selection group.')
-                    ->columns(2)
-                    ->schema([
-                        Select::make('item_id')
-                            ->label('Combo product')
-                            ->helperText('This product keeps its own selling price.')
-                            ->options(fn (): array => self::availableItems())
-                            ->required()
-                            ->searchable()
-                            ->preload()
-                            ->disabledOn('edit')
-                            ->dehydrated(),
+        return $schema->components([
+            Section::make('Combo details')
+                ->description('Create the product sold as this combo.')
+                ->columnSpanFull()
+                ->schema([
+                    TextInput::make('name')
+                        ->label('Combo name')
+                        ->required()
+                        ->maxLength(255),
 
-                        TextInput::make('name')
-                            ->label('Set name')
-                            ->placeholder('e.g. Choose a drink')
-                            ->required()
-                            ->maxLength(255),
+                    TextInput::make('price')
+                        ->label('Combo price')
+                        ->prefix('RM')
+                        ->numeric(),
+                ]),
 
-                        TextInput::make('selection_count')
-                            ->label('Selections required')
-                            ->integer()
-                            ->minValue(1)
-                            ->required(),
-                    ]),
+            Section::make('Combo image')
+                ->columnSpanFull()
+                ->relationship('itemRepresentation')
+                ->schema([
+                    Hidden::make('use_image')->default(true),
 
-                Section::make('Saved item choices')
-                    ->description('Customers will choose from these saved items when this combo is sold.')
-                    ->schema([
-                        Repeater::make('choices')
-                            ->relationship()
-                            ->defaultItems(0)
-                            ->addActionLabel('Add saved item')
-                            ->minItems(1)
-                            ->table([
-                                TableColumn::make('Saved item')->markAsRequired(),
-                            ])
-                            ->schema([
-                                Select::make('unit_item_id')
-                                    ->label('Saved item')
-                                    ->options(fn (): array => self::availableItems(false))
-                                    ->required()
-                                    ->distinct()
-                                    ->disableOptionsWhenSelectedInSiblingRepeaterItems()
-                                    ->searchable()
-                                    ->preload(),
-                            ]),
-                    ]),
-            ]);
+                    FileUpload::make('image_path')
+                        ->label('Image')
+                        ->image()
+                        ->imageEditor()
+                        ->imageResizeMode('cover')
+                        ->imageCropAspectRatio('1')
+                        ->imageResizeTargetWidth('500')
+                        ->imageResizeTargetHeight('500')
+                        ->disk('item')
+                        ->directory(auth()->user()->staff->company_id.'/item-representation')
+                        ->visibility('public')
+                        ->storeFileNamesIn('image_name')
+                        ->required(),
+                ]),
+
+            Section::make('Sets')
+                ->description('Each set is a group of items the customer must choose from.')
+                ->columnSpanFull()
+                ->schema([
+                    Repeater::make('packaging_sets')
+                        ->label('Sets')
+                        ->defaultItems(1)
+                        ->minItems(1)
+                        ->addActionLabel('Add set')
+                        ->schema([
+                            Hidden::make('id'),
+
+                            TextInput::make('name')
+                                ->label('Set name')
+                                ->placeholder('e.g. Pasta')
+                                ->required()
+                                ->maxLength(255),
+
+                            TextInput::make('selection_count')
+                                ->label('Quantity to choose')
+                                ->integer()
+                                ->minValue(1)
+                                ->required(),
+
+                            Select::make('category_id')
+                                ->label('Filter items by category')
+                                ->options(fn (): array => array_merge(
+                                    [
+                                        self::ALL_CATEGORIES => 'All categories',
+                                        self::UNCATEGORIZED_CATEGORY => 'No category',
+                                    ],
+                                    Category::query()->orderBy('name')->pluck('name', 'id')->all(),
+                                ))
+                                ->default(self::ALL_CATEGORIES)
+                                ->searchable()
+                                ->preload()
+                                ->live()
+                                ->dehydrated(false),
+
+                            TextInput::make('item_search')
+                                ->label('Search items')
+                                ->placeholder('Search by item name')
+                                ->live(debounce: 300)
+                                ->dehydrated(false),
+
+                            Hidden::make('choice_ids'),
+
+                            CheckboxList::make('selected_item_ids')
+                                ->label('Items in this set')
+                                ->helperText('Showing the first 5 matches. Search or filter to find other items.')
+                                ->options(fn (Get $get): array => self::availableItems(
+                                    $get('category_id'),
+                                    $get('selected_item_ids') ?? [],
+                                    $get('item_search'),
+                                ))
+                                ->required()
+                                ->searchable()
+                                ->bulkToggleable()
+                                ->columns(1),
+                        ]),
+                ]),
+
+            Section::make('Outlets')
+                ->description('Every selected item must be available in each outlet that sells this combo.')
+                ->columnSpanFull()
+                ->schema([
+                    CheckboxList::make('outlet_options')
+                        ->relationship('outlets', 'name')
+                        ->required()
+                        ->searchable()
+                        ->bulkToggleable()
+                        ->columns(1),
+                ]),
+        ]);
     }
 
     public static function table(Table $table): Table
@@ -128,70 +199,70 @@ class ComboSetResource extends Resource
         return $table
             ->defaultSort('created_at', 'desc')
             ->columns([
-                TextColumn::make('item.name')
-                    ->label('Combo product')
-                    ->searchable(),
                 TextColumn::make('name')
-                    ->label('Set name')
+                    ->label('Combo name')
                     ->searchable(),
-                TextColumn::make('selection_count')
-                    ->label('Selections required'),
-                TextColumn::make('choices_count')
-                    ->label('Saved items')
-                    ->counts('choices'),
+                TextColumn::make('price')
+                    ->label('Price')
+                    ->money('MYR'),
+                TextColumn::make('packaging_sets_count')
+                    ->label('Sets')
+                    ->counts('packagingSets'),
             ])
             ->recordActions([
                 EditAction::make(),
             ]);
     }
 
-    public static function validateSet(array $data, ?ItemPackagingSet $editing = null): void
+    public static function availableItems(?string $categoryId = null, array $selectedItemIds = [], ?string $search = null): array
     {
-        $item = Item::query()->findOrFail($data['item_id']);
+        $selectedItemIds = collect($selectedItemIds)
+            ->filter()
+            ->map(fn ($id): string => (string) $id)
+            ->all();
 
-        if (! $item->outlets()->where('company_id', Auth::user()->staff->company_id)->exists()) {
-            throw ValidationException::withMessages([
-                'item_id' => 'Choose a saved item from your company.',
-            ]);
+        $items = self::availableItemsQuery($categoryId, $search)
+            ->orderBy('name')
+            ->limit(self::ITEM_OPTIONS_LIMIT)
+            ->pluck('name', 'id');
+
+        if ($selectedItemIds === []) {
+            return $items->all();
         }
 
-        $sets = $item->packagingSets()
-            ->with('choices')
-            ->get()
-            ->reject(fn (ItemPackagingSet $set): bool => $editing?->is($set) ?? false)
-            ->map(fn (ItemPackagingSet $set): array => [
-                'id' => $set->id,
-                'name' => $set->name,
-                'selection_count' => $set->selection_count,
-                'choices' => $set->choices->map(fn ($choice): array => [
-                    'id' => $choice->id,
-                    'unit_item_id' => $choice->unit_item_id,
-                ])->all(),
-            ])
-            ->push([
-                'id' => $editing?->id,
-                'name' => $data['name'],
-                'selection_count' => $data['selection_count'],
-                'choices' => collect($data['choices'] ?? [])
-                    ->map(fn (array $choice): array => [
-                        'id' => $choice['id'] ?? null,
-                        'unit_item_id' => $choice['unit_item_id'] ?? null,
-                    ])
-                    ->all(),
-            ]);
-
-        app(ItemPackagingService::class)->validate($item, $sets->all());
+        return self::availableItemsQuery()
+            ->whereKey($selectedItemIds)
+            ->pluck('name', 'id')
+            ->union($items)
+            ->all();
     }
 
-    public static function availableItems(bool $includeComboProducts = true): array
+    private static function availableItemsQuery(?string $categoryId = null, ?string $search = null): Builder
     {
         return Item::query()
             ->where('variants_enabled', false)
-            ->when(! $includeComboProducts, fn (Builder $query) => $query->where('packaging_enabled', false))
+            ->where('packaging_enabled', false)
             ->whereHas('outlets', fn (Builder $query) => $query->where('company_id', Auth::user()->staff->company_id))
-            ->orderBy('name')
-            ->pluck('name', 'id')
-            ->all();
+            ->when($categoryId === self::UNCATEGORIZED_CATEGORY, fn (Builder $query) => $query->whereNull('category_id'))
+            ->when(filled($categoryId) && ! in_array($categoryId, [self::ALL_CATEGORIES, self::UNCATEGORIZED_CATEGORY], true), fn (Builder $query) => $query->where('category_id', $categoryId))
+            ->when(filled($search), fn (Builder $query) => $query->whereLike('name', '%' . $search . '%'));
+    }
+
+    public static function packagingSetsFromForm(array $sets): array
+    {
+        return collect($sets)->map(fn (array $set): array => [
+            'id' => $set['id'] ?? null,
+            'name' => $set['name'] ?? null,
+            'selection_count' => $set['selection_count'] ?? null,
+            'choices' => collect($set['selected_item_ids'] ?? [])
+                ->filter()
+                ->map(fn ($itemId): array => [
+                    'id' => $set['choice_ids'][$itemId] ?? null,
+                    'unit_item_id' => $itemId,
+                ])
+                ->values()
+                ->all(),
+        ])->all();
     }
 
     public static function getPages(): array

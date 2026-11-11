@@ -117,9 +117,27 @@ it('initializes every selected outlet as open price when no base price exists', 
     ]);
 });
 
-it('registers unit and packaging as a separate sidebar resource', function () {
-    expect(collect(FilamentItemResource::getNavigationItems())->map(fn ($item) => $item->getLabel()))
-        ->not->toContain('Unit & Packaging')
+it('registers unit and packaging as the combo management resource', function () {
+    expect(ComboSetResource::getModel())
+        ->toBe(Item::class)
         ->and(collect(ComboSetResource::getNavigationItems())->map(fn ($item) => $item->getLabel()))
-        ->toContain('Unit & Packaging');
+        ->toContain('Combo and Bundling');
+});
+
+it('maps checklist selections back to saved combo choices', function () {
+    expect(ComboSetResource::packagingSetsFromForm([[
+        'id' => 'set-pasta',
+        'name' => 'Pasta',
+        'selection_count' => 2,
+        'choice_ids' => ['pasta-bolognese' => 'choice-pasta'],
+        'selected_item_ids' => ['pasta-bolognese', 'pasta-mac-cheese'],
+    ]]))->toBe([[
+        'id' => 'set-pasta',
+        'name' => 'Pasta',
+        'selection_count' => 2,
+        'choices' => [
+            ['id' => 'choice-pasta', 'unit_item_id' => 'pasta-bolognese'],
+            ['id' => null, 'unit_item_id' => 'pasta-mac-cheese'],
+        ],
+    ]]);
 });
