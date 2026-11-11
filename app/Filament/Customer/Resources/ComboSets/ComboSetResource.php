@@ -31,7 +31,7 @@ class ComboSetResource extends Resource
 
     private const UNCATEGORIZED_CATEGORY = '__uncategorized__';
 
-    private const ITEM_OPTIONS_LIMIT = 5;
+    private const ALL_CATEGORY_OPTIONS_LIMIT = 10;
 
     protected static ?string $model = Item::class;
 
@@ -167,7 +167,7 @@ class ComboSetResource extends Resource
 
                             CheckboxList::make('selected_item_ids')
                                 ->label('Items in this set')
-                                ->helperText('Showing the first 5 matches. Search or filter to find other items.')
+                                ->helperText('All categories shows the first 10 items. Choose a category to see its full list.')
                                 ->options(fn (Get $get): array => self::availableItems(
                                     $get('category_id'),
                                     $get('selected_item_ids') ?? [],
@@ -221,10 +221,13 @@ class ComboSetResource extends Resource
             ->map(fn ($id): string => (string) $id)
             ->all();
 
-        $items = self::availableItemsQuery($categoryId, $search)
-            ->orderBy('name')
-            ->limit(self::ITEM_OPTIONS_LIMIT)
-            ->pluck('name', 'id');
+        $items = self::availableItemsQuery($categoryId, $search)->orderBy('name');
+
+        if (blank($categoryId) || $categoryId === self::ALL_CATEGORIES) {
+            $items->limit(self::ALL_CATEGORY_OPTIONS_LIMIT);
+        }
+
+        $items = $items->pluck('name', 'id');
 
         if ($selectedItemIds === []) {
             return $items->all();
