@@ -573,7 +573,7 @@ it('no longer offers an export on the items page, which points to Reports for ed
  *
  * @param  array<int, string>  $permissions
  */
-function reportsRouteGuardResponse(object $test, array $permissions): Response
+function reportsRouteGuardResponse(object $test, array $permissions, string $routeName = 'filament.customer.resources.reports.index'): Response
 {
     $roleGroup = RoleGroup::withoutGlobalScopes()->forceCreate([
         'id' => (string) Str::ulid(), 'company_id' => $test->companyId, 'name' => 'Role', 'roles' => $permissions,
@@ -582,7 +582,7 @@ function reportsRouteGuardResponse(object $test, array $permissions): Response
     $test->user->unsetRelation('staff');
 
     $request = Request::create('/reports');
-    $request->setRouteResolver(fn () => (new Route('GET', '/reports', []))->name('filament.customer.resources.reports.index'));
+    $request->setRouteResolver(fn () => (new Route('GET', '/reports', []))->name($routeName));
 
     return (new CheckRouteAccess)->handle($request, fn () => response('reports page'));
 }
@@ -594,6 +594,19 @@ it('lets a role that can manage items open the Reports page instead of sending i
         ->and($response->getContent())->toBe('reports page')
         ->and(config('permission-routes.permission_routes.'.PermissionEnum::ManageItem()->value))
         ->toContain('filament.customer.resources.reports.index');
+});
+
+it('lets a role that can manage items open Unit & Packaging instead of sending it to the dashboard', function () {
+    $response = reportsRouteGuardResponse(
+        $this,
+        [PermissionEnum::AccessBackOffice()->value, PermissionEnum::ManageItem()->value],
+        'filament.customer.resources.combo-sets.index',
+    );
+
+    expect($response->isRedirection())->toBeFalse()
+        ->and($response->getContent())->toBe('reports page')
+        ->and(config('permission-routes.permission_routes.'.PermissionEnum::ManageItem()->value))
+        ->toContain('filament.customer.resources.combo-sets.index');
 });
 
 it('still keeps a role that cannot start any export out of the Reports page', function () {
