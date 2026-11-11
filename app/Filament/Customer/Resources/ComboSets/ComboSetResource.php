@@ -157,12 +157,6 @@ class ComboSetResource extends Resource
                                 ->live()
                                 ->dehydrated(false),
 
-                            TextInput::make('item_search')
-                                ->label('Search items')
-                                ->placeholder('Search by item name')
-                                ->live(debounce: 300)
-                                ->dehydrated(false),
-
                             Hidden::make('choice_ids'),
 
                             CheckboxList::make('selected_item_ids')
@@ -171,7 +165,6 @@ class ComboSetResource extends Resource
                                 ->options(fn (Get $get): array => self::availableItems(
                                     $get('category_id'),
                                     $get('selected_item_ids') ?? [],
-                                    $get('item_search'),
                                 ))
                                 ->required()
                                 ->searchable()
@@ -214,14 +207,14 @@ class ComboSetResource extends Resource
             ]);
     }
 
-    public static function availableItems(?string $categoryId = null, array $selectedItemIds = [], ?string $search = null): array
+    public static function availableItems(?string $categoryId = null, array $selectedItemIds = []): array
     {
         $selectedItemIds = collect($selectedItemIds)
             ->filter()
             ->map(fn ($id): string => (string) $id)
             ->all();
 
-        $items = self::availableItemsQuery($categoryId, $search)->orderBy('name');
+        $items = self::availableItemsQuery($categoryId)->orderBy('name');
 
         if (blank($categoryId) || $categoryId === self::ALL_CATEGORIES) {
             $items->limit(self::ALL_CATEGORY_OPTIONS_LIMIT);
@@ -240,15 +233,14 @@ class ComboSetResource extends Resource
             ->all();
     }
 
-    private static function availableItemsQuery(?string $categoryId = null, ?string $search = null): Builder
+    private static function availableItemsQuery(?string $categoryId = null): Builder
     {
         return Item::query()
             ->where('variants_enabled', false)
             ->where('packaging_enabled', false)
             ->whereHas('outlets', fn (Builder $query) => $query->where('company_id', Auth::user()->staff->company_id))
             ->when($categoryId === self::UNCATEGORIZED_CATEGORY, fn (Builder $query) => $query->whereNull('category_id'))
-            ->when(filled($categoryId) && ! in_array($categoryId, [self::ALL_CATEGORIES, self::UNCATEGORIZED_CATEGORY], true), fn (Builder $query) => $query->where('category_id', $categoryId))
-            ->when(filled($search), fn (Builder $query) => $query->whereLike('name', '%' . $search . '%'));
+            ->when(filled($categoryId) && ! in_array($categoryId, [self::ALL_CATEGORIES, self::UNCATEGORIZED_CATEGORY], true), fn (Builder $query) => $query->where('category_id', $categoryId));
     }
 
     public static function packagingSetsFromForm(array $sets): array
