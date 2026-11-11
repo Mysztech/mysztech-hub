@@ -23,10 +23,6 @@ class EditItem extends EditRecord
 
     protected ?array $modifiersConfig = null;
 
-    protected bool $packagingEnabled = false;
-
-    protected array $packagingSets = [];
-
     protected mixed $lowStockThreshold = null;
 
     protected array $outletPriceOverrides = [];
@@ -123,10 +119,6 @@ class EditItem extends EditRecord
         $this->modifiersConfig = $data['modifiers_config'] ?? [];
         unset($data['modifiers_config']);
 
-        $this->packagingEnabled = (bool) ($data['packaging_enabled'] ?? false);
-        $this->packagingSets = $data['packaging_sets'] ?? [];
-        unset($data['packaging_enabled'], $data['packaging_sets']);
-
         // low_stock_threshold lives on the inventory_outlet pivot, not on the item
         $this->lowStockThreshold = $data['low_stock_threshold'] ?? null;
         unset($data['low_stock_threshold']);
@@ -171,7 +163,7 @@ class EditItem extends EditRecord
     {
         $item = $this->record;
 
-        app(ItemPackagingService::class)->sync($item, $this->packagingEnabled, $this->packagingSets);
+        app(ItemPackagingService::class)->validateStored($item);
 
         // Sync modifiers with required_num pivot data
         if ($this->modifiersConfig !== null) {

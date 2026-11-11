@@ -30,7 +30,6 @@ use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
-use Filament\Navigation\NavigationItem;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Component;
@@ -45,7 +44,6 @@ use Filament\Support\RawJs;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\SelectFilter;
-use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -54,8 +52,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use JaOcero\RadioDeck\Forms\Components\RadioDeck;
 use Symfony\Component\Uid\Ulid;
-
-use function Filament\Support\original_request;
 
 class ItemResource extends Resource
 {
@@ -66,23 +62,6 @@ class ItemResource extends Resource
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-shopping-bag';
 
     protected static ?int $navigationSort = 20;
-
-    public static function getNavigationItems(): array
-    {
-        return [
-            ...parent::getNavigationItems(),
-            NavigationItem::make('Combo Sets')
-                ->key(static::class.'-combo-sets')
-                ->group(static::getNavigationGroup())
-                ->icon('heroicon-o-rectangle-stack')
-                ->sort((static::getNavigationSort() ?? 0) + 1)
-                ->url(static::getUrl('index', [
-                    'tableFilters' => ['packaging_enabled' => ['value' => 1]],
-                ]))
-                ->isActiveWhen(fn (): bool => original_request()->routeIs(static::getRouteBaseName().'.index')
-                    && original_request()->input('tableFilters.packaging_enabled.value') === '1'),
-        ];
-    }
 
     public static function form(Schema $schema): Schema
     {
@@ -179,9 +158,7 @@ class ItemResource extends Resource
                             ->stripCharacters(',')
                             ->numeric()
                             ->placeholder('Price')
-                            ->helperText(fn (Get $get): string => (bool) $get('packaging_enabled')
-                                ? 'This is the combo price. Chosen item prices are not added to it.'
-                                : 'Leave the field blank to indicate the price upon sale')
+                            ->helperText('Leave the field blank to indicate the price upon sale')
                             ->visible(fn (Get $get): bool => ! (bool) $get('variants_enabled') && ! (bool) $get('outlet_pricing_enabled')),
 
                         TextInput::make('cost')->numeric()->label('Cost')
@@ -242,83 +219,6 @@ class ItemResource extends Resource
                             ->placeholder('0')
                             ->visible(fn (Get $get): bool => (bool) $get('tracking_enabled'))
                             ->columnSpanFull(),
-                    ]),
-
-                Section::make('Unit & Packaging')
-                    ->description('Build a combo from required sets of registered item choices.')
-                    ->columnSpanFull()
-                    ->schema([
-                        Toggle::make('packaging_enabled')
-                            ->label('Enable combo sets')
-                            ->helperText('The item keeps its own selling price. Turning this off keeps the saved set setup.')
-                            ->default(false)
-                            ->live(),
-
-                        Repeater::make('packaging_sets')
-                            ->label('Combo sets')
-                            ->defaultItems(0)
-                            ->reorderable()
-                            ->addActionLabel('Add set')
-                            ->addActionAlignment(Alignment::End)
-                            ->required(fn (Get $get): bool => (bool) $get('packaging_enabled'))
-                            ->minItems(1)
-                            ->visible(fn (Get $get): bool => (bool) $get('packaging_enabled'))
-                            ->schema([
-                                Hidden::make('id'),
-
-                                TextInput::make('name')
-                                    ->label('Set name')
-                                    ->required()
-                                    ->placeholder('e.g. Pasta'),
-
-                                TextInput::make('selection_count')
-                                    ->label('Need to choose')
-                                    ->integer()
-                                    ->required()
-                                    ->minValue(1),
-
-                                Repeater::make('choices')
-                                    ->label('Registered item choices')
-                                    ->defaultItems(0)
-                                    ->reorderable(false)
-                                    ->addActionLabel('Add registered item')
-                                    ->minItems(1)
-                                    ->table([
-                                        TableColumn::make('Registered item')->markAsRequired(),
-                                    ])
-                                    ->schema([
-                                        Hidden::make('id'),
-
-                                        Select::make('unit_item_id')
-                                            ->label('Registered item')
-                                            ->options(fn (?Item $record): array => Item::query()
-                                                ->where('variants_enabled', false)
-                                                ->where('packaging_enabled', false)
-                                                ->whereHas('outlets', fn ($query) => $query->where('company_id', Auth::user()->staff->company_id))
-                                                ->when($record, fn ($query) => $query->whereKeyNot($record->getKey()))
-                                                ->orderBy('name')
-                                                ->pluck('name', 'id')
-                                                ->all())
-                                            ->required()
-                                            ->distinct()
-                                            ->disableOptionsWhenSelectedInSiblingRepeaterItems()
-                                            ->searchable()
-                                            ->preload(),
-                                    ]),
-                            ])
-                            ->afterStateHydrated(function ($component, $state, ?Item $record): void {
-                                if ($record && blank($state)) {
-                                    $component->state($record->packagingSets()->with('choices')->get()->map(fn ($set): array => [
-                                        'id' => $set->id,
-                                        'name' => $set->name,
-                                        'selection_count' => $set->selection_count,
-                                        'choices' => $set->choices->map(fn ($choice): array => [
-                                            'id' => $choice->id,
-                                            'unit_item_id' => $choice->unit_item_id,
-                                        ])->all(),
-                                    ])->all());
-                                }
-                            }),
                     ]),
 
                 // variants
@@ -984,11 +884,6 @@ class ItemResource extends Resource
                     ->searchable()
                     ->preload()
                     ->native(false),
-                TernaryFilter::make('packaging_enabled')
-                    ->label('Combo sets')
-                    ->placeholder('All items')
-                    ->trueLabel('Combo sets')
-                    ->falseLabel('Regular items'),
             ])
             ->recordActions([
                 EditAction::make(),

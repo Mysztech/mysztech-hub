@@ -13,10 +13,10 @@ class ItemPackagingService
 {
     public function sync(Item $item, bool $enabled, array $sets): void
     {
-        $this->validateItemCanBeChosen($item);
-
         if ($enabled) {
-            $this->validateSets($item, $sets);
+            $this->validate($item, $sets);
+        } else {
+            $this->validateItemCanBeChosen($item);
         }
 
         DB::transaction(function () use ($item, $enabled, $sets): void {
@@ -31,6 +31,37 @@ class ItemPackagingService
     public function validateOutletCoverage(Item $item): void
     {
         $this->validateItemCanBeChosen($item);
+    }
+
+    public function validate(Item $item, array $sets): void
+    {
+        $this->validateItemCanBeChosen($item);
+        $this->validateSets($item, $sets);
+    }
+
+    public function validateStored(Item $item): void
+    {
+        if (! $item->packaging_enabled) {
+            $this->validateItemCanBeChosen($item);
+
+            return;
+        }
+
+        $sets = $item->packagingSets()
+            ->with('choices')
+            ->get()
+            ->map(fn (ItemPackagingSet $set): array => [
+                'id' => $set->id,
+                'name' => $set->name,
+                'selection_count' => $set->selection_count,
+                'choices' => $set->choices->map(fn (ItemPackagingSetItem $choice): array => [
+                    'id' => $choice->id,
+                    'unit_item_id' => $choice->unit_item_id,
+                ])->all(),
+            ])
+            ->all();
+
+        $this->validate($item, $sets);
     }
 
     private function validateItemCanBeChosen(Item $item): void

@@ -16,6 +16,19 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 beforeEach(function () {
+    $this->itemPackagingDatabaseDefault = config('database.default');
+    $this->itemPackagingSqliteConnection = config('database.connections.sqlite');
+    config([
+        'database.default' => 'sqlite',
+        'database.connections.sqlite' => [
+            'driver' => 'sqlite',
+            'database' => ':memory:',
+            'prefix' => '',
+            'foreign_key_constraints' => true,
+        ],
+    ]);
+    DB::purge('sqlite');
+
     $tables = ['item_packaging_set_items', 'item_packaging_sets', 'item_outlet', 'outlets', 'items'];
     $this->createdItemPackagingTables = false;
 
@@ -78,6 +91,12 @@ afterEach(function () {
     foreach (['item_packaging_set_items', 'item_packaging_sets', 'item_outlet', 'outlets', 'items'] as $table) {
         Schema::dropIfExists($table);
     }
+
+    DB::purge('sqlite');
+    config([
+        'database.default' => $this->itemPackagingDatabaseDefault,
+        'database.connections.sqlite' => $this->itemPackagingSqliteConnection,
+    ]);
 });
 
 function packagingTestItem(string $id, string $name, array $attributes = []): Item
@@ -180,6 +199,23 @@ it('rejects a choice unavailable at a combo outlet', function () {
         'selection_count' => 1,
         'choices' => [['unit_item_id' => $pasta->id]],
     ]]))->toThrow(ValidationException::class, 'available in every outlet');
+});
+
+it('revalidates saved combo configuration after an item edit', function () {
+    $combo = packagingTestItem('combo-western', 'Western Combo');
+    $pasta = packagingTestItem('pasta-bolognese', 'Bolognese');
+    packagingTestOutlet($combo, $pasta);
+
+    $service = app(ItemPackagingService::class);
+    $service->sync($combo, true, [[
+        'name' => 'Pasta',
+        'selection_count' => 1,
+        'choices' => [['unit_item_id' => $pasta->id]],
+    ]]);
+    $combo->update(['variants_enabled' => true]);
+
+    expect(fn () => $service->validateStored($combo->fresh()))
+        ->toThrow(ValidationException::class, 'Combo items cannot use variants.');
 });
 
 it('prevents deleting an item offered in an active combo', function () {

@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Customer\Resources\ComboSets\ComboSetResource;
 use App\Filament\Customer\Resources\Items\ItemResource as FilamentItemResource;
 use App\Http\Resources\v1\ItemResource;
 use App\Models\Item;
@@ -116,14 +117,9 @@ it('initializes every selected outlet as open price when no base price exists', 
     ]);
 });
 
-it('provides a sidebar link to combo-enabled items', function () {
-    $comboNavigation = collect(FilamentItemResource::getNavigationItems())
-        ->first(fn ($item) => $item->getLabel() === 'Combo Sets');
-
-    parse_str((string) parse_url($comboNavigation->getUrl(), PHP_URL_QUERY), $parameters);
-
-    expect($comboNavigation)->not->toBeNull()
-        ->and($parameters)->toMatchArray([
-            'tableFilters' => ['packaging_enabled' => ['value' => '1']],
-        ]);
+it('registers combo sets as a separate sidebar resource', function () {
+    expect(collect(FilamentItemResource::getNavigationItems())->map(fn ($item) => $item->getLabel()))
+        ->not->toContain('Combo Sets')
+        ->and(collect(ComboSetResource::getNavigationItems())->map(fn ($item) => $item->getLabel()))
+        ->toContain('Combo Sets');
 });
