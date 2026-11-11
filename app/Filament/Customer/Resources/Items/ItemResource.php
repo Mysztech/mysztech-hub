@@ -30,6 +30,7 @@ use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Navigation\NavigationItem;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Component;
@@ -44,6 +45,7 @@ use Filament\Support\RawJs;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ToggleColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -52,6 +54,8 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
 use JaOcero\RadioDeck\Forms\Components\RadioDeck;
 use Symfony\Component\Uid\Ulid;
+
+use function Filament\Support\original_request;
 
 class ItemResource extends Resource
 {
@@ -62,6 +66,23 @@ class ItemResource extends Resource
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-shopping-bag';
 
     protected static ?int $navigationSort = 20;
+
+    public static function getNavigationItems(): array
+    {
+        return [
+            ...parent::getNavigationItems(),
+            NavigationItem::make('Combo Sets')
+                ->key(static::class.'-combo-sets')
+                ->group(static::getNavigationGroup())
+                ->icon('heroicon-o-rectangle-stack')
+                ->sort((static::getNavigationSort() ?? 0) + 1)
+                ->url(static::getUrl('index', [
+                    'tableFilters' => ['packaging_enabled' => ['value' => 1]],
+                ]))
+                ->isActiveWhen(fn (): bool => original_request()->routeIs(static::getRouteBaseName().'.index')
+                    && original_request()->input('tableFilters.packaging_enabled.value') === '1'),
+        ];
+    }
 
     public static function form(Schema $schema): Schema
     {
@@ -963,6 +984,11 @@ class ItemResource extends Resource
                     ->searchable()
                     ->preload()
                     ->native(false),
+                TernaryFilter::make('packaging_enabled')
+                    ->label('Combo sets')
+                    ->placeholder('All items')
+                    ->trueLabel('Combo sets')
+                    ->falseLabel('Regular items'),
             ])
             ->recordActions([
                 EditAction::make(),

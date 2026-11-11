@@ -115,3 +115,15 @@ it('initializes every selected outlet as open price when no base price exists', 
         'outlet-b' => ['_base' => null],
     ]);
 });
+
+it('provides a sidebar link to combo-enabled items', function () {
+    $comboNavigation = collect(FilamentItemResource::getNavigationItems())
+        ->first(fn ($item) => $item->getLabel() === 'Combo Sets');
+
+    parse_str((string) parse_url($comboNavigation->getUrl(), PHP_URL_QUERY), $parameters);
+
+    expect($comboNavigation)->not->toBeNull()
+        ->and($parameters)->toMatchArray([
+            'tableFilters' => ['packaging_enabled' => ['value' => '1']],
+        ]);
+});
