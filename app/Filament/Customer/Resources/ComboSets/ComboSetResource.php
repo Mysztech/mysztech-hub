@@ -2,6 +2,7 @@
 
 namespace App\Filament\Customer\Resources\ComboSets;
 
+use App\Enums\ItemShapeEnum;
 use App\Filament\Customer\Resources\ComboSets\Pages\CreateComboSet;
 use App\Filament\Customer\Resources\ComboSets\Pages\EditComboSet;
 use App\Filament\Customer\Resources\ComboSets\Pages\ListComboSets;
@@ -10,20 +11,27 @@ use App\Models\Category;
 use App\Models\Item;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
-use Filament\Schemas\Schema;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
+use Filament\Support\Enums\Alignment;
+use Filament\Support\Enums\IconPosition;
+use Filament\Support\Enums\IconSize;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+use JaOcero\RadioDeck\Forms\Components\RadioDeck;
 
 class ComboSetResource extends Resource
 {
@@ -97,11 +105,48 @@ class ComboSetResource extends Resource
                         ->numeric(),
                 ]),
 
-            Section::make('Combo image')
+            Section::make('Representation on POS')
+                ->description('Choose a colour and shape, or use an image instead.')
                 ->columnSpanFull()
                 ->relationship('itemRepresentation')
+                ->mutateRelationshipDataBeforeSaveUsing(function (array $data, $record): array {
+                    if ($data['use_image'] == false && $record->itemRepresentation->image_path != null) {
+                        Storage::disk('item')->delete($record->itemRepresentation->image_path);
+                        $data['image_path'] = null;
+                    }
+
+                    return $data;
+                })
+                ->columns(2)
                 ->schema([
-                    Hidden::make('use_image')->default(true),
+                    Toggle::make('use_image')
+                        ->label('Use image')
+                        ->default(false)
+                        ->columnSpanFull()
+                        ->live(),
+
+                    ColorPicker::make('color')
+                        ->required()
+                        ->default('#ccc')
+                        ->hidden(fn ($get) => $get('use_image') == true),
+
+                    RadioDeck::make('shape')
+                        ->hidden(fn ($get) => $get('use_image') == true)
+                        ->required()
+                        ->options(ItemShapeEnum::toArray())
+                        ->icons([
+                            ItemShapeEnum::Square()->value => 'iconpark-square',
+                            ItemShapeEnum::Circle()->value => 'ik-circle',
+                            ItemShapeEnum::Hexagon()->value => 'iconpark-hexagonone-o',
+                        ])
+                        ->iconSize(IconSize::Large)
+                        ->iconPosition(IconPosition::Before)
+                        ->alignment(Alignment::Center)
+                        ->extraCardsAttributes([
+                            'class' => 'rounded-xl flex-wrap items-center gap-1',
+                        ])
+                        ->color('primary')
+                        ->columns(3),
 
                     FileUpload::make('image_path')
                         ->label('Image')
@@ -115,7 +160,8 @@ class ComboSetResource extends Resource
                         ->directory(auth()->user()->staff->company_id.'/item-representation')
                         ->visibility('public')
                         ->storeFileNamesIn('image_name')
-                        ->required(),
+                        ->required()
+                        ->hidden(fn ($get) => $get('use_image') == false),
                 ]),
 
             Section::make('Sets')
