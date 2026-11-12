@@ -123,7 +123,7 @@ it('registers unit and packaging as the combo management resource', function () 
     expect(ComboSetResource::getModel())
         ->toBe(Item::class)
         ->and(collect(ComboSetResource::getNavigationItems())->map(fn ($item) => $item->getLabel()))
-        ->toContain('Combo and Bundling');
+        ->toContain('Combo & Bundling');
 });
 
 it('maps checklist selections back to saved combo choices', function () {

@@ -39,11 +39,11 @@ class ComboSetResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-rectangle-stack';
 
-    protected static ?string $navigationLabel = 'Combo and Bundling';
+    protected static ?string $navigationLabel = 'Combo & Bundling';
 
     protected static ?string $modelLabel = 'Combo';
 
-    protected static ?string $pluralModelLabel = 'Combo and Bundling';
+    protected static ?string $pluralModelLabel = 'Combo & Bundling';
 
     protected static ?int $navigationSort = 25;
 

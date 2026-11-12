@@ -1,10 +1,10 @@
-# Combo and Bundling POS API
+# Combo & Bundling POS API
 
 **Backend prefix:** `/api/v2`  
 **Authentication:** Staff/POS Sanctum bearer token  
 **Last updated:** 11 November 2026
 
-This guide covers the Combo and Bundling configuration that POS downloads and
+This guide covers the Combo & Bundling configuration that POS downloads and
 the sale data that POS uploads. Combo configuration is managed in Back Office;
 POS only reads that configuration and records sales.
 
@@ -41,17 +41,17 @@ Successful list responses use the existing paginated envelope:
 
 ```json
 {
-  "is_success": true,
-  "status_code": 200,
-  "message": null,
-  "data": [],
-  "errors": null,
-  "paginator": {
-    "total": 0,
-    "count": 0,
-    "lastPage": 1,
-    "perPage": 10
-  }
+    "is_success": true,
+    "status_code": 200,
+    "message": null,
+    "data": [],
+    "errors": null,
+    "paginator": {
+        "total": 0,
+        "count": 0,
+        "lastPage": 1,
+        "perPage": 10
+    }
 }
 ```
 
@@ -71,10 +71,10 @@ POS identifies a combo when the item response contains:
 
 ```json
 {
-  "id": "combo-western",
-  "name": "Western Combo",
-  "price": "28.00",
-  "packaging_enabled": true
+    "id": "combo-western",
+    "name": "Western Combo",
+    "price": "28.00",
+    "packaging_enabled": true
 }
 ```
 
@@ -94,11 +94,11 @@ Each record describes one required group:
 
 ```json
 {
-  "id": "set-pasta",
-  "item_id": "combo-western",
-  "name": "Pasta",
-  "selection_count": 2,
-  "order_column": 0
+    "id": "set-pasta",
+    "item_id": "combo-western",
+    "name": "Pasta",
+    "selection_count": 2,
+    "order_column": 0
 }
 ```
 
@@ -112,9 +112,9 @@ Each record registers one selectable item under a set:
 
 ```json
 {
-  "id": "choice-bolognese",
-  "item_packaging_set_id": "set-pasta",
-  "unit_item_id": "pasta-bolognese"
+    "id": "choice-bolognese",
+    "item_packaging_set_id": "set-pasta",
+    "unit_item_id": "pasta-bolognese"
 }
 ```
 
@@ -162,15 +162,15 @@ the selections are stored in `packaging_selection_json`.
 
 ```json
 {
-  "changes": [
-    {
-      "id": "local-change-uuid",
-      "model_name": "SaleItem",
-      "model_id": "sale-item-western-combo",
-      "operation": "created",
-      "data": "{\"id\":\"sale-item-western-combo\",\"sale_id\":\"sale-123\",\"item_id\":\"combo-western\",\"price\":\"28.00\",\"quantity\":\"1\",\"packaging_selection_json\":[{\"item_packaging_set_id\":\"set-pasta\",\"choices\":[{\"unit_item_id\":\"pasta-bolognese\",\"variant_option_id\":\"spaghetti\"},{\"unit_item_id\":\"pasta-mac-cheese\"}]},{\"item_packaging_set_id\":\"set-drinks\",\"choices\":[{\"unit_item_id\":\"drink-orange\"}]}],\"created_at\":\"2026-11-11T10:00:00Z\",\"updated_at\":\"2026-11-11T10:00:00Z\"}"
-    }
-  ]
+    "changes": [
+        {
+            "id": "local-change-uuid",
+            "model_name": "SaleItem",
+            "model_id": "sale-item-western-combo",
+            "operation": "created",
+            "data": "{\"id\":\"sale-item-western-combo\",\"sale_id\":\"sale-123\",\"item_id\":\"combo-western\",\"price\":\"28.00\",\"quantity\":\"1\",\"packaging_selection_json\":[{\"item_packaging_set_id\":\"set-pasta\",\"choices\":[{\"unit_item_id\":\"pasta-bolognese\",\"variant_option_id\":\"spaghetti\"},{\"unit_item_id\":\"pasta-mac-cheese\"}]},{\"item_packaging_set_id\":\"set-drinks\",\"choices\":[{\"unit_item_id\":\"drink-orange\"}]}],\"created_at\":\"2026-11-11T10:00:00Z\",\"updated_at\":\"2026-11-11T10:00:00Z\"}"
+        }
+    ]
 }
 ```
 
@@ -179,18 +179,18 @@ the selections are stored in `packaging_selection_json`.
 
 ```json
 [
-  {
-    "item_packaging_set_id": "set-pasta",
-    "choices": [
-      {
-        "unit_item_id": "pasta-bolognese",
-        "variant_option_id": "spaghetti"
-      },
-      {
-        "unit_item_id": "pasta-mac-cheese"
-      }
-    ]
-  }
+    {
+        "item_packaging_set_id": "set-pasta",
+        "choices": [
+            {
+                "unit_item_id": "pasta-bolognese",
+                "variant_option_id": "spaghetti"
+            },
+            {
+                "unit_item_id": "pasta-mac-cheese"
+            }
+        ]
+    }
 ]
 ```
 
@@ -208,11 +208,11 @@ string, consistent with `modifier_json` and `variant_option_json`:
 
 ```json
 {
-  "id": "sale-item-western-combo",
-  "item_id": "combo-western",
-  "quantity": "1.000",
-  "price": "28.00",
-  "packaging_selection_json": "[{\"item_packaging_set_id\":\"set-pasta\",\"choices\":[{\"unit_item_id\":\"pasta-bolognese\",\"variant_option_id\":\"spaghetti\"}]}]"
+    "id": "sale-item-western-combo",
+    "item_id": "combo-western",
+    "quantity": "1.000",
+    "price": "28.00",
+    "packaging_selection_json": "[{\"item_packaging_set_id\":\"set-pasta\",\"choices\":[{\"unit_item_id\":\"pasta-bolognese\",\"variant_option_id\":\"spaghetti\"}]}]"
 }
 ```
 
