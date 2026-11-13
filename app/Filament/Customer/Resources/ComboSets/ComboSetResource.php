@@ -207,7 +207,7 @@ class ComboSetResource extends Resource
 
                             CheckboxList::make('selected_item_ids')
                                 ->label('Items in this set')
-                                ->helperText('All categories shows the first 10 items. Choose a category to see its full list.')
+                                ->helperText('Customers may choose the same item more than once. All categories shows the first 10 items; choose a category to see its full list.')
                                 ->options(fn (Get $get): array => self::availableItems(
                                     $get('category_id'),
                                     $get('selected_item_ids') ?? [],

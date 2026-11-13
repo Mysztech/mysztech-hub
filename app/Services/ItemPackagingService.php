@@ -114,8 +114,8 @@ class ItemPackagingService
                 $this->fail("{$set['name']} must require at least one selection.");
             }
 
-            if ($choices->count() < (int) $selectionCount) {
-                $this->fail("{$set['name']} needs at least {$selectionCount} registered item choices.");
+            if ($choices->isEmpty()) {
+                $this->fail("{$set['name']} needs at least one registered item choice.");
             }
 
             if ($choices->pluck('unit_item_id')->duplicates()->isNotEmpty()) {

@@ -177,16 +177,21 @@ it('retains saved combo sets when the combo switch is disabled', function () {
         ->and($combo->packagingSets()->count())->toBe(2);
 });
 
-it('requires enough unique registered choices for every set', function () {
+it('allows customers to choose the same registered item more than once', function () {
     $combo = packagingTestItem('combo-western', 'Western Combo');
     $pasta = packagingTestItem('pasta-bolognese', 'Bolognese');
     packagingTestOutlet($combo, $pasta);
 
-    expect(fn () => app(ItemPackagingService::class)->sync($combo, true, [[
+    app(ItemPackagingService::class)->sync($combo, true, [[
         'name' => 'Pasta',
-        'selection_count' => 2,
+        'selection_count' => 3,
         'choices' => [['unit_item_id' => $pasta->id]],
-    ]]))->toThrow(ValidationException::class, 'needs at least 2 registered item choices');
+    ]]);
+
+    $set = $combo->fresh()->packagingSets()->first();
+
+    expect($set->selection_count)->toBe(3)
+        ->and($set->choices()->pluck('unit_item_id')->all())->toBe([$pasta->id]);
 });
 
 it('allows a variant item as a registered combo choice', function () {
