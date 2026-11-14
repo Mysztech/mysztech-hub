@@ -1,5 +1,8 @@
 <?php
 
+use App\Models\Sale;
+use App\Models\Staff;
+use App\Models\User;
 use App\Services\PendingChangesService;
 use Illuminate\Database\Eloquent\Model;
 
@@ -75,6 +78,26 @@ test('the syncable-models allowlist rejects an arbitrary fully-qualified class o
 
     expect(callProtectedMethod($service, 'isSyncableModel', ['Illuminate\\Foundation\\Application']))
         ->toBeFalse();
+});
+
+test('a pending sale without staff_id is attributed to the authenticated staff', function () {
+    $service = new PendingChangesService;
+    $user = new User;
+    $user->setRelation('staff', (new Staff)->forceFill(['id' => 'staff-1']));
+
+    $guard = auth();
+    $originalUser = $guard->user();
+    $guard->setUser($user);
+
+    try {
+        $data = callProtectedMethod($service, 'fillMissingSaleStaffId', [Sale::class, ['name' => 'Walk-in']]);
+        $existingStaffData = callProtectedMethod($service, 'fillMissingSaleStaffId', [Sale::class, ['staff_id' => 'sale-owner']]);
+    } finally {
+        $guard->setUser($originalUser);
+    }
+
+    expect($data['staff_id'])->toBe('staff-1')
+        ->and($existingStaffData['staff_id'])->toBe('sale-owner');
 });
 
 test('isStaleChange flags a genuinely older incoming change as stale', function () {
