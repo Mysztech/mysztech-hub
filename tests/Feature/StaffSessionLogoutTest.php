@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\PermissionEnum;
+use App\Filament\Customer\Resources\Staff\Pages\ListStaff;
 use App\Filament\Customer\Resources\Timecards\Pages\ListTimecards;
 use App\Models\Company;
 use App\Models\Outlet;
@@ -203,6 +204,35 @@ test('a released staff can immediately PIN-login on another device while the shi
         ->and($this->deviceA->fresh()->is_active)->toBeTrue()
         ->and(StaffSession::query()->where('pos_device_id', $this->deviceA->id)->firstOrFail()->released_at)->not->toBeNull()
         ->and(StaffSession::query()->where('pos_device_id', $this->deviceB->id)->firstOrFail()->released_at)->toBeNull();
+});
+
+test('removing a shift releases the staff session and deactivates its POS device', function () {
+    $shift = Shift::withoutGlobalScopes()->create([
+        'outlet_id' => $this->outlet->id,
+        'pos_device_id' => $this->deviceA->id,
+        'pos_device_name' => $this->deviceA->name,
+        'opened_by' => $this->staff->id,
+        'starting_cash' => 100,
+    ]);
+    $this->staff->update(['current_shift_id' => $shift->id]);
+
+    pinLogin($this, $this->deviceA)->assertOk();
+
+    $permission = Permission::findOrCreate(PermissionEnum::ManageEmployee()->value, 'web');
+    $this->staffUser->givePermissionTo($permission);
+
+    Livewire::actingAs($this->staffUser)
+        ->test(ListStaff::class)
+        ->callTableAction('remove_shift', $this->staff)
+        ->assertHasNoTableActionErrors();
+
+    $session = StaffSession::query()->where('pos_device_id', $this->deviceA->id)->firstOrFail();
+
+    expect($this->staff->fresh()->current_shift_id)->toBeNull()
+        ->and($session->released_at)->not->toBeNull()
+        ->and(PersonalAccessToken::findOrFail($session->personal_access_token_id)->expires_at)->not->toBeNull()
+        ->and($this->deviceA->fresh()->is_active)->toBeFalse()
+        ->and($shift->fresh()->closed_at)->toBeNull();
 });
 
 test('an active staff PIN session still blocks login on another device', function () {
