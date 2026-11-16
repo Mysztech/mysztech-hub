@@ -206,7 +206,7 @@ test('a released staff can immediately PIN-login on another device while the shi
         ->and(StaffSession::query()->where('pos_device_id', $this->deviceB->id)->firstOrFail()->released_at)->toBeNull();
 });
 
-test('removing a shift releases the staff session and deactivates its POS device', function () {
+test('removing a shift releases only that staff session and keeps the POS device active', function () {
     $shift = Shift::withoutGlobalScopes()->create([
         'outlet_id' => $this->outlet->id,
         'pos_device_id' => $this->deviceA->id,
@@ -217,6 +217,20 @@ test('removing a shift releases the staff session and deactivates its POS device
     $this->staff->update(['current_shift_id' => $shift->id]);
 
     pinLogin($this, $this->deviceA)->assertOk();
+
+    $otherUser = User::factory()->create();
+    $otherStaff = Staff::withoutGlobalScopes()->create([
+        'user_id' => $otherUser->id,
+        'company_id' => $this->company->id,
+        'pin' => '1357',
+        'current_shift_id' => $shift->id,
+    ]);
+    $otherToken = $otherUser->createToken('staff-pin-session');
+    $otherSession = StaffSession::withoutGlobalScopes()->create([
+        'staff_id' => $otherStaff->id,
+        'pos_device_id' => $this->deviceA->id,
+        'personal_access_token_id' => $otherToken->accessToken->id,
+    ]);
 
     $permission = Permission::findOrCreate(PermissionEnum::ManageEmployee()->value, 'web');
     $this->staffUser->givePermissionTo($permission);
@@ -231,7 +245,10 @@ test('removing a shift releases the staff session and deactivates its POS device
     expect($this->staff->fresh()->current_shift_id)->toBeNull()
         ->and($session->released_at)->not->toBeNull()
         ->and(PersonalAccessToken::findOrFail($session->personal_access_token_id)->expires_at)->not->toBeNull()
-        ->and($this->deviceA->fresh()->is_active)->toBeFalse()
+        ->and($otherStaff->fresh()->current_shift_id)->toBe($shift->id)
+        ->and($otherSession->fresh()->released_at)->toBeNull()
+        ->and($otherToken->accessToken->fresh()->expires_at)->toBeNull()
+        ->and($this->deviceA->fresh()->is_active)->toBeTrue()
         ->and($shift->fresh()->closed_at)->toBeNull();
 });
 

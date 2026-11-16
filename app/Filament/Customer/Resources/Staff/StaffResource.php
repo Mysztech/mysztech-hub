@@ -10,7 +10,6 @@ use App\Filament\Customer\Resources\Staff\Pages\CreateStaff;
 use App\Filament\Customer\Resources\Staff\Pages\EditStaff;
 use App\Filament\Customer\Resources\Staff\Pages\ListStaff;
 use App\Models\Outlet;
-use App\Models\PosDevice;
 use App\Models\RoleGroup;
 use App\Models\Staff;
 use App\Models\StaffSession;
@@ -307,15 +306,10 @@ class StaffResource extends Resource
                                 ->whereIn('id', $sessions->pluck('personal_access_token_id')->filter())
                                 ->update(['expires_at' => now()]);
 
-                            PosDevice::query()
-                                ->whereKey($shift->pos_device_id)
-                                ->lockForUpdate()
-                                ->first()
-                                ?->update(['is_active' => false]);
                         });
 
                         Notification::make()
-                            ->title('Shift, POS session, and device released successfully')
+                            ->title('Shift and POS session released successfully')
                             ->success()
                             ->send();
                     })
