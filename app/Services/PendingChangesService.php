@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\v1\PendingChangeSyncRequest;
 use App\Models\PendingChangeTrace;
 use App\Models\Receipt;
+use App\Models\Sale;
 use Exception;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Database\Eloquent\Model;
@@ -1088,6 +1089,8 @@ class PendingChangesService extends Controller
             // to plant a record under (or move one to) another tenant.
             $data = $this->enforceCallerCompanyId($data);
 
+            $data = $this->fillMissingSaleStaffId($modelClass, $data);
+
             if ($this->isPivotModel($modelClass)) {
                 // Pivot models have no natural single-column id, so model_id is
                 // not used here -- match the existing record by the foreign key
@@ -1192,6 +1195,19 @@ class PendingChangesService extends Controller
                 $e
             );
         }
+    }
+
+    /**
+     * Older POS clients can queue a sale without its required staff_id. The
+     * authenticated staff session is the only trustworthy fallback.
+     */
+    protected function fillMissingSaleStaffId(string $modelClass, array $data): array
+    {
+        if ($modelClass === Sale::class && blank($data['staff_id'] ?? null)) {
+            $data['staff_id'] = auth()->user()?->staff?->getKey();
+        }
+
+        return $data;
     }
 
     protected function isPivotModel($modelClass)

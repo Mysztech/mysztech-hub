@@ -10,8 +10,10 @@ use App\Filament\Customer\Resources\Staff\Pages\CreateStaff;
 use App\Filament\Customer\Resources\Staff\Pages\EditStaff;
 use App\Filament\Customer\Resources\Staff\Pages\ListStaff;
 use App\Models\Outlet;
+use App\Models\PosDevice;
 use App\Models\RoleGroup;
 use App\Models\Staff;
+use App\Models\StaffSession;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
@@ -32,6 +34,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class StaffResource extends Resource
 {
@@ -280,9 +284,38 @@ class StaffResource extends Resource
                     ->color('danger')
                     ->visible(fn(Staff $record) => $record->current_shift_id !== null)
                     ->action(function (Staff $record) {
-                        $record->update(['current_shift_id' => null]);
+                        DB::transaction(function () use ($record): void {
+                            $staff = Staff::query()->whereKey($record->getKey())->lockForUpdate()->firstOrFail();
+                            $shift = $staff->currentShift;
+
+                            $staff->update(['current_shift_id' => null]);
+
+                            if (! $shift?->pos_device_id) {
+                                return;
+                            }
+
+                            $sessions = StaffSession::query()
+                                ->active()
+                                ->where('staff_id', $staff->id)
+                                ->where('pos_device_id', $shift->pos_device_id)
+                                ->lockForUpdate()
+                                ->get();
+
+                            $sessions->each(fn(StaffSession $session) => $session->forceFill(['released_at' => now()])->save());
+
+                            PersonalAccessToken::query()
+                                ->whereIn('id', $sessions->pluck('personal_access_token_id')->filter())
+                                ->update(['expires_at' => now()]);
+
+                            PosDevice::query()
+                                ->whereKey($shift->pos_device_id)
+                                ->lockForUpdate()
+                                ->first()
+                                ?->update(['is_active' => false]);
+                        });
+
                         Notification::make()
-                            ->title('Shift removed successfully')
+                            ->title('Shift, POS session, and device released successfully')
                             ->success()
                             ->send();
                     })
