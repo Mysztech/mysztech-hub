@@ -93,7 +93,7 @@ beforeEach(function () {
         $table->string('inventory_id');
         $table->string('name');
         $table->decimal('ordered_quantity', 16, 3);
-        $table->decimal('unit_cost', 16, 4);
+        $table->decimal('unit_cost', 16, 4)->nullable();
         $table->timestamps();
     });
     Schema::create('purchase_order_receipts', function (Blueprint $table) {
@@ -148,4 +148,21 @@ it('receives a partial purchase order once and creates the stock movement', func
         ->and((float) DB::table('inventory_outlet')->where('inventory_id', $this->inventoryId)->value('current_quantity'))->toBe(5.0)
         ->and(DB::table('inventory_transactions')->count())->toBe(1)
         ->and(DB::table('purchase_order_receipt_items')->count())->toBe(1);
+});
+
+it('receives an item with no unit cost', function () {
+    $order = PurchaseOrder::forceCreate([
+        'id' => (string) Str::ulid(), 'company_id' => 'company-1', 'outlet_id' => $this->outletId,
+        'supplier_id' => $this->supplierId, 'number' => 'PO-002', 'status' => PurchaseOrder::DRAFT,
+    ]);
+    $item = $order->items()->create([
+        'inventory_id' => $this->inventoryId, 'name' => 'Flour', 'ordered_quantity' => 2, 'unit_cost' => null,
+    ]);
+
+    $service = app(PurchaseOrderService::class);
+    $service->issue($order, $this->staff);
+    $service->receive($order, $this->staff, [['purchase_order_item_id' => $item->id, 'received_quantity' => 2]], (string) Str::uuid());
+
+    expect(DB::table('inventory_transactions')->value('unit_cost'))->toBeNull()
+        ->and((float) DB::table('inventory_transactions')->value('total_cost'))->toBe(0.0);
 });

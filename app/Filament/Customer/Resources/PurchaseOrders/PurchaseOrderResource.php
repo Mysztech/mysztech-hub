@@ -16,6 +16,7 @@ use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -44,7 +45,7 @@ class PurchaseOrderResource extends Resource
         $isDraft = fn (?PurchaseOrder $record): bool => ! $record || $record->status === PurchaseOrder::DRAFT;
 
         return $schema->components([
-            Section::make('Purchase order')->schema([
+            Section::make('Purchase order')->columnSpanFull()->schema([
                 TextInput::make('number')->required()->maxLength(50)->disabled(fn (?PurchaseOrder $record) => ! $isDraft($record)),
                 Select::make('outlet_id')
                     ->label('Outlet')
@@ -63,7 +64,7 @@ class PurchaseOrderResource extends Resource
                 DatePicker::make('expected_at')->label('Expected date')->disabled(fn (?PurchaseOrder $record) => ! $isDraft($record)),
                 Textarea::make('notes')->columnSpanFull()->disabled(fn (?PurchaseOrder $record) => ! $isDraft($record)),
             ])->columns(1),
-            Section::make('Items')->schema([
+            Section::make('Items')->columnSpanFull()->schema([
                 CheckboxList::make('selected_inventory_ids')
                     ->label('Choose inventory items')
                     ->helperText('Search or select all items, then enter the quantity and cost for each one below.')
@@ -88,11 +89,17 @@ class PurchaseOrderResource extends Resource
                     ->relationship()
                     ->addable(false)
                     ->deletable(false)
+                    ->table([
+                        TableColumn::make('name')->label('Inventory item'),
+                        TableColumn::make('ordered_quantity')->label('Order qty')->markAsRequired(),
+                        TableColumn::make('unit_cost')->label('Cost'),
+                    ])
+                    ->compact()
                     ->schema([
                         Hidden::make('inventory_id'),
                         TextInput::make('name')->label('Inventory item')->disabled()->dehydrated()->required(),
                         TextInput::make('ordered_quantity')->numeric()->minValue(0.001)->required(),
-                        TextInput::make('unit_cost')->numeric()->minValue(0)->prefix('RM')->required(),
+                        TextInput::make('unit_cost')->numeric()->minValue(0)->prefix('RM')->placeholder('Optional'),
                     ])
                     ->minItems(1)
                     ->disabled(fn (?PurchaseOrder $record) => ! $isDraft($record)),
