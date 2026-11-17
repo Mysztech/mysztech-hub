@@ -90,9 +90,9 @@ class PurchaseOrderResource extends Resource
                     ->addable(false)
                     ->deletable(false)
                     ->table([
-                        TableColumn::make('name')->label('Inventory item'),
-                        TableColumn::make('ordered_quantity')->label('Order qty')->markAsRequired(),
-                        TableColumn::make('unit_cost')->label('Cost'),
+                        TableColumn::make('Inventory item'),
+                        TableColumn::make('Order qty')->markAsRequired(),
+                        TableColumn::make('Cost'),
                     ])
                     ->compact()
                     ->schema([
