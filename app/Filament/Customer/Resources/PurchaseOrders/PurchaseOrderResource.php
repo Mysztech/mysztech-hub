@@ -12,6 +12,7 @@ use App\Models\Supplier;
 use App\Services\PurchaseOrderService;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -21,6 +22,8 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -59,28 +62,38 @@ class PurchaseOrderResource extends Resource
                     ->disabled(fn (?PurchaseOrder $record) => ! $isDraft($record)),
                 DatePicker::make('expected_at')->label('Expected date')->disabled(fn (?PurchaseOrder $record) => ! $isDraft($record)),
                 Textarea::make('notes')->columnSpanFull()->disabled(fn (?PurchaseOrder $record) => ! $isDraft($record)),
-            ])->columns(2),
+            ])->columns(1),
             Section::make('Items')->schema([
+                CheckboxList::make('selected_inventory_ids')
+                    ->label('Choose inventory items')
+                    ->helperText('Search or select all items, then enter the quantity and cost for each one below.')
+                    ->options(fn (Get $get): array => $get('outlet_id')
+                        ? Inventory::query()->whereHas('outlets', fn ($query) => $query->whereKey($get('outlet_id')))->orderBy('name')->pluck('name', 'id')->all()
+                        : [])
+                    ->searchable()
+                    ->bulkToggleable()
+                    ->columns(1)
+                    ->live()
+                    ->dehydrated(false)
+                    ->disabled(fn (?PurchaseOrder $record) => ! $isDraft($record))
+                    ->afterStateUpdated(function (Set $set, Get $get, ?array $state): void {
+                        $inventoryNames = Inventory::query()
+                            ->whereKey($state ?? [])
+                            ->pluck('name', 'id')
+                            ->all();
+
+                        $set('items', self::itemRowsFromSelection($state ?? [], $inventoryNames, $get('items') ?? []));
+                    }),
                 Repeater::make('items')
                     ->relationship()
+                    ->addable(false)
+                    ->deletable(false)
                     ->schema([
-                        Select::make('inventory_id')
-                            ->label('Inventory item')
-                            ->options(fn ($get) => $get('../../outlet_id')
-                                ? Inventory::query()->whereHas('outlets', fn ($query) => $query->whereKey($get('../../outlet_id')))->pluck('name', 'id')->all()
-                                : [])
-                            ->searchable()
-                            ->live()
-                            ->afterStateUpdated(function ($set, $state): void {
-                                $set('name', Inventory::find($state)?->name);
-                            })
-                            ->required(),
-                        Hidden::make('name'),
+                        Hidden::make('inventory_id'),
+                        TextInput::make('name')->label('Inventory item')->disabled()->dehydrated()->required(),
                         TextInput::make('ordered_quantity')->numeric()->minValue(0.001)->required(),
                         TextInput::make('unit_cost')->numeric()->minValue(0)->prefix('RM')->required(),
                     ])
-                    ->columns(3)
-                    ->addActionLabel('Add item')
                     ->minItems(1)
                     ->disabled(fn (?PurchaseOrder $record) => ! $isDraft($record)),
             ]),
@@ -145,6 +158,24 @@ class PurchaseOrderResource extends Resource
             report($exception);
             Notification::make()->title('Purchase order action failed')->body($exception->getMessage())->danger()->send();
         }
+    }
+
+    public static function itemRowsFromSelection(array $inventoryIds, array $inventoryNames, array $currentItems): array
+    {
+        $currentItems = collect($currentItems)->keyBy(fn (array $item): string => (string) ($item['inventory_id'] ?? ''));
+
+        return collect($inventoryIds)
+            ->map(fn ($inventoryId): string => (string) $inventoryId)
+            ->filter(fn (string $inventoryId): bool => array_key_exists($inventoryId, $inventoryNames))
+            ->map(function (string $inventoryId) use ($currentItems, $inventoryNames): array {
+                return [
+                    ...($currentItems->get($inventoryId) ?? []),
+                    'inventory_id' => $inventoryId,
+                    'name' => $inventoryNames[$inventoryId],
+                ];
+            })
+            ->values()
+            ->all();
     }
 
     public static function getPages(): array
