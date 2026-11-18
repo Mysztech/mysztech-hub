@@ -123,6 +123,7 @@ class CustomerPanelProvider extends PanelProvider
             ])
             ->navigationItems([
                 NavigationItem::make('Rekira')
+                    ->group('Report')
                     ->icon('heroicon-o-arrow-top-right-on-square')
                     ->url('https://rekira.my/login', shouldOpenInNewTab: true),
             ])
