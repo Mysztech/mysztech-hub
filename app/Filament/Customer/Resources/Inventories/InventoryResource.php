@@ -201,9 +201,16 @@ class InventoryResource extends Resource
                     ->preload()
                     ->native(false),
 
-                SelectFilter::make('default_supplier_id')
-                    ->relationship('defaultSupplier', 'name')
+                SelectFilter::make('supplier_id')
                     ->label('Supplier')
+                    ->options(Supplier::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->query(fn (Builder $query, array $data): Builder => $query->when(
+                        filled($data['value'] ?? null),
+                        fn (Builder $query): Builder => $query->whereHas(
+                            'transactions',
+                            fn (Builder $query): Builder => $query->where('supplier_id', $data['value']),
+                        ),
+                    ))
                     ->preload()
                     ->native(false),
 
