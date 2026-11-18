@@ -5,6 +5,7 @@ use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\Staff;
 use App\Models\Supplier;
+use App\Services\GoodsReceiveNoteService;
 use App\Services\PurchaseOrderService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -128,7 +129,7 @@ beforeEach(function () {
 
 afterEach(fn () => Schema::dropAllTables());
 
-it('receives a partial purchase order once and creates the stock movement', function () {
+it('creates a goods receive note once and records the stock movement', function () {
     $order = PurchaseOrder::forceCreate([
         'id' => (string) Str::ulid(), 'company_id' => 'company-1', 'outlet_id' => $this->outletId,
         'supplier_id' => $this->supplierId, 'number' => 'PO-001', 'status' => PurchaseOrder::DRAFT,
@@ -136,9 +137,10 @@ it('receives a partial purchase order once and creates the stock movement', func
     $item = $order->items()->create([
         'inventory_id' => $this->inventoryId, 'name' => 'Flour', 'ordered_quantity' => 5, 'unit_cost' => 3.5,
     ]);
-    $service = app(PurchaseOrderService::class);
+    $purchaseOrderService = app(PurchaseOrderService::class);
+    $service = app(GoodsReceiveNoteService::class);
 
-    $service->issue($order, $this->staff);
+    $purchaseOrderService->issue($order, $this->staff);
     $token = (string) Str::uuid();
     $receipt = $service->receive($order, $this->staff, [['purchase_order_item_id' => $item->id, 'received_quantity' => 3]], $token);
     $repeat = $service->receive($order, $this->staff, [['purchase_order_item_id' => $item->id, 'received_quantity' => 3]], $token);
@@ -159,8 +161,8 @@ it('receives an item with no unit cost', function () {
         'inventory_id' => $this->inventoryId, 'name' => 'Flour', 'ordered_quantity' => 2, 'unit_cost' => null,
     ]);
 
-    $service = app(PurchaseOrderService::class);
-    $service->issue($order, $this->staff);
+    app(PurchaseOrderService::class)->issue($order, $this->staff);
+    $service = app(GoodsReceiveNoteService::class);
     $service->receive($order, $this->staff, [['purchase_order_item_id' => $item->id, 'received_quantity' => 2]], (string) Str::uuid());
 
     expect(DB::table('inventory_transactions')->value('unit_cost'))->toBeNull()

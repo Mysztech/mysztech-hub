@@ -30,7 +30,6 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 use Throwable;
 
 class PurchaseOrderResource extends Resource
@@ -132,22 +131,6 @@ class PurchaseOrderResource extends Resource
                     ->visible(fn (PurchaseOrder $record) => $record->status === PurchaseOrder::DRAFT)
                     ->requiresConfirmation()
                     ->action(fn (PurchaseOrder $record) => self::run($record, fn () => app(PurchaseOrderService::class)->issue($record, Auth::user()->staff), 'Purchase order issued.')),
-                Action::make('receive')
-                    ->visible(fn (PurchaseOrder $record) => in_array($record->status, [PurchaseOrder::ISSUED, PurchaseOrder::PARTIALLY_RECEIVED], true))
-                    ->fillForm(fn (PurchaseOrder $record) => [
-                        'submission_token' => (string) Str::uuid(),
-                        'lines' => $record->items()->get()->map(fn ($item) => ['purchase_order_item_id' => $item->id, 'name' => $item->name, 'received_quantity' => null])->all(),
-                    ])
-                    ->schema([
-                        Hidden::make('submission_token'),
-                        Textarea::make('notes')->columnSpanFull(),
-                        Repeater::make('lines')->addable(false)->deletable(false)->reorderable(false)->schema([
-                            Hidden::make('purchase_order_item_id'),
-                            TextInput::make('name')->disabled()->dehydrated(false),
-                            TextInput::make('received_quantity')->label('Received quantity')->numeric()->minValue(0),
-                        ])->columns(2),
-                    ])
-                    ->action(fn (array $data, PurchaseOrder $record) => self::run($record, fn () => app(PurchaseOrderService::class)->receive($record, Auth::user()->staff, $data['lines'] ?? [], $data['submission_token'], $data['notes'] ?? null), 'Stock received.')),
                 Action::make('cancel')
                     ->visible(fn (PurchaseOrder $record) => ! in_array($record->status, [PurchaseOrder::COMPLETED, PurchaseOrder::CANCELLED], true))
                     ->requiresConfirmation()
