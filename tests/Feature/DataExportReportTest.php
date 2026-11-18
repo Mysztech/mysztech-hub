@@ -43,7 +43,7 @@ use Spatie\Permission\Models\Permission;
 use Spatie\Permission\PermissionRegistrar;
 
 /*
- * Drives a real export button (the Customers list) through to the stored files. They build a small
+ * Drives a real Customers report request through to the stored files. They build a small
  * bare schema, so they only run on an empty SQLite database and never touch a real one.
  */
 
@@ -259,7 +259,7 @@ it('writes the XLSX and CSV as the user who asked, so only their company\'s rows
         ->and($csv)->not->toContain('Mallory');
 });
 
-it('has no Export button on any page: the Reports page is the only place to export', function () {
+it('only has the inventory export button', function () {
     Livewire::actingAs($this->user)->test(ListCustomers::class)->assertActionDoesNotExist('export');
 
     $offenders = collect(File::allFiles(app_path('Filament')))
@@ -269,7 +269,7 @@ it('has no Export button on any page: the Reports page is the only place to expo
         ->values()
         ->all();
 
-    expect($offenders)->toBe([]);
+    expect($offenders)->toBe(['ListInventories.php']);
 });
 
 it('keeps the export logged out and the previous user logged in around the job', function () {

@@ -21,8 +21,7 @@ use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * The one place to export data: every report (the items export and the sales, receipt, shift, customer
- * and inventory exports) is made with Create New Report and kept here so it can be downloaded again later.
+ * Reports created from Create New Report are kept here so they can be downloaded again later.
  */
 class ReportResource extends Resource
 {
@@ -45,8 +44,7 @@ class ReportResource extends Resource
 
     public static function canCreate(): bool
     {
-        // There is no create page: every report, and so every export in the panel, is made with the
-        // Create New Report action on the list.
+        // There is no create page: reports are made with the Create New Report action on the list.
         return false;
     }
 
