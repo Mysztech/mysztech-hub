@@ -201,6 +201,12 @@ class InventoryResource extends Resource
                     ->preload()
                     ->native(false),
 
+                SelectFilter::make('default_supplier_id')
+                    ->relationship('defaultSupplier', 'name')
+                    ->label('Supplier')
+                    ->preload()
+                    ->native(false),
+
                 SelectFilter::make('category_id')
                     ->relationship('category', 'name')
                     ->multiple()
