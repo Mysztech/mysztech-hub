@@ -45,7 +45,6 @@ class PurchaseOrderResource extends Resource
 
         return $schema->components([
             Section::make('Purchase order')->columnSpanFull()->schema([
-                TextInput::make('number')->required()->maxLength(50)->disabled(fn (?PurchaseOrder $record) => ! $isDraft($record)),
                 Select::make('outlet_id')
                     ->label('Outlet')
                     ->options(fn () => Auth::user()?->staff?->outlets()->pluck('name', 'outlets.id')->all() ?? [])
@@ -131,6 +130,11 @@ class PurchaseOrderResource extends Resource
                     ->visible(fn (PurchaseOrder $record) => $record->status === PurchaseOrder::DRAFT)
                     ->requiresConfirmation()
                     ->action(fn (PurchaseOrder $record) => self::run($record, fn () => app(PurchaseOrderService::class)->issue($record, Auth::user()->staff), 'Purchase order issued.')),
+                Action::make('download')
+                    ->label('Download PDF')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->url(fn (PurchaseOrder $record): string => route('purchase-orders.download', $record))
+                    ->openUrlInNewTab(),
                 Action::make('cancel')
                     ->visible(fn (PurchaseOrder $record) => ! in_array($record->status, [PurchaseOrder::COMPLETED, PurchaseOrder::CANCELLED], true))
                     ->requiresConfirmation()

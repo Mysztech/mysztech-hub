@@ -19,6 +19,7 @@ beforeEach(function () {
 
     Schema::create('outlets', function (Blueprint $table) {
         $table->string('id')->primary();
+        $table->string('company_id')->nullable();
         $table->timestamps();
     });
     Schema::create('suppliers', function (Blueprint $table) {
@@ -119,7 +120,7 @@ beforeEach(function () {
     $this->supplierId = (string) Str::ulid();
     $this->inventoryId = (string) Str::ulid();
     $this->staff = Staff::forceCreate(['id' => (string) Str::ulid(), 'company_id' => 'company-1']);
-    DB::table('outlets')->insert(['id' => $this->outletId]);
+    DB::table('outlets')->insert(['id' => $this->outletId, 'company_id' => 'company-1']);
     Supplier::forceCreate(['id' => $this->supplierId]);
     DB::table('outlet_staff')->insert(['outlet_id' => $this->outletId, 'staff_id' => $this->staff->id]);
     DB::table('outlet_supplier')->insert(['outlet_id' => $this->outletId, 'supplier_id' => $this->supplierId]);
@@ -128,6 +129,16 @@ beforeEach(function () {
 });
 
 afterEach(fn () => Schema::dropAllTables());
+
+it('assigns the next purchase-order number for an outlet', function () {
+    $service = app(PurchaseOrderService::class);
+
+    $first = $service->create($this->staff, ['outlet_id' => $this->outletId, 'supplier_id' => $this->supplierId]);
+    $second = $service->create($this->staff, ['outlet_id' => $this->outletId, 'supplier_id' => $this->supplierId]);
+
+    expect($first->number)->toBe('PO-0001')
+        ->and($second->number)->toBe('PO-0002');
+});
 
 it('creates a goods receive note once and records the stock movement', function () {
     $order = PurchaseOrder::forceCreate([

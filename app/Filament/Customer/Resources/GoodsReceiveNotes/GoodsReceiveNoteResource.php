@@ -6,6 +6,7 @@ use App\Filament\Customer\Resources\GoodsReceiveNotes\Pages\CreateGoodsReceiveNo
 use App\Filament\Customer\Resources\GoodsReceiveNotes\Pages\ListGoodsReceiveNotes;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderReceipt;
+use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -84,6 +85,13 @@ class GoodsReceiveNoteResource extends Resource
                 TextColumn::make('receivedBy.user.name')->label('Received by')->default('—'),
                 TextColumn::make('received_at')->label('Received at')->dateTime()->sortable(),
                 TextColumn::make('notes')->limit(50)->toggleable(),
+            ])
+            ->recordActions([
+                Action::make('download')
+                    ->label('Download PDF')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->url(fn (PurchaseOrderReceipt $record): string => route('goods-receive-notes.download', $record))
+                    ->openUrlInNewTab(),
             ]);
     }
 

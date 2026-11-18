@@ -66,6 +66,8 @@ return [
             'filament.customer.resources.purchase-orders.index',
             'filament.customer.resources.purchase-orders.create',
             'filament.customer.resources.purchase-orders.edit',
+            'filament.customer.resources.goods-receive-notes.index',
+            'filament.customer.resources.goods-receive-notes.create',
         ],
         PermissionEnum::EditGeneralSettings()->value => [
             'filament.customer.resources.outlets.index',
