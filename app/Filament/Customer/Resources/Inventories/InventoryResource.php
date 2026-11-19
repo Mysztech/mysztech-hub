@@ -218,6 +218,7 @@ class InventoryResource extends Resource
                     ->relationship('category', 'name')
                     ->multiple()
                     ->label('Category')
+                    ->searchable()
                     ->preload()
                     ->native(false),
 
