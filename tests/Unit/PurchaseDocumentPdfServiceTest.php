@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Company;
+use App\Models\InventoryTransaction;
 use App\Models\Outlet;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
@@ -33,9 +34,19 @@ it('renders purchase orders and goods receive notes as PDF downloads', function 
     $receipt->setRelation('purchaseOrder', $order);
     $receipt->setRelation('items', collect([$receiptItem]));
 
+    $directReceiptItem = new PurchaseOrderReceiptItem(['received_quantity' => 3]);
+    $directReceiptItem->setRelation('inventoryTransaction', new InventoryTransaction(['name' => 'Sugar', 'unit_cost' => 2.5]));
+    $directReceipt = new PurchaseOrderReceipt(['notes' => 'Direct delivery.']);
+    $directReceipt->id = 'GRN-02';
+    $directReceipt->received_at = now();
+    $directReceipt->setRelation('company', $order->company);
+    $directReceipt->setRelation('outlet', $order->outlet);
+    $directReceipt->setRelation('supplier', $order->supplier);
+    $directReceipt->setRelation('items', collect([$directReceiptItem]));
+
     $pdf = app(PurchaseDocumentPdfService::class);
 
-    foreach ([$pdf->purchaseOrder($order), $pdf->goodsReceiveNote($receipt)] as $response) {
+    foreach ([$pdf->purchaseOrder($order), $pdf->goodsReceiveNote($receipt), $pdf->goodsReceiveNote($directReceipt)] as $response) {
         ob_start();
         $response->sendContent();
         $content = ob_get_clean();

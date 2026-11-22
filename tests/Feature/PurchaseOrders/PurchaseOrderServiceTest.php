@@ -100,7 +100,10 @@ beforeEach(function () {
     });
     Schema::create('purchase_order_receipts', function (Blueprint $table) {
         $table->string('id')->primary();
-        $table->string('purchase_order_id');
+        $table->string('purchase_order_id')->nullable();
+        $table->string('company_id')->nullable();
+        $table->string('outlet_id')->nullable();
+        $table->string('supplier_id')->nullable();
         $table->uuid('submission_token');
         $table->string('received_by_id')->nullable();
         $table->timestamp('received_at');
@@ -110,7 +113,8 @@ beforeEach(function () {
     Schema::create('purchase_order_receipt_items', function (Blueprint $table) {
         $table->string('id')->primary();
         $table->string('purchase_order_receipt_id');
-        $table->string('purchase_order_item_id');
+        $table->string('purchase_order_item_id')->nullable();
+        $table->string('inventory_id')->nullable();
         $table->decimal('received_quantity', 16, 3);
         $table->string('inventory_transaction_id');
         $table->timestamps();
@@ -178,4 +182,22 @@ it('receives an item with no unit cost', function () {
 
     expect(DB::table('inventory_transactions')->value('unit_cost'))->toBeNull()
         ->and((float) DB::table('inventory_transactions')->value('total_cost'))->toBe(0.0);
+});
+
+it('receives stock without a purchase order', function () {
+    $receipt = app(GoodsReceiveNoteService::class)->receive(
+        null,
+        $this->staff,
+        [['inventory_id' => $this->inventoryId, 'received_quantity' => 4, 'unit_cost' => 3.5]],
+        (string) Str::uuid(),
+        'Delivered directly by the supplier.',
+        $this->outletId,
+        $this->supplierId,
+    );
+
+    expect($receipt->purchase_order_id)->toBeNull()
+        ->and($receipt->outlet_id)->toBe($this->outletId)
+        ->and((float) DB::table('inventory_outlet')->where('inventory_id', $this->inventoryId)->value('current_quantity'))->toBe(6.0)
+        ->and((float) DB::table('inventory_transactions')->value('unit_cost'))->toBe(3.5)
+        ->and(DB::table('purchase_order_receipt_items')->value('purchase_order_item_id'))->toBeNull();
 });
