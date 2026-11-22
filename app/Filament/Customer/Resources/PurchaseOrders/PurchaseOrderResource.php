@@ -65,10 +65,8 @@ class PurchaseOrderResource extends Resource
             Section::make('Items')->columnSpanFull()->schema([
                 CheckboxList::make('selected_inventory_ids')
                     ->label('Choose inventory items')
-                    ->helperText('Search or select all items, then enter the quantity and cost for each one below.')
-                    ->options(fn (Get $get): array => $get('outlet_id')
-                        ? Inventory::query()->whereHas('outlets', fn ($query) => $query->whereKey($get('outlet_id')))->orderBy('name')->pluck('name', 'id')->all()
-                        : [])
+                    ->helperText('Search by item name or barcode, then enter the quantity and cost below.')
+                    ->options(fn (Get $get): array => self::inventoryOptions($get('outlet_id')))
                     ->searchable()
                     ->bulkToggleable()
                     ->columns(1)
@@ -169,6 +167,22 @@ class PurchaseOrderResource extends Resource
                 ];
             })
             ->values()
+            ->all();
+    }
+
+    private static function inventoryOptions(?string $outletId): array
+    {
+        if (! $outletId) {
+            return [];
+        }
+
+        return Inventory::query()
+            ->whereHas('outlets', fn ($query) => $query->whereKey($outletId))
+            ->orderBy('name')
+            ->get(['id', 'name', 'barcode'])
+            ->mapWithKeys(fn (Inventory $inventory): array => [
+                $inventory->id => $inventory->barcode ? "{$inventory->name} ({$inventory->barcode})" : $inventory->name,
+            ])
             ->all();
     }
 

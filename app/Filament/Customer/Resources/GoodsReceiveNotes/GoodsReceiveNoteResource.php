@@ -7,6 +7,7 @@ use App\Filament\Customer\Resources\GoodsReceiveNotes\Pages\ListGoodsReceiveNote
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderReceipt;
 use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
@@ -14,6 +15,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
@@ -41,24 +43,31 @@ class GoodsReceiveNoteResource extends Resource
                     ->required()
                     ->live()
                     ->afterStateUpdated(function (Set $set, ?string $state): void {
-                        $order = self::receivablePurchaseOrdersQuery()
-                            ->with(['items.receiptItems'])
-                            ->find($state);
+                        $items = self::outstandingPurchaseOrderItems($state);
+                        $selectedItemIds = collect($items)->pluck('id')->all();
 
-                        $set('lines', $order?->items
-                            ->filter(fn ($item): bool => (float) $item->receiptItems->sum('received_quantity') + 0.00001 < (float) $item->ordered_quantity)
-                            ->map(fn ($item): array => [
-                                'purchase_order_item_id' => $item->id,
-                                'name' => $item->name,
-                                'received_quantity' => null,
-                            ])
-                            ->values()
-                            ->all() ?? []);
+                        $set('selected_purchase_order_item_ids', $selectedItemIds);
+                        $set('lines', self::receiptRowsFromSelection($items, $selectedItemIds));
                     }),
                 Hidden::make('submission_token')->default(fn (): string => (string) Str::uuid()),
                 Textarea::make('notes')->columnSpanFull(),
             ])->columns(1),
             Section::make('Received items')->columnSpanFull()->schema([
+                CheckboxList::make('selected_purchase_order_item_ids')
+                    ->label('Choose purchase-order items')
+                    ->helperText('Search by item name or barcode.')
+                    ->options(fn (Get $get): array => collect(self::outstandingPurchaseOrderItems($get('purchase_order_id')))
+                        ->mapWithKeys(fn (array $item): array => [$item['id'] => $item['label']])
+                        ->all())
+                    ->searchable()
+                    ->bulkToggleable()
+                    ->columns(1)
+                    ->live()
+                    ->dehydrated(false)
+                    ->afterStateUpdated(fn (Set $set, Get $get, ?array $state) => $set(
+                        'lines',
+                        self::receiptRowsFromSelection(self::outstandingPurchaseOrderItems($get('purchase_order_id')), $state ?? []),
+                    )),
                 Repeater::make('lines')
                     ->addable(false)
                     ->deletable(false)
@@ -156,5 +165,39 @@ class GoodsReceiveNoteResource extends Resource
         return $staff
             ? $query->where('company_id', $staff->company_id)->whereIn('outlet_id', $staff->outlets()->pluck('outlets.id'))
             : $query->whereRaw('1 = 0');
+    }
+
+    private static function outstandingPurchaseOrderItems(?string $purchaseOrderId): array
+    {
+        if (! $purchaseOrderId) {
+            return [];
+        }
+
+        $order = self::receivablePurchaseOrdersQuery()
+            ->with(['items.inventory', 'items.receiptItems'])
+            ->find($purchaseOrderId);
+
+        return $order?->items
+            ->filter(fn ($item): bool => (float) $item->receiptItems->sum('received_quantity') + 0.00001 < (float) $item->ordered_quantity)
+            ->map(fn ($item): array => [
+                'id' => $item->id,
+                'name' => $item->name,
+                'label' => $item->inventory?->barcode ? "{$item->name} ({$item->inventory->barcode})" : $item->name,
+            ])
+            ->values()
+            ->all() ?? [];
+    }
+
+    public static function receiptRowsFromSelection(array $items, array $selectedItemIds): array
+    {
+        return collect($items)
+            ->whereIn('id', $selectedItemIds)
+            ->map(fn (array $item): array => [
+                'purchase_order_item_id' => $item['id'],
+                'name' => $item['name'],
+                'received_quantity' => null,
+            ])
+            ->values()
+            ->all();
     }
 }
