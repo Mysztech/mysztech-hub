@@ -24,9 +24,9 @@
     <table class="header">
         <tr>
             <td>
-                <h1>{{ $order->company?->name ?? 'Company' }}</h1>
-                <div>{{ $order->outlet?->name }}</div>
-                <div class="muted">{{ $order->outlet?->address }}</div>
+                <h1>{{ $document->company?->name ?? 'Company' }}</h1>
+                <div>{{ $document->outlet?->name }}</div>
+                <div class="muted">{{ $document->outlet?->address }}</div>
             </td>
             <td>
                 <h2>{{ strtoupper($title) }}</h2>
@@ -40,8 +40,8 @@
         <tr>
             <td>
                 <strong>Supplier</strong><br>
-                {{ $order->supplier?->name }}<br>
-                <span class="muted">{{ $order->supplier?->full_address }}</span>
+                {{ $document->supplier?->name }}<br>
+                <span class="muted">{{ $document->supplier?->full_address }}</span>
             </td>
             <td>
                 <strong>Status</strong><br>
