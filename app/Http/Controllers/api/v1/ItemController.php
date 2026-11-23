@@ -26,7 +26,9 @@ class ItemController extends Controller
         // }
 
         try {
-            $query = Item::query();
+            $query = Item::query()
+                ->select('items.*')
+                ->orderBy('items.id');
             
             if ($lastSyncAt) {
                 $query->where('updated_at', '>', $lastSyncAt);
