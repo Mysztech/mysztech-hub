@@ -12,7 +12,6 @@ use App\Models\Supplier;
 use App\Services\PurchaseOrderService;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -63,28 +62,10 @@ class PurchaseOrderResource extends Resource
                 Textarea::make('notes')->columnSpanFull()->disabled(fn (?PurchaseOrder $record) => ! $isDraft($record)),
             ])->columns(1),
             Section::make('Items')->columnSpanFull()->schema([
-                CheckboxList::make('selected_inventory_ids')
-                    ->label('Choose inventory items')
-                    ->helperText('Search by item name or barcode, then enter the quantity and cost below.')
-                    ->options(fn (Get $get): array => self::inventoryOptions($get('outlet_id')))
-                    ->searchable()
-                    ->bulkToggleable()
-                    ->columns(1)
-                    ->live()
-                    ->dehydrated(false)
-                    ->disabled(fn (?PurchaseOrder $record) => ! $isDraft($record))
-                    ->afterStateUpdated(function (Set $set, Get $get, ?array $state): void {
-                        $inventoryNames = Inventory::query()
-                            ->whereKey($state ?? [])
-                            ->pluck('name', 'id')
-                            ->all();
-
-                        $set('items', self::itemRowsFromSelection($state ?? [], $inventoryNames, $get('items') ?? []));
-                    }),
                 Repeater::make('items')
                     ->relationship()
-                    ->addable(false)
-                    ->deletable(false)
+                    ->addActionLabel('Add item')
+                    ->reorderable(false)
                     ->table([
                         TableColumn::make('Inventory item'),
                         TableColumn::make('Order qty')->markAsRequired(),
@@ -92,8 +73,16 @@ class PurchaseOrderResource extends Resource
                     ])
                     ->compact()
                     ->schema([
-                        Hidden::make('inventory_id'),
-                        TextInput::make('name')->label('Inventory item')->disabled()->dehydrated()->required(),
+                        Select::make('inventory_id')
+                            ->label('Inventory item')
+                            ->helperText('Search by item name or barcode.')
+                            ->searchable()
+                            ->getSearchResultsUsing(fn (Get $get, string $search): array => self::inventoryOptions($get('../../outlet_id'), $search))
+                            ->getOptionLabelUsing(fn (Get $get, string $value): ?string => self::inventoryOptions($get('../../outlet_id'), null, $value)[$value] ?? null)
+                            ->live()
+                            ->required()
+                            ->afterStateUpdated(fn (Set $set, Get $get, ?string $state) => $set('name', self::inventoryName($get('../../outlet_id'), $state))),
+                        Hidden::make('name')->required(),
                         TextInput::make('ordered_quantity')->numeric()->minValue(0.001)->required(),
                         TextInput::make('unit_cost')->numeric()->minValue(0)->prefix('RM')->placeholder('Optional'),
                     ])
@@ -152,38 +141,38 @@ class PurchaseOrderResource extends Resource
         }
     }
 
-    public static function itemRowsFromSelection(array $inventoryIds, array $inventoryNames, array $currentItems): array
+    private static function inventoryOptions(?string $outletId, ?string $search = null, ?string $inventoryId = null): array
     {
-        $currentItems = collect($currentItems)->keyBy(fn (array $item): string => (string) ($item['inventory_id'] ?? ''));
-
-        return collect($inventoryIds)
-            ->map(fn ($inventoryId): string => (string) $inventoryId)
-            ->filter(fn (string $inventoryId): bool => array_key_exists($inventoryId, $inventoryNames))
-            ->map(function (string $inventoryId) use ($currentItems, $inventoryNames): array {
-                return [
-                    ...($currentItems->get($inventoryId) ?? []),
-                    'inventory_id' => $inventoryId,
-                    'name' => $inventoryNames[$inventoryId],
-                ];
-            })
-            ->values()
-            ->all();
-    }
-
-    private static function inventoryOptions(?string $outletId): array
-    {
-        if (! $outletId) {
+        if (! $outletId || (! $inventoryId && ! filled($search))) {
             return [];
         }
 
         return Inventory::query()
             ->whereHas('outlets', fn ($query) => $query->whereKey($outletId))
+            ->when($inventoryId, fn ($query) => $query->whereKey($inventoryId))
+            ->when(! $inventoryId, fn ($query) => $query->where(function ($query) use ($search): void {
+                $query->where('name', 'like', "%{$search}%")
+                    ->orWhere('barcode', 'like', "%{$search}%");
+            }))
             ->orderBy('name')
+            ->limit(50)
             ->get(['id', 'name', 'barcode'])
             ->mapWithKeys(fn (Inventory $inventory): array => [
                 $inventory->id => $inventory->barcode ? "{$inventory->name} ({$inventory->barcode})" : $inventory->name,
             ])
             ->all();
+    }
+
+    private static function inventoryName(?string $outletId, ?string $inventoryId): ?string
+    {
+        if (! $outletId || ! $inventoryId) {
+            return null;
+        }
+
+        return Inventory::query()
+            ->whereHas('outlets', fn ($query) => $query->whereKey($outletId))
+            ->whereKey($inventoryId)
+            ->value('name');
     }
 
     public static function getPages(): array

@@ -11,13 +11,6 @@ class EditPurchaseOrder extends EditRecord
 {
     protected static string $resource = PurchaseOrderResource::class;
 
-    protected function mutateFormDataBeforeFill(array $data): array
-    {
-        $data['selected_inventory_ids'] = $this->record->items()->pluck('inventory_id')->all();
-
-        return $data;
-    }
-
     protected function mutateFormDataBeforeSave(array $data): array
     {
         if ($this->record->status !== PurchaseOrder::DRAFT) {
