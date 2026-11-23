@@ -58,7 +58,7 @@ class GoodsReceiveNoteResource extends Resource
                     ->searchable()
                     ->disabled(fn (Get $get): bool => ! filled($get('outlet_id')))
                     ->live()
-                    ->afterStateUpdated(fn (Set $set) => $set('lines', [])),
+                    ->afterStateUpdated(fn (Set $set, ?string $state) => $set('lines', self::outstandingPurchaseOrderLines($state))),
                 Select::make('supplier_id')
                     ->label('Supplier')
                     ->options(fn (Get $get): array => $get('outlet_id')
@@ -275,6 +275,25 @@ class GoodsReceiveNoteResource extends Resource
                 'label' => $inventory->barcode ? "{$inventory->name} ({$inventory->barcode})" : $inventory->name,
                 'unit_cost' => $inventory->last_cost,
             ])
+            ->all();
+    }
+
+    private static function outstandingPurchaseOrderLines(?string $purchaseOrderId): array
+    {
+        if (! $purchaseOrderId || ! self::receivablePurchaseOrdersQuery()->whereKey($purchaseOrderId)->exists()) {
+            return [];
+        }
+
+        return PurchaseOrderItem::query()
+            ->where('purchase_order_id', $purchaseOrderId)
+            ->with('receiptItems')
+            ->get()
+            ->filter(fn (PurchaseOrderItem $item): bool => (float) $item->receiptItems->sum('received_quantity') + 0.00001 < (float) $item->ordered_quantity)
+            ->map(fn (PurchaseOrderItem $item): array => [
+                'item_id' => $item->id,
+                'unit_cost' => $item->unit_cost,
+            ])
+            ->values()
             ->all();
     }
 
