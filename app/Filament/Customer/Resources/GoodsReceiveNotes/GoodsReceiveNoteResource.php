@@ -13,6 +13,7 @@ use App\Models\Supplier;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
@@ -107,15 +108,21 @@ class GoodsReceiveNoteResource extends Resource
 
                                 $set('unit_cost', $item['unit_cost'] ?? null);
                             }),
-                        TextInput::make('received_quantity')->label('Received quantity')->numeric()->minValue(0.001)->required(),
+                        TextInput::make('received_quantity')->label('Received quantity')->numeric()->minValue(0.001)->required()->live(),
                         TextInput::make('unit_cost')
                             ->label('Unit cost')
                             ->numeric()
                             ->minValue(0)
                             ->prefix('RM')
                             ->placeholder('Optional')
+                            ->live()
                             ->disabled(fn (Get $get): bool => filled($get('../../purchase_order_id'))),
                     ]),
+                Placeholder::make('grand_total')
+                    ->label('Grand total')
+                    ->content(fn (Get $get): string => 'RM '.number_format(collect($get('lines') ?? [])->sum(
+                        fn (array $line): float => (float) ($line['received_quantity'] ?? 0) * (float) ($line['unit_cost'] ?? 0),
+                    ), 4)),
             ]),
         ]);
     }

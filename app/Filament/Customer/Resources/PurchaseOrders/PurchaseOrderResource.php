@@ -14,6 +14,7 @@ use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
@@ -82,11 +83,16 @@ class PurchaseOrderResource extends Resource
                             ->required()
                             ->afterStateUpdated(fn (Set $set, Get $get, ?string $state) => $set('name', self::inventoryName($get('../../outlet_id'), $state))),
                         Hidden::make('name')->required(),
-                        TextInput::make('ordered_quantity')->numeric()->minValue(0.001)->required(),
-                        TextInput::make('unit_cost')->numeric()->minValue(0)->prefix('RM')->placeholder('Optional'),
+                        TextInput::make('ordered_quantity')->numeric()->minValue(0.001)->required()->live(),
+                        TextInput::make('unit_cost')->numeric()->minValue(0)->prefix('RM')->placeholder('Optional')->live(),
                     ])
                     ->minItems(1)
                     ->disabled(fn (?PurchaseOrder $record) => ! $isDraft($record)),
+                Placeholder::make('grand_total')
+                    ->label('Grand total')
+                    ->content(fn (Get $get): string => 'RM '.number_format(collect($get('items') ?? [])->sum(
+                        fn (array $item): float => (float) ($item['ordered_quantity'] ?? 0) * (float) ($item['unit_cost'] ?? 0),
+                    ), 4)),
             ]),
         ]);
     }
