@@ -75,7 +75,6 @@ class PurchaseOrderResource extends Resource
                     ->schema([
                         Select::make('inventory_id')
                             ->label('Inventory item')
-                            ->helperText('Search by item name or barcode.')
                             ->searchable()
                             ->getSearchResultsUsing(fn (Get $get, string $search): array => self::inventoryOptions($get('../../outlet_id'), $search))
                             ->getOptionLabelUsing(fn (Get $get, string $value): ?string => self::inventoryOptions($get('../../outlet_id'), null, $value)[$value] ?? null)
