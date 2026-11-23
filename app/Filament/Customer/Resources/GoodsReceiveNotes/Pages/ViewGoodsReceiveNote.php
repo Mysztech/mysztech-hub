@@ -59,7 +59,7 @@ class ViewGoodsReceiveNote extends ViewRecord
                 TextEntry::make('receivedBy.user.name')->label('Received by')->placeholder('-'),
                 TextEntry::make('received_at')->label('Received at')->dateTime(),
                 TextEntry::make('notes')->columnSpanFull()->placeholder('-'),
-            ])->columns(2),
+            ])->columns(1),
             Section::make('Received items')->schema([
                 RepeatableEntry::make('items')
                     ->table([
