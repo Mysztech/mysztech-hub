@@ -28,7 +28,6 @@ class ItemController extends Controller
         try {
             $query = Item::query()
                 ->select('items.*')
-                ->distinct()
                 ->orderBy('items.id');
             
             if ($lastSyncAt) {
