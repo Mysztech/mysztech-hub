@@ -7,5 +7,6 @@ it('allows inventory roles to access goods receive notes', function () {
 
     expect($routes)
         ->toContain('filament.customer.resources.goods-receive-notes.index')
-        ->toContain('filament.customer.resources.goods-receive-notes.create');
+        ->toContain('filament.customer.resources.goods-receive-notes.create')
+        ->toContain('filament.customer.resources.goods-receive-notes.view');
 });
