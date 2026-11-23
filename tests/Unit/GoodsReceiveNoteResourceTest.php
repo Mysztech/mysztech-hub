@@ -29,3 +29,16 @@ it('keeps unit cost while changing selected direct-receipt items', function () {
         ['inventory_id' => 'sugar', 'name' => 'Sugar', 'received_quantity' => '4', 'unit_cost' => '2.75'],
     ]);
 });
+
+it('keeps unit cost while changing selected direct-receipt items', function () {
+    $rows = GoodsReceiveNoteResource::receiptRowsFromInventorySelection([
+        ['id' => 'flour', 'name' => 'Flour', 'label' => 'Flour (955123)', 'unit_cost' => '3.5'],
+        ['id' => 'sugar', 'name' => 'Sugar', 'label' => 'Sugar (955456)', 'unit_cost' => '2.5'],
+    ], ['sugar'], [
+        ['inventory_id' => 'sugar', 'name' => 'Sugar', 'received_quantity' => '4', 'unit_cost' => '2.75'],
+    ]);
+
+    expect($rows)->toBe([
+        ['inventory_id' => 'sugar', 'name' => 'Sugar', 'received_quantity' => '4', 'unit_cost' => '2.75'],
+    ]);
+});
