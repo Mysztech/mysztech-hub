@@ -2,43 +2,22 @@
 
 use App\Filament\Customer\Resources\GoodsReceiveNotes\GoodsReceiveNoteResource;
 
-it('keeps only the barcode-searchable purchase-order items selected for receipt', function () {
-    $rows = GoodsReceiveNoteResource::receiptRowsFromSelection([
-        ['id' => 'flour', 'name' => 'Flour', 'label' => 'Flour (955123)', 'unit_cost' => '3.5'],
-        ['id' => 'sugar', 'name' => 'Sugar', 'label' => 'Sugar (955456)', 'unit_cost' => '2.5'],
-    ], ['sugar']);
+it('maps searchable receipt rows to purchase-order items', function () {
+    expect(GoodsReceiveNoteResource::linesForReceipt([
+        ['item_id' => 'flour', 'received_quantity' => '2'],
+    ], true))->toBe([
+        ['item_id' => 'flour', 'received_quantity' => '2', 'purchase_order_item_id' => 'flour'],
+    ]);
+});
 
-    expect($rows)->toBe([
-        ['purchase_order_item_id' => 'sugar', 'name' => 'Sugar', 'received_quantity' => null, 'unit_cost' => '2.5'],
+it('maps searchable receipt rows to inventory items for direct receipts', function () {
+    expect(GoodsReceiveNoteResource::linesForReceipt([
+        ['item_id' => 'sugar', 'received_quantity' => '3'],
+    ], false))->toBe([
+        ['item_id' => 'sugar', 'received_quantity' => '3', 'inventory_id' => 'sugar'],
     ]);
 });
 
 it('has a dedicated details page', function () {
     expect(GoodsReceiveNoteResource::getPages())->toHaveKey('view');
-});
-
-it('keeps unit cost while changing selected direct-receipt items', function () {
-    $rows = GoodsReceiveNoteResource::receiptRowsFromInventorySelection([
-        ['id' => 'flour', 'name' => 'Flour', 'label' => 'Flour (955123)', 'unit_cost' => '3.5'],
-        ['id' => 'sugar', 'name' => 'Sugar', 'label' => 'Sugar (955456)', 'unit_cost' => '2.5'],
-    ], ['sugar'], [
-        ['inventory_id' => 'sugar', 'name' => 'Sugar', 'received_quantity' => '4', 'unit_cost' => '2.75'],
-    ]);
-
-    expect($rows)->toBe([
-        ['inventory_id' => 'sugar', 'name' => 'Sugar', 'received_quantity' => '4', 'unit_cost' => '2.75'],
-    ]);
-});
-
-it('keeps unit cost while changing selected direct-receipt items', function () {
-    $rows = GoodsReceiveNoteResource::receiptRowsFromInventorySelection([
-        ['id' => 'flour', 'name' => 'Flour', 'label' => 'Flour (955123)', 'unit_cost' => '3.5'],
-        ['id' => 'sugar', 'name' => 'Sugar', 'label' => 'Sugar (955456)', 'unit_cost' => '2.5'],
-    ], ['sugar'], [
-        ['inventory_id' => 'sugar', 'name' => 'Sugar', 'received_quantity' => '4', 'unit_cost' => '2.75'],
-    ]);
-
-    expect($rows)->toBe([
-        ['inventory_id' => 'sugar', 'name' => 'Sugar', 'received_quantity' => '4', 'unit_cost' => '2.75'],
-    ]);
 });

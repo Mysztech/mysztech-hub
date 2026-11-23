@@ -15,10 +15,12 @@ class CreateGoodsReceiveNote extends CreateRecord
 
     protected function handleRecordCreation(array $data): Model
     {
+        $purchaseOrder = filled($data['purchase_order_id'] ?? null) ? PurchaseOrder::findOrFail($data['purchase_order_id']) : null;
+
         return app(GoodsReceiveNoteService::class)->receive(
-            filled($data['purchase_order_id'] ?? null) ? PurchaseOrder::findOrFail($data['purchase_order_id']) : null,
+            $purchaseOrder,
             Auth::user()->staff,
-            $data['lines'] ?? [],
+            GoodsReceiveNoteResource::linesForReceipt($data['lines'] ?? [], (bool) $purchaseOrder),
             $data['submission_token'],
             $data['notes'] ?? null,
             $data['outlet_id'] ?? null,

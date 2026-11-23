@@ -7,11 +7,11 @@ use App\Filament\Customer\Resources\GoodsReceiveNotes\Pages\ListGoodsReceiveNote
 use App\Filament\Customer\Resources\GoodsReceiveNotes\Pages\ViewGoodsReceiveNote;
 use App\Models\Inventory;
 use App\Models\PurchaseOrder;
+use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseOrderReceipt;
 use App\Models\Supplier;
 use Filament\Actions\Action;
 use Filament\Actions\ViewAction;
-use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Repeater\TableColumn;
@@ -49,8 +49,6 @@ class GoodsReceiveNoteResource extends Resource
                     ->afterStateUpdated(function (Set $set): void {
                         $set('purchase_order_id', null);
                         $set('supplier_id', null);
-                        $set('selected_purchase_order_item_ids', []);
-                        $set('selected_inventory_ids', []);
                         $set('lines', []);
                     }),
                 Select::make('purchase_order_id')
@@ -60,14 +58,7 @@ class GoodsReceiveNoteResource extends Resource
                     ->searchable()
                     ->disabled(fn (Get $get): bool => ! filled($get('outlet_id')))
                     ->live()
-                    ->afterStateUpdated(function (Set $set, ?string $state): void {
-                        $items = self::outstandingPurchaseOrderItems($state);
-                        $selectedItemIds = collect($items)->pluck('id')->all();
-
-                        $set('selected_purchase_order_item_ids', $selectedItemIds);
-                        $set('selected_inventory_ids', []);
-                        $set('lines', self::receiptRowsFromSelection($items, $selectedItemIds));
-                    }),
+                    ->afterStateUpdated(fn (Set $set) => $set('lines', [])),
                 Select::make('supplier_id')
                     ->label('Supplier')
                     ->options(fn (Get $get): array => $get('outlet_id')
@@ -79,41 +70,8 @@ class GoodsReceiveNoteResource extends Resource
                 Textarea::make('notes')->columnSpanFull(),
             ])->columns(1),
             Section::make('Received items')->columnSpanFull()->schema([
-                CheckboxList::make('selected_purchase_order_item_ids')
-                    ->label('Choose purchase-order items')
-                    ->helperText('Search by item name or barcode.')
-                    ->options(fn (Get $get): array => collect(self::outstandingPurchaseOrderItems($get('purchase_order_id')))
-                        ->mapWithKeys(fn (array $item): array => [$item['id'] => $item['label']])
-                        ->all())
-                    ->searchable()
-                    ->bulkToggleable()
-                    ->columns(1)
-                    ->live()
-                    ->visible(fn (Get $get): bool => filled($get('purchase_order_id')))
-                    ->dehydrated(false)
-                    ->afterStateUpdated(fn (Set $set, Get $get, ?array $state) => $set(
-                        'lines',
-                        self::receiptRowsFromSelection(self::outstandingPurchaseOrderItems($get('purchase_order_id')), $state ?? []),
-                    )),
-                CheckboxList::make('selected_inventory_ids')
-                    ->label('Choose inventory items')
-                    ->helperText('Search by item name or barcode.')
-                    ->options(fn (Get $get): array => collect(self::standaloneReceiptItems($get('outlet_id')))
-                        ->mapWithKeys(fn (array $item): array => [$item['id'] => $item['label']])
-                        ->all())
-                    ->searchable()
-                    ->bulkToggleable()
-                    ->columns(1)
-                    ->live()
-                    ->visible(fn (Get $get): bool => ! filled($get('purchase_order_id')))
-                    ->dehydrated(false)
-                    ->afterStateUpdated(fn (Set $set, Get $get, ?array $state) => $set(
-                        'lines',
-                        self::receiptRowsFromInventorySelection(self::standaloneReceiptItems($get('outlet_id')), $state ?? [], $get('lines') ?? []),
-                    )),
                 Repeater::make('lines')
-                    ->addable(false)
-                    ->deletable(false)
+                    ->addActionLabel('Add item')
                     ->reorderable(false)
                     ->table([
                         TableColumn::make('Inventory item'),
@@ -123,9 +81,33 @@ class GoodsReceiveNoteResource extends Resource
                     ->compact()
                     ->minItems(1)
                     ->schema([
-                        Hidden::make('purchase_order_item_id'),
-                        Hidden::make('inventory_id'),
-                        TextInput::make('name')->label('Item')->disabled()->dehydrated(false),
+                        Select::make('item_id')
+                            ->label('Item')
+                            ->helperText('Search by item name or barcode.')
+                            ->searchable()
+                            ->getSearchResultsUsing(fn (Get $get, string $search): array => collect(self::receiptItemChoices(
+                                $get('../../purchase_order_id'),
+                                $get('../../outlet_id'),
+                                $search,
+                            ))->mapWithKeys(fn (array $item): array => [$item['id'] => $item['label']])->all())
+                            ->getOptionLabelUsing(fn (Get $get, string $value): ?string => self::receiptItemChoices(
+                                $get('../../purchase_order_id'),
+                                $get('../../outlet_id'),
+                                null,
+                                $value,
+                            )[0]['label'] ?? null)
+                            ->live()
+                            ->required()
+                            ->afterStateUpdated(function (Set $set, Get $get, ?string $state): void {
+                                $item = self::receiptItemChoices(
+                                    $get('../../purchase_order_id'),
+                                    $get('../../outlet_id'),
+                                    null,
+                                    $state,
+                                )[0] ?? null;
+
+                                $set('unit_cost', $item['unit_cost'] ?? null);
+                            }),
                         TextInput::make('received_quantity')->label('Received quantity')->numeric()->minValue(0.001)->required(),
                         TextInput::make('unit_cost')
                             ->label('Unit cost')
@@ -239,78 +221,70 @@ class GoodsReceiveNoteResource extends Resource
             : $query->whereRaw('1 = 0');
     }
 
-    private static function outstandingPurchaseOrderItems(?string $purchaseOrderId): array
+    private static function receiptItemChoices(?string $purchaseOrderId, ?string $outletId, ?string $search = null, ?string $itemId = null): array
     {
-        if (! $purchaseOrderId) {
-            return [];
+        if ($purchaseOrderId) {
+            if (! self::receivablePurchaseOrdersQuery()->whereKey($purchaseOrderId)->exists()) {
+                return [];
+            }
+
+            if (! $itemId && ! filled($search)) {
+                return [];
+            }
+
+            $items = PurchaseOrderItem::query()
+                ->where('purchase_order_id', $purchaseOrderId)
+                ->with(['inventory', 'receiptItems'])
+                ->when($itemId, fn (Builder $query) => $query->whereKey($itemId))
+                ->when(! $itemId && filled($search), fn (Builder $query) => $query->where(function (Builder $query) use ($search): void {
+                    $query->where('name', 'like', "%{$search}%")
+                        ->orWhereHas('inventory', fn (Builder $query) => $query
+                            ->where('name', 'like', "%{$search}%")
+                            ->orWhere('barcode', 'like', "%{$search}%"));
+                }))
+                ->when(! $itemId, fn (Builder $query) => $query->limit(50))
+                ->get();
+
+            return $items
+                ->filter(fn (PurchaseOrderItem $item): bool => (float) $item->receiptItems->sum('received_quantity') + 0.00001 < (float) $item->ordered_quantity)
+                ->map(fn (PurchaseOrderItem $item): array => [
+                    'id' => $item->id,
+                    'label' => $item->inventory?->barcode ? "{$item->name} ({$item->inventory->barcode})" : $item->name,
+                    'unit_cost' => $item->unit_cost,
+                ])
+                ->values()
+                ->all();
         }
 
-        $order = self::receivablePurchaseOrdersQuery()
-            ->with(['items.inventory', 'items.receiptItems'])
-            ->find($purchaseOrderId);
-
-        return $order?->items
-            ->filter(fn ($item): bool => (float) $item->receiptItems->sum('received_quantity') + 0.00001 < (float) $item->ordered_quantity)
-            ->map(fn ($item): array => [
-                'id' => $item->id,
-                'name' => $item->name,
-                'label' => $item->inventory?->barcode ? "{$item->name} ({$item->inventory->barcode})" : $item->name,
-                'unit_cost' => $item->unit_cost,
-            ])
-            ->values()
-            ->all() ?? [];
-    }
-
-    private static function standaloneReceiptItems(?string $outletId): array
-    {
-        if (! $outletId) {
+        if (! $outletId || (! $itemId && ! filled($search))) {
             return [];
         }
 
         return Inventory::query()
-            ->whereHas('outlets', fn ($query) => $query->whereKey($outletId))
+            ->whereHas('outlets', fn (Builder $query) => $query->whereKey($outletId))
+            ->when($itemId, fn (Builder $query) => $query->whereKey($itemId))
+            ->when(! $itemId, fn (Builder $query) => $query->where(function (Builder $query) use ($search): void {
+                $query->where('name', 'like', "%{$search}%")
+                    ->orWhere('barcode', 'like', "%{$search}%");
+            }))
             ->orderBy('name')
+            ->limit(50)
             ->get(['id', 'name', 'barcode', 'last_cost'])
             ->map(fn (Inventory $inventory): array => [
                 'id' => $inventory->id,
-                'name' => $inventory->name,
                 'label' => $inventory->barcode ? "{$inventory->name} ({$inventory->barcode})" : $inventory->name,
                 'unit_cost' => $inventory->last_cost,
             ])
             ->all();
     }
 
-    public static function receiptRowsFromSelection(array $items, array $selectedItemIds): array
+    public static function linesForReceipt(array $lines, bool $isPurchaseOrder): array
     {
-        return collect($items)
-            ->whereIn('id', $selectedItemIds)
-            ->map(fn (array $item): array => [
-                'purchase_order_item_id' => $item['id'],
-                'name' => $item['name'],
-                'received_quantity' => null,
-                'unit_cost' => $item['unit_cost'],
+        return collect($lines)
+            ->map(fn (array $line): array => [
+                ...$line,
+                $isPurchaseOrder ? 'purchase_order_item_id' : 'inventory_id' => $line['item_id'] ?? null,
             ])
-            ->values()
-            ->all();
-    }
-
-    public static function receiptRowsFromInventorySelection(array $items, array $selectedInventoryIds, array $currentRows): array
-    {
-        $currentRows = collect($currentRows)->keyBy(fn (array $item): string => (string) ($item['inventory_id'] ?? ''));
-
-        return collect($items)
-            ->whereIn('id', $selectedInventoryIds)
-            ->map(function (array $item) use ($currentRows): array {
-                $currentRow = $currentRows->get($item['id']) ?? [];
-
-                return [
-                    ...$currentRow,
-                    'inventory_id' => $item['id'],
-                    'name' => $item['name'],
-                    'unit_cost' => $currentRow['unit_cost'] ?? $item['unit_cost'],
-                ];
-            })
-            ->values()
             ->all();
     }
 }
