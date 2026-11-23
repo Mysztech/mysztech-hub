@@ -46,7 +46,7 @@ class ViewGoodsReceiveNote extends ViewRecord
     public function infolist(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('Goods receive note')->schema([
+            Section::make('Goods receive note')->columnSpanFull()->schema([
                 TextEntry::make('source')
                     ->label('Source')
                     ->state(fn (PurchaseOrderReceipt $record): string => $record->purchaseOrder?->number ?? 'Direct receipt'),
@@ -60,7 +60,7 @@ class ViewGoodsReceiveNote extends ViewRecord
                 TextEntry::make('received_at')->label('Received at')->dateTime(),
                 TextEntry::make('notes')->columnSpanFull()->placeholder('-'),
             ])->columns(1),
-            Section::make('Received items')->schema([
+            Section::make('Received items')->columnSpanFull()->schema([
                 RepeatableEntry::make('items')
                     ->table([
                         TableColumn::make('Inventory item'),
