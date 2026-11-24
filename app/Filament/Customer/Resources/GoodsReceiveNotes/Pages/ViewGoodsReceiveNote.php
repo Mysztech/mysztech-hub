@@ -2,7 +2,6 @@
 
 namespace App\Filament\Customer\Resources\GoodsReceiveNotes\Pages;
 
-use App\Enums\ItemSoldByEnum;
 use App\Filament\Customer\Resources\GoodsReceiveNotes\GoodsReceiveNoteResource;
 use App\Models\PurchaseOrderReceipt;
 use App\Models\PurchaseOrderReceiptItem;
@@ -72,15 +71,11 @@ class ViewGoodsReceiveNote extends ViewRecord
                         TextEntry::make('item_name')->label('Item')->state(
                             fn (PurchaseOrderReceiptItem $record): string => $record->purchaseOrderItem?->name ?? $record->inventory?->name ?? 'Item',
                         ),
-                        TextEntry::make('received_quantity')->state(function (PurchaseOrderReceiptItem $record): string {
-                            $inventory = $record->purchaseOrderItem?->inventory ?? $record->inventory;
-
-                            return number_format((float) $record->received_quantity, $inventory?->item?->sold_by === ItemSoldByEnum::Item()->value ? 0 : 3);
-                        }),
+                        TextEntry::make('received_quantity')->state(fn (PurchaseOrderReceiptItem $record): string => rtrim(rtrim(number_format((float) $record->received_quantity, 3), '0'), '.')),
                         TextEntry::make('unit_cost')->label('Unit cost')->state(function (PurchaseOrderReceiptItem $record): string {
                             $unitCost = $record->purchaseOrderItem?->unit_cost ?? $record->inventoryTransaction?->unit_cost;
 
-                            return $unitCost === null ? '-' : 'RM '.number_format((float) $unitCost, 2);
+                            return $unitCost === null ? '-' : 'RM '.rtrim(rtrim(number_format((float) $unitCost, 4), '0'), '.');
                         }),
                     ]),
             ]),

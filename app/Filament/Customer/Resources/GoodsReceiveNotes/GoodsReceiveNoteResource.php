@@ -28,6 +28,7 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 
 class GoodsReceiveNoteResource extends Resource
@@ -113,6 +114,7 @@ class GoodsReceiveNoteResource extends Resource
                         TextInput::make('unit_cost')
                             ->label('Unit cost')
                             ->numeric()
+                            ->formatStateUsing(fn (?string $state): int|float|null => $state === null ? null : Number::trim((float) $state))
                             ->minValue(0)
                             ->prefix('RM')
                             ->placeholder('Optional')
@@ -121,9 +123,9 @@ class GoodsReceiveNoteResource extends Resource
                     ]),
                 Placeholder::make('grand_total')
                     ->label('Grand total')
-                    ->content(fn (Get $get): string => 'RM '.number_format(collect($get('lines') ?? [])->sum(
+                    ->content(fn (Get $get): string => 'RM '.rtrim(rtrim(number_format(collect($get('lines') ?? [])->sum(
                         fn (array $line): float => (float) ($line['received_quantity'] ?? 0) * (float) ($line['unit_cost'] ?? 0),
-                    ), 4)),
+                    ), 4), '0'), '.')),
             ]),
         ]);
     }
