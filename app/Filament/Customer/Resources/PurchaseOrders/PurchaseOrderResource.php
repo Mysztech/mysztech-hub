@@ -92,7 +92,7 @@ class PurchaseOrderResource extends Resource
                     ->label('Grand total')
                     ->content(fn (Get $get): string => 'RM '.number_format(collect($get('items') ?? [])->sum(
                         fn (array $item): float => (float) ($item['ordered_quantity'] ?? 0) * (float) ($item['unit_cost'] ?? 0),
-                    ), 4)),
+                    ), 2)),
             ]),
         ]);
     }
