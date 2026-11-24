@@ -84,8 +84,8 @@ class GoodsReceiveNoteResource extends Resource
                     ->schema([
                         Select::make('item_id')
                             ->label('Item')
-                            ->helperText('Search by item name, barcode, or SKU.')
                             ->searchable()
+                            ->searchPrompt('Search by item name, barcode, or SKU.')
                             ->getSearchResultsUsing(fn (Get $get, string $search): array => collect(self::receiptItemChoices(
                                 $get('../../purchase_order_id'),
                                 $get('../../outlet_id'),
