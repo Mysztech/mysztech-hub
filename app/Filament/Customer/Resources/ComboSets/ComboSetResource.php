@@ -39,8 +39,6 @@ class ComboSetResource extends Resource
 
     private const UNCATEGORIZED_CATEGORY = '__uncategorized__';
 
-    private const ALL_CATEGORY_OPTIONS_LIMIT = 10;
-
     protected static ?string $model = Item::class;
 
     protected static string|\UnitEnum|null $navigationGroup = 'Items';
@@ -207,7 +205,7 @@ class ComboSetResource extends Resource
 
                             CheckboxList::make('selected_item_ids')
                                 ->label('Items in this set')
-                                ->helperText('Customers may choose the same item more than once. All categories shows the first 10 items; choose a category to see its full list.')
+                                ->helperText('Customers may choose the same item more than once.')
                                 ->options(fn (Get $get): array => self::availableItems(
                                     $get('category_id'),
                                     $get('selected_item_ids') ?? [],
@@ -261,10 +259,6 @@ class ComboSetResource extends Resource
             ->all();
 
         $items = self::availableItemsQuery($categoryId)->orderBy('name');
-
-        if (blank($categoryId) || $categoryId === self::ALL_CATEGORIES) {
-            $items->limit(self::ALL_CATEGORY_OPTIONS_LIMIT);
-        }
 
         $items = $items->pluck('name', 'id');
 
