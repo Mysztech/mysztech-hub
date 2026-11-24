@@ -87,10 +87,10 @@ class PurchaseOrderResource extends Resource
                             ->afterStateUpdated(fn (Set $set, Get $get, ?string $state) => $set('name', self::inventoryName($get('../../outlet_id'), $state))),
                         Hidden::make('name')->required(),
                         Placeholder::make('in_stock_quantity')
-                            ->content(fn (Get $get): string => number_format((float) InventoryOutlet::query()
+                            ->content(fn (Get $get): string => rtrim(rtrim(number_format((float) InventoryOutlet::query()
                                 ->where('outlet_id', $get('../../outlet_id'))
                                 ->where('inventory_id', $get('inventory_id'))
-                                ->value('current_quantity'), 3)),
+                                ->value('current_quantity'), 3), '0'), '.')),
                         TextInput::make('ordered_quantity')->numeric()->minValue(0.001)->required()->live(),
                         TextInput::make('unit_cost')->numeric()->minValue(0)->prefix('RM')->placeholder('Optional')->live(),
                     ])
