@@ -76,6 +76,7 @@ class PurchaseOrderResource extends Resource
                     ->schema([
                         Select::make('inventory_id')
                             ->label('Inventory item')
+                            ->helperText('Search by item name, barcode, or SKU.')
                             ->searchable()
                             ->getSearchResultsUsing(fn (Get $get, string $search): array => self::inventoryOptions($get('../../outlet_id'), $search))
                             ->getOptionLabelUsing(fn (Get $get, string $value): ?string => self::inventoryOptions($get('../../outlet_id'), null, $value)[$value] ?? null)
@@ -157,7 +158,8 @@ class PurchaseOrderResource extends Resource
             ->when($inventoryId, fn ($query) => $query->whereKey($inventoryId))
             ->when(! $inventoryId, fn ($query) => $query->where(function ($query) use ($search): void {
                 $query->where('name', 'like', "%{$search}%")
-                    ->orWhere('barcode', 'like', "%{$search}%");
+                    ->orWhere('barcode', 'like', "%{$search}%")
+                    ->orWhere('sku', 'like', "%{$search}%");
             }))
             ->orderBy('name')
             ->limit(50)

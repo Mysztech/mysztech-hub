@@ -84,6 +84,7 @@ class GoodsReceiveNoteResource extends Resource
                     ->schema([
                         Select::make('item_id')
                             ->label('Item')
+                            ->helperText('Search by item name, barcode, or SKU.')
                             ->searchable()
                             ->getSearchResultsUsing(fn (Get $get, string $search): array => collect(self::receiptItemChoices(
                                 $get('../../purchase_order_id'),
@@ -246,7 +247,8 @@ class GoodsReceiveNoteResource extends Resource
                     $query->where('name', 'like', "%{$search}%")
                         ->orWhereHas('inventory', fn (Builder $query) => $query
                             ->where('name', 'like', "%{$search}%")
-                            ->orWhere('barcode', 'like', "%{$search}%"));
+                            ->orWhere('barcode', 'like', "%{$search}%")
+                            ->orWhere('sku', 'like', "%{$search}%"));
                 }))
                 ->when(! $itemId, fn (Builder $query) => $query->limit(50))
                 ->get();
@@ -271,7 +273,8 @@ class GoodsReceiveNoteResource extends Resource
             ->when($itemId, fn (Builder $query) => $query->whereKey($itemId))
             ->when(! $itemId, fn (Builder $query) => $query->where(function (Builder $query) use ($search): void {
                 $query->where('name', 'like', "%{$search}%")
-                    ->orWhere('barcode', 'like', "%{$search}%");
+                    ->orWhere('barcode', 'like', "%{$search}%")
+                    ->orWhere('sku', 'like', "%{$search}%");
             }))
             ->orderBy('name')
             ->limit(50)
