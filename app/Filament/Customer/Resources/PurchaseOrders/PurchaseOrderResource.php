@@ -6,6 +6,7 @@ use App\Filament\Customer\Resources\PurchaseOrders\Pages\CreatePurchaseOrder;
 use App\Filament\Customer\Resources\PurchaseOrders\Pages\EditPurchaseOrder;
 use App\Filament\Customer\Resources\PurchaseOrders\Pages\ListPurchaseOrders;
 use App\Models\Inventory;
+use App\Models\InventoryOutlet;
 use App\Models\Outlet;
 use App\Models\PurchaseOrder;
 use App\Models\Supplier;
@@ -69,6 +70,7 @@ class PurchaseOrderResource extends Resource
                     ->reorderable(false)
                     ->table([
                         TableColumn::make('Inventory item'),
+                        TableColumn::make('In stock qty'),
                         TableColumn::make('Order qty')->markAsRequired(),
                         TableColumn::make('Cost'),
                     ])
@@ -84,6 +86,11 @@ class PurchaseOrderResource extends Resource
                             ->required()
                             ->afterStateUpdated(fn (Set $set, Get $get, ?string $state) => $set('name', self::inventoryName($get('../../outlet_id'), $state))),
                         Hidden::make('name')->required(),
+                        Placeholder::make('in_stock_quantity')
+                            ->content(fn (Get $get): string => number_format((float) InventoryOutlet::query()
+                                ->where('outlet_id', $get('../../outlet_id'))
+                                ->where('inventory_id', $get('inventory_id'))
+                                ->value('current_quantity'), 3)),
                         TextInput::make('ordered_quantity')->numeric()->minValue(0.001)->required()->live(),
                         TextInput::make('unit_cost')->numeric()->minValue(0)->prefix('RM')->placeholder('Optional')->live(),
                     ])
