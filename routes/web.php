@@ -5,6 +5,7 @@ use App\Http\Controllers\api\v1\EmailController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DigitalReceiptController;
 use App\Http\Controllers\FileAccessController;
+use App\Http\Controllers\PurchaseDocumentController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -36,6 +37,11 @@ Route::get('/debug-report/serve/{path}', [FileAccessController::class, 'debugRep
 Route::middleware(['auth', 'can:'.PermissionEnum::ViewSalesReport()->value])->group(function () {
     Route::get('/test-receipt-pdf/{receiptId}', [EmailController::class, 'testReceiptPdf'])->name('receipts.pdf');
     Route::get('/test-invoice-pdf/{receiptId}', [EmailController::class, 'testInvoicePdf'])->name('receipts.invoice-pdf');
+});
+
+Route::middleware(['auth', 'can:'.PermissionEnum::ManageInventory()->value])->group(function () {
+    Route::get('/purchase-orders/{purchaseOrder}/download', [PurchaseDocumentController::class, 'purchaseOrder'])->name('purchase-orders.download');
+    Route::get('/goods-receive-notes/{purchaseOrderReceipt}/download', [PurchaseDocumentController::class, 'goodsReceiveNote'])->name('goods-receive-notes.download');
 });
 
 // This link is a capability URL: it is intentionally public for QR-code scanning,
