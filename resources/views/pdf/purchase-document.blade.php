@@ -63,9 +63,9 @@
             @foreach ($lines as $line)
                 <tr>
                     <td>{{ $line['name'] }}</td>
-                    <td class="number">{{ number_format((float) $line['quantity'], 3) }}</td>
-                    <td class="number">{{ $line['unit_cost'] === null ? '—' : 'RM '.number_format((float) $line['unit_cost'], 4) }}</td>
-                    <td class="number">{{ $line['unit_cost'] === null ? '—' : 'RM '.number_format((float) $line['quantity'] * (float) $line['unit_cost'], 4) }}</td>
+                    <td class="number">{{ rtrim(rtrim(number_format((float) $line['quantity'], 3), '0'), '.') }}</td>
+                    <td class="number">{{ $line['unit_cost'] === null ? '?' : 'RM '.number_format((float) $line['unit_cost'], 2) }}</td>
+                    <td class="number">{{ $line['unit_cost'] === null ? '?' : 'RM '.number_format((float) $line['quantity'] * (float) $line['unit_cost'], 2) }}</td>
                 </tr>
             @endforeach
         </tbody>

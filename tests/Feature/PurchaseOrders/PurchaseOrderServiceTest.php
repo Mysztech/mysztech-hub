@@ -165,6 +165,12 @@ it('creates a goods receive note once and records the stock movement', function 
         ->and((float) DB::table('inventory_outlet')->where('inventory_id', $this->inventoryId)->value('current_quantity'))->toBe(5.0)
         ->and(DB::table('inventory_transactions')->count())->toBe(1)
         ->and(DB::table('purchase_order_receipt_items')->count())->toBe(1);
+
+    $service->receive($order, $this->staff, [['purchase_order_item_id' => $item->id, 'received_quantity' => 2]], (string) Str::uuid());
+
+    expect($order->fresh()->status)->toBe(PurchaseOrder::COMPLETED)
+        ->and((float) DB::table('inventory_outlet')->where('inventory_id', $this->inventoryId)->value('current_quantity'))->toBe(7.0)
+        ->and(DB::table('purchase_order_receipt_items')->count())->toBe(2);
 });
 
 it('receives an item with no unit cost', function () {

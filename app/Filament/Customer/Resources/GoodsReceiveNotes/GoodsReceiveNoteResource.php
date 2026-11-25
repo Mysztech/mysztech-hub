@@ -77,6 +77,7 @@ class GoodsReceiveNoteResource extends Resource
                     ->reorderable(false)
                     ->table([
                         TableColumn::make('Inventory item'),
+                        TableColumn::make('PO progress'),
                         TableColumn::make('Received qty')->markAsRequired(),
                         TableColumn::make('Cost'),
                     ])
@@ -109,8 +110,26 @@ class GoodsReceiveNoteResource extends Resource
                                 )[0] ?? null;
 
                                 $set('unit_cost', $item['unit_cost'] ?? null);
+                                $set('ordered_quantity', $item['ordered_quantity'] ?? null);
+                                $set('previously_received_quantity', $item['previously_received_quantity'] ?? null);
+                                $set('remaining_quantity', $item['remaining_quantity'] ?? null);
                             }),
-                        TextInput::make('received_quantity')->label('Received quantity')->numeric()->minValue(0.001)->required()->live(),
+                        Hidden::make('ordered_quantity')->dehydrated(false),
+                        Hidden::make('previously_received_quantity')->dehydrated(false),
+                        Hidden::make('remaining_quantity')->dehydrated(false),
+                        Placeholder::make('po_progress')
+                            ->content(function (Get $get): string {
+                                if (! filled($get('../../purchase_order_id'))) {
+                                    return '-';
+                                }
+
+                                $format = fn (?float $quantity): string => rtrim(rtrim(number_format((float) $quantity, 3), '0'), '.');
+
+                                return 'Ordered '.$format((float) $get('ordered_quantity'))
+                                    .' · Received '.$format((float) $get('previously_received_quantity'))
+                                    .' · Balance '.$format((float) $get('remaining_quantity'));
+                            }),
+                        TextInput::make('received_quantity')->label('Received quantity')->numeric()->minValue(0.001)->maxValue(fn (Get $get): ?float => filled($get('../../purchase_order_id')) ? (float) $get('remaining_quantity') : null)->required()->live(),
                         TextInput::make('unit_cost')
                             ->label('Unit cost')
                             ->numeric()
@@ -261,6 +280,9 @@ class GoodsReceiveNoteResource extends Resource
                     'id' => $item->id,
                     'label' => $item->inventory?->barcode ? "{$item->name} ({$item->inventory->barcode})" : $item->name,
                     'unit_cost' => $item->unit_cost,
+                    'ordered_quantity' => $item->ordered_quantity,
+                    'previously_received_quantity' => $item->receiptItems->sum('received_quantity'),
+                    'remaining_quantity' => (float) $item->ordered_quantity - (float) $item->receiptItems->sum('received_quantity'),
                 ])
                 ->values()
                 ->all();
@@ -303,6 +325,9 @@ class GoodsReceiveNoteResource extends Resource
             ->map(fn (PurchaseOrderItem $item): array => [
                 'item_id' => $item->id,
                 'unit_cost' => $item->unit_cost,
+                'ordered_quantity' => $item->ordered_quantity,
+                'previously_received_quantity' => $item->receiptItems->sum('received_quantity'),
+                'remaining_quantity' => (float) $item->ordered_quantity - (float) $item->receiptItems->sum('received_quantity'),
             ])
             ->values()
             ->all();
