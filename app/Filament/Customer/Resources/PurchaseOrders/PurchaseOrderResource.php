@@ -164,9 +164,9 @@ class PurchaseOrderResource extends Resource
             ->whereHas('outlets', fn ($query) => $query->whereKey($outletId))
             ->when($inventoryId, fn ($query) => $query->whereKey($inventoryId))
             ->when(! $inventoryId, fn ($query) => $query->where(function ($query) use ($search): void {
-                $query->where('name', 'like', "%{$search}%")
-                    ->orWhere('barcode', 'like', "%{$search}%")
-                    ->orWhere('sku', 'like', "%{$search}%");
+                $query->whereLike('name', "%{$search}%")
+                    ->orWhereLike('barcode', "%{$search}%")
+                    ->orWhereLike('sku', "%{$search}%");
             }))
             ->orderBy('name')
             ->limit(50)

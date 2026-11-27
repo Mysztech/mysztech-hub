@@ -265,11 +265,11 @@ class GoodsReceiveNoteResource extends Resource
                 ->with(['inventory', 'receiptItems'])
                 ->when($itemId, fn (Builder $query) => $query->whereKey($itemId))
                 ->when(! $itemId && filled($search), fn (Builder $query) => $query->where(function (Builder $query) use ($search): void {
-                    $query->where('name', 'like', "%{$search}%")
+                    $query->whereLike('name', "%{$search}%")
                         ->orWhereHas('inventory', fn (Builder $query) => $query
-                            ->where('name', 'like', "%{$search}%")
-                            ->orWhere('barcode', 'like', "%{$search}%")
-                            ->orWhere('sku', 'like', "%{$search}%"));
+                            ->whereLike('name', "%{$search}%")
+                            ->orWhereLike('barcode', "%{$search}%")
+                            ->orWhereLike('sku', "%{$search}%"));
                 }))
                 ->when(! $itemId, fn (Builder $query) => $query->limit(50))
                 ->get();
@@ -296,9 +296,9 @@ class GoodsReceiveNoteResource extends Resource
             ->whereHas('outlets', fn (Builder $query) => $query->whereKey($outletId))
             ->when($itemId, fn (Builder $query) => $query->whereKey($itemId))
             ->when(! $itemId, fn (Builder $query) => $query->where(function (Builder $query) use ($search): void {
-                $query->where('name', 'like', "%{$search}%")
-                    ->orWhere('barcode', 'like', "%{$search}%")
-                    ->orWhere('sku', 'like', "%{$search}%");
+                $query->whereLike('name', "%{$search}%")
+                    ->orWhereLike('barcode', "%{$search}%")
+                    ->orWhereLike('sku', "%{$search}%");
             }))
             ->orderBy('name')
             ->limit(50)
