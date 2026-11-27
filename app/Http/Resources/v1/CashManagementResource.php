@@ -21,6 +21,8 @@ class CashManagementResource extends BaseResource
             'amount' => $this->amount,
             'comment' => $this->comment,
             'type' => (int)$this->type,
+            'cancelled_at' => $this->cancelled_at,
+            'cancelled_by' => $this->cancelled_by,
             'created_at' =>$this->created_at,
             'updated_at' =>$this->updated_at,
         ];

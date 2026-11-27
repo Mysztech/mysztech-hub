@@ -1169,6 +1169,10 @@ class PendingChangesService extends Controller
                     return $existingModel;
                 }
 
+                if ($existingModel instanceof \App\Models\CashManagement && $existingModel->cancelled_at !== null) {
+                    return $existingModel;
+                }
+
                 // Update existing model
                 $this->markOutcome(PendingChangeTrace::OUTCOME_CREATE_OVER_EXISTING, null, $this->conflictContext($existingModel, $data) + $this->existingRowMeta($existingModel));
                 $existingModel->fill($data);
@@ -1397,6 +1401,10 @@ class PendingChangesService extends Controller
                     return $model;
                 }
 
+                if ($model instanceof \App\Models\CashManagement && $model->cancelled_at !== null) {
+                    return $model;
+                }
+
                 $this->rememberRowBeforeChange($modelClass, $model);
                 $model->update($data);
 
@@ -1425,6 +1433,10 @@ class PendingChangesService extends Controller
 
     protected function handleDelete($modelClass, $modelId, $data = [])
     {
+        if ($modelClass === \App\Models\CashManagement::class) {
+            throw new \RuntimeException('Cash management entries cannot be deleted');
+        }
+
         try {
             if ($this->isPivotModel($modelClass)) {
                 // Pivot models have no natural single-column id, so model_id is

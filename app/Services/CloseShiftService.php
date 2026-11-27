@@ -108,11 +108,13 @@ class CloseShiftService
         // Cast to string: cash_managements.type is varchar on Postgres.
         $paidIn = (float) CashManagement::query()
             ->where('shift_id', $shift->id)
+            ->whereNull('cancelled_at')
             ->where('type', (string) CashManagementTypeEnum::PayIn()->value)
             ->sum('amount');
 
         $paidOut = (float) CashManagement::query()
             ->where('shift_id', $shift->id)
+            ->whereNull('cancelled_at')
             ->where('type', (string) CashManagementTypeEnum::PayOut()->value)
             ->sum('amount');
 

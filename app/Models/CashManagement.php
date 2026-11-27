@@ -23,6 +23,8 @@ class CashManagement extends Model
         'amount',
         'comment',
         'type',
+        'cancelled_at',
+        'cancelled_by',
         'created_at',
         'updated_at'
     ];

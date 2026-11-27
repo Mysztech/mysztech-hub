@@ -116,12 +116,12 @@ class Shift extends Model
     public function getTotalPaidInAttribute()
     {
         // Cast to string: cash_managements.type is varchar on Postgres.
-        return number_format($this->cashManagements()->where('type', (string) CashManagementTypeEnum::PayIn()->value)->sum('amount'), 2);
+        return number_format($this->cashManagements()->whereNull('cancelled_at')->where('type', (string) CashManagementTypeEnum::PayIn()->value)->sum('amount'), 2);
     }
 
     public function getTotalPaidOutAttribute()
     {
-        return number_format($this->cashManagements()->where('type', (string) CashManagementTypeEnum::PayOut()->value)->sum('amount'), 2);
+        return number_format($this->cashManagements()->whereNull('cancelled_at')->where('type', (string) CashManagementTypeEnum::PayOut()->value)->sum('amount'), 2);
     }
 
     public function getTotalCashRoundingAttribute()

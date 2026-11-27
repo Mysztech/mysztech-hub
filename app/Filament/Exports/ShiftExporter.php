@@ -60,7 +60,7 @@ class ShiftExporter extends Exporter
                     [
                         'cashManagements' => function ($query) {
                             // Cast to string: cash_managements.type is varchar on Postgres.
-                            return $query->where('type', (string) CashManagementTypeEnum::PayIn()->value);
+                            return $query->whereNull('cancelled_at')->where('type', (string) CashManagementTypeEnum::PayIn()->value);
                         },
                     ],
                     'amount'
@@ -72,7 +72,7 @@ class ShiftExporter extends Exporter
                     [
                         'cashManagements' => function ($query) {
                             // Cast to string: cash_managements.type is varchar on Postgres.
-                            return $query->where('type', (string) CashManagementTypeEnum::PayOut()->value);
+                            return $query->whereNull('cancelled_at')->where('type', (string) CashManagementTypeEnum::PayOut()->value);
                         },
                     ],
                     'amount'
