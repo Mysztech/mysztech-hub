@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderReceipt;
+use App\Models\InventoryOutlet;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -12,7 +13,11 @@ class PurchaseDocumentPdfService
 {
     public function purchaseOrder(PurchaseOrder $order): StreamedResponse
     {
-        $order->loadMissing(['company', 'outlet', 'supplier', 'items']);
+        $order->loadMissing(['company', 'outlet', 'supplier', 'createdBy.user', 'items']);
+        $stock = $order->outlet_id ? InventoryOutlet::query()
+            ->where('outlet_id', $order->outlet_id)
+            ->whereIn('inventory_id', $order->items->pluck('inventory_id')->filter())
+            ->pluck('current_quantity', 'inventory_id') : collect();
 
         return $this->download(
             $order,
@@ -23,6 +28,7 @@ class PurchaseDocumentPdfService
             $order->notes,
             $order->items->map(fn ($item): array => [
                 'name' => $item->name,
+                'stock_balance' => $stock->get($item->inventory_id),
                 'quantity' => $item->ordered_quantity,
                 'unit_cost' => $item->unit_cost,
             ])->all(),

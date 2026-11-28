@@ -18,6 +18,8 @@
         .lines th, .lines td { border: 1px solid #d1d5db; padding: 8px; }
         .number { text-align: right; }
         .notes { border: 1px solid #d1d5db; margin-top: 22px; padding: 10px; }
+        .signatures { width: 100%; margin-top: 60px; table-layout: fixed; }
+        .signatures td { width: 50%; vertical-align: top; }
     </style>
 </head>
 <body>
@@ -42,10 +44,20 @@
                 <strong>Supplier</strong><br>
                 {{ $document->supplier?->name }}<br>
                 <span class="muted">{{ $document->supplier?->full_address }}</span>
+                @if ($title === 'Purchase Order')
+                    <div>Phone: {{ $document->supplier?->phone_no ?: '—' }}</div>
+                    <div>Email: {{ $document->supplier?->email ?: '—' }}</div>
+                @endif
             </td>
             <td>
                 <strong>Status</strong><br>
                 {{ \Illuminate\Support\Str::headline($status) }}
+                @if ($title === 'Purchase Order')
+                    <div><strong>Person in charge</strong></div>
+                    <div>{{ $document->createdBy?->user?->name ?: '—' }}</div>
+                    <div>Phone: {{ $document->createdBy?->user?->phone_no ?: '—' }}</div>
+                    <div>Email: {{ $document->createdBy?->user?->email ?: '—' }}</div>
+                @endif
             </td>
         </tr>
     </table>
@@ -54,18 +66,24 @@
         <thead>
             <tr>
                 <th>Item</th>
+                @if ($title === 'Purchase Order') <th class="number">Stock balance<br><small>Current</small></th> @endif
                 <th class="number">Quantity</th>
                 <th class="number">Unit cost</th>
                 <th class="number">Total</th>
+                @if ($title === 'Purchase Order') <th>Remark</th> @endif
             </tr>
         </thead>
         <tbody>
             @foreach ($lines as $line)
                 <tr>
                     <td>{{ $line['name'] }}</td>
+                    @if ($title === 'Purchase Order')
+                        <td class="number">{{ $line['stock_balance'] === null ? '—' : rtrim(rtrim(number_format((float) $line['stock_balance'], 3), '0'), '.') }}</td>
+                    @endif
                     <td class="number">{{ rtrim(rtrim(number_format((float) $line['quantity'], 3), '0'), '.') }}</td>
                     <td class="number">{{ $line['unit_cost'] === null ? '?' : 'RM '.number_format((float) $line['unit_cost'], 2) }}</td>
                     <td class="number">{{ $line['unit_cost'] === null ? '?' : 'RM '.number_format((float) $line['quantity'] * (float) $line['unit_cost'], 2) }}</td>
+                    @if ($title === 'Purchase Order') <td>&nbsp;</td> @endif
                 </tr>
             @endforeach
         </tbody>
@@ -76,6 +94,11 @@
             <strong>Notes</strong><br>
             {!! nl2br(e($notes)) !!}
         </div>
+    @endif
+    @if ($title === 'Purchase Order')
+        <table class="signatures">
+            <tr><td>_________________________<br>Supplier signature / date</td><td>_________________________<br>Person in charge signature / date</td></tr>
+        </table>
     @endif
 </body>
 </html>

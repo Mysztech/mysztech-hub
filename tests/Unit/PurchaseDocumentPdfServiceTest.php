@@ -8,6 +8,8 @@ use App\Models\PurchaseOrderItem;
 use App\Models\PurchaseOrderReceipt;
 use App\Models\PurchaseOrderReceiptItem;
 use App\Models\Supplier;
+use App\Models\Staff;
+use App\Models\User;
 use App\Services\PurchaseDocumentPdfService;
 
 function purchaseOrderForPdf(): PurchaseOrder
@@ -54,4 +56,18 @@ it('renders purchase orders and goods receive notes as PDF downloads', function 
         expect($response->headers->get('content-type'))->toContain('application/pdf')
             ->and($content)->toStartWith('%PDF');
     }
+});
+
+it('shows purchase order stock, contacts and signing spaces', function () {
+    $order = purchaseOrderForPdf();
+    $order->setRelation('createdBy', (new Staff)->setRelation('user', new User(['name' => 'Amin', 'phone_no' => '123', 'email' => 'amin@example.com'])));
+    $order->setRelation('supplier', new Supplier(['name' => 'Flour Supply', 'phone_no' => '456', 'email' => 'supplier@example.com']));
+
+    $html = view('pdf.purchase-document', [
+        'document' => $order, 'title' => 'Purchase Order', 'number' => $order->number,
+        'date' => $order->issued_at, 'status' => $order->status, 'notes' => $order->notes,
+        'lines' => [['name' => 'Flour', 'stock_balance' => 12.5, 'quantity' => 2, 'unit_cost' => 3.5]],
+    ])->render();
+
+    expect($html)->toContain('Stock balance', '12.5', 'Remark', 'Amin', 'amin@example.com', 'supplier@example.com', 'Supplier signature', 'Person in charge signature');
 });
