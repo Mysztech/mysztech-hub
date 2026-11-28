@@ -69,5 +69,5 @@ it('shows purchase order stock, contacts and signing spaces', function () {
         'lines' => [['name' => 'Flour', 'stock_balance' => 12.5, 'quantity' => 2, 'unit_cost' => 3.5]],
     ])->render();
 
-    expect($html)->toContain('Stock balance', '12.5', 'Remark', 'Amin', 'amin@example.com', 'supplier@example.com', 'Supplier signature', 'Person in charge signature');
+    expect($html)->toContain('Current stock balance', '12.5', 'Remark', 'Amin', 'amin@example.com', 'supplier@example.com', 'Supplier signature', 'Person in charge signature');
 });

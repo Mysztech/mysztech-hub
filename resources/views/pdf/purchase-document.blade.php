@@ -66,8 +66,8 @@
         <thead>
             <tr>
                 <th>Item</th>
-                @if ($title === 'Purchase Order') <th class="number">Stock balance<br><small>Current</small></th> @endif
-                <th class="number">Quantity</th>
+                @if ($title === 'Purchase Order') <th class="number">Current stock balance</th> @endif
+                <th class="number">{{ $title === 'Purchase Order' ? 'Ordered qty' : 'Quantity' }}</th>
                 <th class="number">Unit cost</th>
                 <th class="number">Total</th>
                 @if ($title === 'Purchase Order') <th>Remark</th> @endif
