@@ -48,6 +48,7 @@ class Receipt extends Model
         'total_included_taxes',
         'total_cash_rounding',
         'remarks',
+        'receipt_note',
         'running_number',
         'is_change_payment_type',
         'table_name',

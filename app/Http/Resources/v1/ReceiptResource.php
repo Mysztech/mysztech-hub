@@ -45,6 +45,7 @@ class ReceiptResource extends BaseResource
             'total_included_taxes' => $this->total_included_taxes,
             'total_cash_rounding' => $this->total_cash_rounding,
             'remarks' => $this->remarks,
+            'receipt_note' => $this->receipt_note,
             'running_number' => (string) $this->running_number,
             'is_change_payment_type' => $this->is_change_payment_type,
             'table_name' => $this->table_name,
