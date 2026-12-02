@@ -25,5 +25,5 @@ test('receipt note is fillable, returned by the API and shown separately from re
 
     $receipt->receipt_note = null;
     $html = view('filament.customer.actions.receipt-detail', ['record' => $receipt])->render();
-    expect($html)->toContain('Receipt Note', '—', 'Order remark');
+    expect($html)->toContain('Order remark')->not->toContain('Receipt Note');
 });

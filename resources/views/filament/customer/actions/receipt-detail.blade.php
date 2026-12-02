@@ -39,10 +39,12 @@
                 <span class="font-semibold">{{ $record->remarks }}</span>
             </div>
         @endif
-        <div class="flex justify-between gap-4">
-            <span>Receipt Note</span>
-            <span class="font-semibold whitespace-pre-wrap">{{ filled($record->receipt_note) ? $record->receipt_note : '—' }}</span>
-        </div>
+        @if (filled($record->receipt_note))
+            <div class="flex justify-between gap-4">
+                <span>Receipt Note</span>
+                <span class="font-semibold whitespace-pre-wrap">{{ $record->receipt_note }}</span>
+            </div>
+        @endif
         @if ($record->staff && $record->staff->user && $record->staff->user->name)
             <div class="flex justify-between">
                 <span>Cashier</span>
