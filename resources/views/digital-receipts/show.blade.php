@@ -31,6 +31,7 @@
         .meta-row, .total-row, .item { display: flex; justify-content: space-between; gap: 16px; }
         .meta-row { padding: 3px 0; font-size: 13px; }
         .meta-row span:first-child { color: #6b7280; }
+        .receipt-note { white-space: pre-wrap; overflow-wrap: anywhere; text-align: right; min-width: 0; }
         .items { margin: 18px 0; }
         .item { padding: 12px 0; border-bottom: 1px solid #f1f5f9; align-items: flex-start; }
         .item-name { font-size: 14px; font-weight: 600; }
@@ -75,6 +76,9 @@
             <div class="meta-row"><span>Payment</span><strong>{{ $receipt->payment_type ?? 'N/A' }}</strong></div>
             @if ($receipt->table_name)
                 <div class="meta-row"><span>Table</span><strong>{{ $receipt->table_name }}</strong></div>
+            @endif
+            @if ($receipt->receipt_note !== null && $receipt->receipt_note !== '')
+                <div class="meta-row"><span>Receipt Note</span><strong class="receipt-note">{{ $receipt->receipt_note }}</strong></div>
             @endif
         </section>
 

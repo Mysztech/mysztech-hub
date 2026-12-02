@@ -288,6 +288,13 @@
                 <span class="value">{{ $receipt->remarks }}</span>
             </div>
         @endif
+        @if ($receipt->receipt_note !== null && $receipt->receipt_note !== '')
+            <div class="info-row">
+                <span class="label">Receipt Note</span>
+                <span class="colon">:</span>
+                <span class="value" style="white-space: pre-wrap; overflow-wrap: break-word;">{{ $receipt->receipt_note }}</span>
+            </div>
+        @endif
 
         <div class="divider"></div>
 

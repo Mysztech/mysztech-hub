@@ -28,6 +28,7 @@ test('a signed digital receipt URL opens the customer-facing receipt', function 
         'show_uuid' => 'R-1001',
         'payable_amount' => 25.50,
         'payment_type' => 'Cash',
+        'receipt_note' => 'Thank you <guest>',
         'created_at' => now(),
     ]);
     $receipt->setAttribute('e_invoice_url', 'https://myinvois.hasil.gov.my/einvoice/receipt-1001');
@@ -46,9 +47,19 @@ test('a signed digital receipt URL opens the customer-facing receipt', function 
         ->assertSeeText('MHub Cafe')
         ->assertSeeText('Payment successful')
         ->assertSeeText('RM 25.50')
+        ->assertSeeText('Receipt Note')
+        ->assertSee('Thank you &lt;guest&gt;', false)
         ->assertSeeText('E-Invoice')
         ->assertSee('E-Invoice QR Code')
         ->assertSee('href="https://myinvois.hasil.gov.my/einvoice/receipt-1001"', false)
         ->assertSeeText('Open e-Invoice')
         ->assertDontSeeText('Download PDF');
+
+    $this->view('pdf-template.receipt-template', [
+        'receipt' => $receipt,
+        'receiptSetting' => null,
+    ])->assertSeeText('Receipt Note')->assertSee('Thank you &lt;guest&gt;', false);
+
+    $receipt->receipt_note = null;
+    $this->get($receipt->digitalReceiptUrl())->assertDontSeeText('Receipt Note');
 });
