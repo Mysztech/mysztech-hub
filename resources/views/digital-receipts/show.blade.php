@@ -77,6 +77,9 @@
             @if ($receipt->table_name)
                 <div class="meta-row"><span>Table</span><strong>{{ $receipt->table_name }}</strong></div>
             @endif
+            @if ($receipt->remarks !== null && $receipt->remarks !== '')
+                <div class="meta-row"><span>Remarks</span><strong class="receipt-note">{{ $receipt->remarks }}</strong></div>
+            @endif
             @if ($receipt->receipt_note !== null && $receipt->receipt_note !== '')
                 <div class="meta-row"><span>Receipt Note</span><strong class="receipt-note">{{ $receipt->receipt_note }}</strong></div>
             @endif

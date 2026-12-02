@@ -28,6 +28,7 @@ test('a signed digital receipt URL opens the customer-facing receipt', function 
         'show_uuid' => 'R-1001',
         'payable_amount' => 25.50,
         'payment_type' => 'Cash',
+        'remarks' => 'Existing order remark',
         'receipt_note' => 'Thank you <guest>',
         'created_at' => now(),
     ]);
@@ -47,6 +48,8 @@ test('a signed digital receipt URL opens the customer-facing receipt', function 
         ->assertSeeText('MHub Cafe')
         ->assertSeeText('Payment successful')
         ->assertSeeText('RM 25.50')
+        ->assertSeeText('Remarks')
+        ->assertSeeText('Existing order remark')
         ->assertSeeText('Receipt Note')
         ->assertSee('Thank you &lt;guest&gt;', false)
         ->assertSeeText('E-Invoice')
