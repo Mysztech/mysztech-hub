@@ -35,6 +35,10 @@
         <p>RM{{ $record->total_paid_out ?? 0.0 }}</p>
     </div>
     <div class="flex justify-between text-sm text-gray-600 dark:text-gray-300">
+        <p>Safe drop</p>
+        <p>RM{{ $record->total_safe_drop ?? 0.0 }}</p>
+    </div>
+    <div class="flex justify-between text-sm text-gray-600 dark:text-gray-300">
         <p>Expected cash amount</p>
         <p>RM{{ $record->expected_cash ?? 0.0 }}</p>
     </div>
@@ -102,7 +106,7 @@
     <p class="text-sm font-bold my-2 dark:text-white"><b>Pay In / Pay Out</b></p>
     @foreach ($cms as $cm)
     <div class="flex justify-between text-sm text-gray-600 dark:text-gray-300">
-        <p>{{ $cm['created_at'] }}</p>
+        <p>{{ $cm['created_at'] }} — {{ $cm['type_label'] }} @if($cm['cancelled_at']) (CANCELLED) @endif</p>
         <p>{{ $cm['type_label'] == 'Pay In' ? '+' : '-' }} RM{{ number_format($cm['amount'], 2) }}</p>
     </div>
     @if ($cm['comment'] != null)

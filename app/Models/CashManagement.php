@@ -45,6 +45,9 @@ class CashManagement extends Model
 
     public function getTypeLabelAttribute()
     {
+        if ($this->type == CashManagementTypeEnum::SafeDrop()->value) {
+            return CashManagementTypeEnum::SafeDrop()->label;
+        }
         if ($this->type == CashManagementTypeEnum::PayOut()->value) {
             return CashManagementTypeEnum::PayOut()->label;
         }

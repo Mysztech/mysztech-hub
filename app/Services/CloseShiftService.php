@@ -31,7 +31,8 @@ class CloseShiftService
                     + $summary['cash_payments']
                     - $summary['cash_refunds']
                     + $summary['paid_in']
-                    - $summary['paid_out'],
+                    - $summary['paid_out']
+                    - $summary['safe_drop'],
                 2
             );
 
@@ -66,7 +67,8 @@ class CloseShiftService
                     + $summary['cash_payments']
                     - $summary['cash_refunds']
                     + $summary['paid_in']
-                    - $summary['paid_out'],
+                    - $summary['paid_out']
+                    - $summary['safe_drop'],
                 2
             );
 
@@ -118,11 +120,18 @@ class CloseShiftService
             ->where('type', (string) CashManagementTypeEnum::PayOut()->value)
             ->sum('amount');
 
+        $safeDrop = (float) CashManagement::query()
+            ->where('shift_id', $shift->id)
+            ->whereNull('cancelled_at')
+            ->where('type', (string) CashManagementTypeEnum::SafeDrop()->value)
+            ->sum('amount');
+
         return [
             'cash_payments' => round($cashPayments, 2),
             'cash_refunds' => round($cashRefunds, 2),
             'paid_in' => $paidIn,
             'paid_out' => $paidOut,
+            'safe_drop' => $safeDrop,
             'sales_summary_json' => [
                 'gross_sales' => round((float) $normal->sum('gross_sale'), 2),
                 'refunds' => round((float) $refunded->sum('payable_amount'), 2),

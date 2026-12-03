@@ -79,6 +79,12 @@ class ShiftExporter extends Exporter
                 )
                 ->label('Paid Out')->default(0),
 
+            ExportColumn::make('safe_drop_sum_amount')
+                ->sum([
+                    'cashManagements' => fn ($query) => $query->whereNull('cancelled_at')->where('type', (string) CashManagementTypeEnum::SafeDrop()->value),
+                ], 'amount')
+                ->label('Safe Drop')->default(0),
+
             ExportColumn::make('expected_cash')
                 ->label('Expected Cash Amount'),
 

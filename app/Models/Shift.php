@@ -124,6 +124,11 @@ class Shift extends Model
         return number_format($this->cashManagements()->whereNull('cancelled_at')->where('type', (string) CashManagementTypeEnum::PayOut()->value)->sum('amount'), 2);
     }
 
+    public function getTotalSafeDropAttribute()
+    {
+        return number_format($this->cashManagements()->whereNull('cancelled_at')->where('type', (string) CashManagementTypeEnum::SafeDrop()->value)->sum('amount'), 2);
+    }
+
     public function getTotalCashRoundingAttribute()
     {
         return $this->receipts()->sum('total_cash_rounding');

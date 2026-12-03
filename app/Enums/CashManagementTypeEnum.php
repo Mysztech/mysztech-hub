@@ -8,6 +8,7 @@ use Spatie\Enum\Laravel\Enum;
 /**
  * @method static self PayIn()
  * @method static self PayOut()
+ * @method static self SafeDrop()
  */
 final class CashManagementTypeEnum extends Enum
 {
@@ -26,6 +27,7 @@ final class CashManagementTypeEnum extends Enum
         return [
             'PayIn' => '1',
             'PayOut' => '2',
+            'SafeDrop' => '3',
         ];
     }
 
@@ -34,6 +36,7 @@ final class CashManagementTypeEnum extends Enum
         return [
             'PayIn' => 'Pay In',
             'PayOut' => 'Pay Out',
+            'SafeDrop' => 'Safe Drop',
         ];
     }
 }
