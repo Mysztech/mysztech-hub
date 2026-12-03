@@ -18,7 +18,6 @@ return [
             'filament.customer.pages.sales-summary',
             'filament.customer.pages.sales-by-category',
             'filament.customer.pages.sales-by-item',
-            'filament.customer.pages.sales-by-variant',
             'filament.customer.pages.sales-by-modifier',
             'filament.customer.pages.sales-by-payment-type',
             'filament.customer.pages.sales-by-staff',

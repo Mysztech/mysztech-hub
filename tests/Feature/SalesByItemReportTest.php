@@ -13,6 +13,12 @@ beforeEach(function () {
     Schema::dropIfExists('receipt_items');
     Schema::dropIfExists('receipts');
     Schema::dropIfExists('items');
+    Schema::dropIfExists('categories');
+
+    Schema::create('categories', function (Blueprint $table) {
+        $table->string('id')->primary();
+        $table->string('name');
+    });
 
     Schema::create('items', function (Blueprint $table) {
         $table->string('id')->primary();
@@ -38,6 +44,8 @@ beforeEach(function () {
         $table->string('id')->primary();
         $table->string('receipt_id')->nullable();
         $table->string('item_id')->nullable();
+        $table->text('variants')->nullable();
+        $table->decimal('cost', 20, 2)->nullable();
         $table->decimal('quantity', 20, 3)->default(0);
         $table->decimal('price', 20, 2)->default(0);
         $table->decimal('gross_amount', 20, 2)->default(0);
@@ -53,6 +61,7 @@ afterEach(function () {
     Schema::dropIfExists('receipt_items');
     Schema::dropIfExists('receipts');
     Schema::dropIfExists('items');
+    Schema::dropIfExists('categories');
 });
 
 /**
@@ -89,23 +98,6 @@ function salesByItemLine(string $id, ?string $receiptId, string $itemId, float $
     ];
 }
 
-/**
- * @return array<string, float>
- */
-function salesByItemTotals(Item $item): array
-{
-    $sold = $item->receiptItems->where('is_refunded', false);
-
-    return [
-        'quantity' => (float) $sold->sum('quantity'),
-        'gross_sales' => (float) $sold->sum('gross_amount'),
-        'discounts' => (float) $sold->sum('total_discount'),
-        'net_sales' => (float) $sold->sum('net_sale'),
-        'taxes' => (float) $sold->sum('total_tax'),
-        'refunds' => (float) $item->receiptItems->where('is_refunded', true)->sum('price'),
-    ];
-}
-
 $period = ['filterPeriod' => '15/01/2026 - 15/01/2026'];
 
 test('cancelled receipts are left out of the sales by item totals', function () use ($period) {
@@ -128,16 +120,12 @@ test('cancelled receipts are left out of the sales by item totals', function () 
 
     $item = SalesByItem::generateQuery($period)->sole();
 
-    expect($item->receiptItems->pluck('id')->all())
-        ->not->toContain('line-cancelled')
-        ->and(salesByItemTotals($item))->toBe([
-            'quantity' => 3.0,
-            'gross_sales' => 30.0,
-            'discounts' => 1.0,
-            'net_sales' => 29.0,
-            'taxes' => 2.0,
-            'refunds' => 10.0,
-        ]);
+    expect((float) $item->report_quantity)->toBe(3.0)
+        ->and((float) $item->report_gross_sales)->toBe(30.0)
+        ->and((float) $item->report_discounts)->toBe(1.0)
+        ->and((float) $item->report_net_sales)->toBe(29.0)
+        ->and((float) $item->report_taxes)->toBe(2.0)
+        ->and((float) $item->report_refunds)->toBe(10.0);
 });
 
 test('an item only ever sold on a cancelled receipt drops out of the report', function () use ($period) {
@@ -156,7 +144,7 @@ test('an item only ever sold on a cancelled receipt drops out of the report', fu
         salesByItemLine('line-cancelled', 'receipt-cancelled', 'item-b', 7, 70),
     ]);
 
-    expect(SalesByItem::generateQuery($period)->pluck('id')->all())->toBe(['item-a']);
+    expect(SalesByItem::generateQuery($period)->get()->pluck('report_name')->all())->toBe(['Coffee']);
 });
 
 test('a receipt item with no receipt at all is still reported', function () use ($period) {
@@ -170,8 +158,8 @@ test('a receipt item with no receipt at all is still reported', function () use 
 
     $item = SalesByItem::generateQuery($period)->sole();
 
-    expect($item->receiptItems->pluck('id')->all())->toBe(['line-orphan'])
-        ->and(salesByItemTotals($item)['gross_sales'])->toBe(40.0);
+    expect($item->id)->toBe('line-orphan')
+        ->and((float) $item->report_gross_sales)->toBe(40.0);
 });
 
 test('the export of the report leaves cancelled receipts out too', function () use ($period) {
@@ -193,7 +181,44 @@ test('the export of the report leaves cancelled receipts out too', function () u
 
     $exported = SalesByItemExporter::queryForFilters(Item::query(), $period)->get();
 
-    expect($exported->pluck('id')->all())->toBe(['item-a'])
-        ->and($exported->first()->receiptItems->pluck('id')->all())->toBe(['line-normal'])
-        ->and(salesByItemTotals($exported->first())['quantity'])->toBe(3.0);
+    expect($exported->pluck('report_name')->all())->toBe(['Coffee'])
+        ->and((float) $exported->first()->report_quantity)->toBe(3.0)
+        ->and((float) $exported->first()->report_gross_sales)->toBe(30.0);
+});
+
+test('the report and export show each variant separately and keep simple items', function () use ($period) {
+    DB::table('items')->insert([
+        ['id' => 'item-a', 'name' => 'Coffee', 'cost' => 9, 'created_at' => now(), 'updated_at' => now()],
+        ['id' => 'item-b', 'name' => 'Tea', 'cost' => 2, 'created_at' => now(), 'updated_at' => now()],
+    ]);
+    DB::table('receipts')->insert([
+        salesByItemReceipt('receipt-normal', ReceiptStatusEnum::Normal()->value),
+        salesByItemReceipt('receipt-refunded', ReceiptStatusEnum::Refunded()->value),
+        salesByItemReceipt('receipt-cancelled', ReceiptStatusEnum::Cancelled()->value),
+    ]);
+    $line = fn ($id, $receipt, $item, $name, $quantity, $amount, $cost, $refunded = false) => array_merge(
+        salesByItemLine($id, $receipt, $item, $quantity, $amount, $refunded),
+        ['variants' => $name === null ? null : json_encode(['name' => $name]), 'cost' => $cost],
+    );
+    DB::table('receipt_items')->insert([
+        $line('small-1', 'receipt-normal', 'item-a', 'Small', 2, 20, 3),
+        $line('small-2', 'receipt-normal', 'item-a', 'Small', 1, 10, 3),
+        $line('large-1', 'receipt-normal', 'item-a', 'Large', 1, 15, 5),
+        $line('refund-1', 'receipt-refunded', 'item-a', 'Small', 1, 10, 3, true),
+        $line('cancel-1', 'receipt-cancelled', 'item-a', 'Small', 5, 50, 3),
+        $line('tea-1', 'receipt-normal', 'item-b', null, 1, 8, null),
+    ]);
+
+    $rows = SalesByItem::reportQuery($period)->get()->keyBy('report_name');
+    $export = SalesByItemExporter::reportRecords(['filterData' => $period])->keyBy('report_name');
+
+    expect($rows->keys()->sort()->values()->all())->toBe(['Large', 'Small', 'Tea'])
+        ->and((float) $rows['Small']->report_quantity)->toBe(3.0)
+        ->and((float) $rows['Small']->report_gross_sales)->toBe(30.0)
+        ->and((float) $rows['Small']->report_refunds)->toBe(10.0)
+        ->and((float) $rows['Small']->report_cost)->toBe(9.0)
+        ->and((float) $rows['Large']->report_gross_sales)->toBe(15.0)
+        ->and((float) $rows['Tea']->report_cost)->toBe(2.0)
+        ->and($export->keys()->sort()->values()->all())->toBe(['Large', 'Small', 'Tea'])
+        ->and((float) $export['Small']->report_quantity)->toBe(3.0);
 });

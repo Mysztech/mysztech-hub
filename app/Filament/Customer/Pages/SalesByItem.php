@@ -2,7 +2,6 @@
 
 namespace App\Filament\Customer\Pages;
 
-use App\Enums\ItemSoldByEnum;
 use App\Enums\PermissionEnum;
 use App\Enums\ReceiptStatusEnum;
 use App\Models\Item;
@@ -146,194 +145,74 @@ class SalesByItem extends Page implements HasForms, HasTable
 
     public static function generateQuery($filterData)
     {
-        $query = Item::query();
-        $filters = self::parseFilters($filterData);
-
-        $query = $query
-            ->whereHas('receiptItems', function ($q) use ($filters) {
-                self::applyReceiptItemFilters($q, $filters);
-            })
-            ->with(['receiptItems' => function ($q) use ($filters) {
-                self::applyReceiptItemFilters($q, $filters);
-            }]);
-
-        return $query;
+        return self::reportQuery($filterData);
     }
 
-    private function queryData()
+    private static function reportNameExpression(Builder $query): string
     {
-        // Use filters from page
-        $filterData = $this->filters ?? [];
+        $variantName = match ($query->getConnection()->getDriverName()) {
+            'pgsql' => "sales_lines.variants::json->>'name'",
+            'sqlite' => "json_extract(sales_lines.variants, '$.name')",
+            default => "JSON_UNQUOTE(JSON_EXTRACT(sales_lines.variants, '$.name'))",
+        };
 
-        return self::generateQuery($filterData);
+        return "COALESCE(NULLIF($variantName, ''), items.name)";
+    }
+
+    public static function reportQuery(?array $filterData = null): Builder
+    {
+        $filters = self::parseFilters($filterData);
+        $lines = ReceiptItem::query();
+        self::applyReceiptItemFilters($lines, $filters);
+
+        $query = Item::query()
+            ->joinSub($lines, 'sales_lines', fn ($join) => $join->on('sales_lines.item_id', '=', 'items.id'));
+
+        $name = self::reportNameExpression($query);
+
+        return $query
+            ->selectRaw("MIN(sales_lines.id) as id, $name as report_name")
+            ->addSelect('items.sku', 'items.category_id', 'items.sold_by')
+            ->selectRaw('SUM(CASE WHEN NOT sales_lines.is_refunded THEN sales_lines.quantity ELSE 0 END) as report_quantity')
+            ->selectRaw('SUM(CASE WHEN sales_lines.is_refunded THEN sales_lines.quantity ELSE 0 END) as report_refunded_quantity')
+            ->selectRaw('SUM(CASE WHEN NOT sales_lines.is_refunded THEN sales_lines.gross_amount ELSE 0 END) as report_gross_sales')
+            ->selectRaw('SUM(CASE WHEN sales_lines.is_refunded THEN sales_lines.price ELSE 0 END) as report_refunds')
+            ->selectRaw('SUM(CASE WHEN NOT sales_lines.is_refunded THEN sales_lines.total_discount ELSE 0 END) as report_discounts')
+            ->selectRaw('SUM(CASE WHEN NOT sales_lines.is_refunded THEN sales_lines.net_sale ELSE 0 END) as report_net_sales')
+            ->selectRaw('SUM(CASE WHEN NOT sales_lines.is_refunded THEN sales_lines.total_tax ELSE 0 END) as report_taxes')
+            ->selectRaw('SUM(CASE WHEN NOT sales_lines.is_refunded THEN sales_lines.quantity * COALESCE(sales_lines.cost, items.cost, 0) ELSE 0 END) as report_cost')
+            ->selectRaw('SUM(CASE WHEN NOT sales_lines.is_refunded THEN sales_lines.net_sale - sales_lines.quantity * COALESCE(sales_lines.cost, items.cost, 0) ELSE 0 END) as report_profit')
+            ->groupBy('items.id', 'items.name', 'items.sku', 'items.category_id', 'items.sold_by')
+            ->groupByRaw($name);
     }
 
     public function table(Table $table): Table
     {
-
         return $table
             ->poll('5s')
-            ->query($this->queryData())
-            ->defaultSort('item_sold', 'desc')
+            ->query(self::reportQuery($this->filters))
+            ->defaultSort('report_quantity', 'desc')
+            ->defaultKeySort(false)
             ->columns([
-                TextColumn::make('name')
+                TextColumn::make('report_name')
                     ->label('Item')
-                    ->searchable(),
+                    ->searchable(query: function (Builder $query, string $search): Builder {
+                        $name = self::reportNameExpression($query);
 
-                TextColumn::make('item_sold')
-                    ->sortable(query: function ($query, $direction) {
-                        $filters = self::parseFilters($this->filters);
-
-                        return $query->withSum(['receiptItems as item_sold_sum' => function ($q) use ($filters) {
-                            $q->where('is_refunded', false);
-                            self::applyReceiptItemFilters($q, $filters);
-                        }], 'quantity')
-                            ->orderBy('item_sold_sum', $direction);
-                    })
-                    ->state(function (Item $record) {
-                        $state = $record->receiptItems
-                            ->where('is_refunded', false)
-                            ->sum('quantity');
-
-                        // If no quantity, return 0
-                        if ($state == 0) {
-                            return 0;
-                        }
-
-                        // Import the enum
-                        $itemEnum = ItemSoldByEnum::class;
-
-                        // Format based on sold_by type using the enum
-                        if ($record->sold_by == $itemEnum::Item()->value) {
-                            return (int) $state;
-                        } elseif ($record->sold_by == $itemEnum::Measurement()->value) {
-                            return number_format((float) $state, 3);
-                        }
-
-                        // Default to float if sold_by is not set or is something else
-                        return number_format((float) $state, 3);
-                    })
-                    ->toggleable()
+                        return $query->whereRaw("LOWER($name) LIKE ?", ['%'.mb_strtolower($search).'%']);
+                    }),
+                TextColumn::make('report_quantity')
                     ->label('Items Sold')
-                    ->default(0),
-
-                TextColumn::make('gross_sales')
-                    ->toggleable()
-                    ->label('Gross Sale')
-                    ->state(function (Item $record) {
-                        return $record->receiptItems
-                            ->where('is_refunded', false)
-                            ->sum('gross_amount');
-                    })
-                    ->numeric(
-                        decimalPlaces: 2,
-                        decimalSeparator: '.',
-                        thousandsSeparator: ',',
-                    )
-                    ->default(0),
-
-                TextColumn::make('refunds')
-                    ->toggleable()
-                    ->state(function (Item $record) {
-                        return $record->receiptItems
-                            ->where('is_refunded', true)
-                            ->sum('price');
-                    })
-                    ->label('Refunds')
-                    ->numeric(
-                        decimalPlaces: 2,
-                        decimalSeparator: '.',
-                        thousandsSeparator: ',',
-                    )
-                    ->default(0),
-
-                TextColumn::make('discounts')
-                    ->toggleable()
-                    ->state(function (Item $record) {
-                        return $record->receiptItems
-                            ->where('is_refunded', false)
-                            ->sum('total_discount');
-                    })
-                    ->label('Discounts')
-                    ->numeric(
-                        decimalPlaces: 2,
-                        decimalSeparator: '.',
-                        thousandsSeparator: ',',
-                    )
-                    ->default(0),
-
-                TextColumn::make('net_sales')
-                    ->toggleable()
-                    ->state(function (Item $record) {
-                        return $record->receiptItems
-                            ->where('is_refunded', false)
-                            ->sum('net_sale');
-                    })
-                    ->label('Net Sales')
-                    ->numeric(
-                        decimalPlaces: 2,
-                        decimalSeparator: '.',
-                        thousandsSeparator: ',',
-                    )
-                    ->default(0),
-
-                TextColumn::make('taxes')
-                    ->toggleable()
-                    ->state(function (Item $record) {
-                        return $record->receiptItems
-                            ->where('is_refunded', false)
-                            ->sum('total_tax');
-                    })
-                    ->label('Taxes')
-                    ->numeric(
-                        decimalPlaces: 2,
-                        decimalSeparator: '.',
-                        thousandsSeparator: ',',
-                    )
-                    ->default(0),
-
-                TextColumn::make('total_cost')
-                    ->toggleable()
-                    ->state(function (Item $record) {
-                        return $record->receiptItems
-                            ->where('is_refunded', false)
-                            ->sum(fn ($receiptItem) => $receiptItem->quantity * $record->cost);
-                    })
-                    ->label('Cost')
-                    ->numeric(
-                        decimalPlaces: 2,
-                        decimalSeparator: '.',
-                        thousandsSeparator: ',',
-                    )
-                    ->default(0),
-
-                TextColumn::make('gross_profit')
-                    ->toggleable()
-                    ->label('Gross Profit')
-                    ->state(function (Item $record) {
-                        $netSales = $record->receiptItems
-                            ->where('is_refunded', false)
-                            ->sum('net_sale');
-
-                        $totalCost = $record->receiptItems
-                            ->where('is_refunded', false)
-                            ->sum(fn ($receiptItem) => $receiptItem->quantity * $record->cost);
-
-                        return $netSales - $totalCost;
-                    })
-                    ->numeric(
-                        decimalPlaces: 2,
-                        decimalSeparator: '.',
-                        thousandsSeparator: ',',
-                    )
-                    ->default(0),
-
-            ])
-            ->recordActions([
-                // ...
-            ])
-            ->toolbarActions([
-                // ...
+                    ->numeric(decimalPlaces: 0, maxDecimalPlaces: 3)
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('report_quantity', $direction))
+                    ->toggleable(),
+                TextColumn::make('report_gross_sales')->label('Gross Sale')->numeric(decimalPlaces: 2)->toggleable(),
+                TextColumn::make('report_refunds')->label('Refunds')->numeric(decimalPlaces: 2)->toggleable(),
+                TextColumn::make('report_discounts')->label('Discounts')->numeric(decimalPlaces: 2)->toggleable(),
+                TextColumn::make('report_net_sales')->label('Net Sales')->numeric(decimalPlaces: 2)->toggleable(),
+                TextColumn::make('report_taxes')->label('Taxes')->numeric(decimalPlaces: 2)->toggleable(),
+                TextColumn::make('report_cost')->label('Cost')->numeric(decimalPlaces: 2)->toggleable(),
+                TextColumn::make('report_profit')->label('Gross Profit')->numeric(decimalPlaces: 2)->toggleable(),
             ]);
     }
 }

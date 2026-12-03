@@ -139,6 +139,11 @@ class DataExportWriter
         if (method_exists($exporterClass, 'reportRecords')) {
             $records = $exporterClass::reportRecords($filters['options'] ?? []);
 
+            // Older query-based reports counted master items, before their exporter supplied grouped rows.
+            if ($this->report->payload !== null) {
+                $limit = $records->count();
+            }
+
             foreach (($limit > 0 ? $records->take($limit) : $records)->chunk(self::CHUNK_SIZE) as $chunk) {
                 $handle($chunk);
             }
