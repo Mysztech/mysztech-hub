@@ -156,7 +156,12 @@ class SalesByItem extends Page implements HasForms, HasTable
             default => "JSON_UNQUOTE(JSON_EXTRACT(sales_lines.variants, '$.name'))",
         };
 
-        return "COALESCE(NULLIF($variantName, ''), items.name)";
+        $fullName = match ($query->getConnection()->getDriverName()) {
+            'pgsql', 'sqlite' => "items.name || ' ' || $variantName",
+            default => "CONCAT(items.name, ' ', $variantName)",
+        };
+
+        return "CASE WHEN NULLIF($variantName, '') IS NULL THEN items.name ELSE $fullName END";
     }
 
     public static function reportQuery(?array $filterData = null): Builder

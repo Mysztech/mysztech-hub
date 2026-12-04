@@ -212,13 +212,13 @@ test('the report and export show each variant separately and keep simple items',
     $rows = SalesByItem::reportQuery($period)->get()->keyBy('report_name');
     $export = SalesByItemExporter::reportRecords(['filterData' => $period])->keyBy('report_name');
 
-    expect($rows->keys()->sort()->values()->all())->toBe(['Large', 'Small', 'Tea'])
-        ->and((float) $rows['Small']->report_quantity)->toBe(3.0)
-        ->and((float) $rows['Small']->report_gross_sales)->toBe(30.0)
-        ->and((float) $rows['Small']->report_refunds)->toBe(10.0)
-        ->and((float) $rows['Small']->report_cost)->toBe(9.0)
-        ->and((float) $rows['Large']->report_gross_sales)->toBe(15.0)
+    expect($rows->keys()->sort()->values()->all())->toBe(['Coffee Large', 'Coffee Small', 'Tea'])
+        ->and((float) $rows['Coffee Small']->report_quantity)->toBe(3.0)
+        ->and((float) $rows['Coffee Small']->report_gross_sales)->toBe(30.0)
+        ->and((float) $rows['Coffee Small']->report_refunds)->toBe(10.0)
+        ->and((float) $rows['Coffee Small']->report_cost)->toBe(9.0)
+        ->and((float) $rows['Coffee Large']->report_gross_sales)->toBe(15.0)
         ->and((float) $rows['Tea']->report_cost)->toBe(2.0)
-        ->and($export->keys()->sort()->values()->all())->toBe(['Large', 'Small', 'Tea'])
-        ->and((float) $export['Small']->report_quantity)->toBe(3.0);
+        ->and($export->keys()->sort()->values()->all())->toBe(['Coffee Large', 'Coffee Small', 'Tea'])
+        ->and((float) $export['Coffee Small']->report_quantity)->toBe(3.0);
 });
