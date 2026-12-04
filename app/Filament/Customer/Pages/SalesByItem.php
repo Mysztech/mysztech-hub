@@ -151,7 +151,7 @@ class SalesByItem extends Page implements HasForms, HasTable
     private static function reportNameExpression(Builder $query): string
     {
         $variantName = match ($query->getConnection()->getDriverName()) {
-            'pgsql' => "sales_lines.variants::json->>'name'",
+            'pgsql' => "(sales_lines.variants::json->>'name')",
             'sqlite' => "json_extract(sales_lines.variants, '$.name')",
             default => "JSON_UNQUOTE(JSON_EXTRACT(sales_lines.variants, '$.name'))",
         };
