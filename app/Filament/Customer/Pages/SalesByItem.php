@@ -196,6 +196,7 @@ class SalesByItem extends Page implements HasForms, HasTable
             ->columns([
                 TextColumn::make('report_name')
                     ->label('Item')
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy('report_name', $direction))
                     ->searchable(query: function (Builder $query, string $search): Builder {
                         $name = self::reportNameExpression($query);
 
