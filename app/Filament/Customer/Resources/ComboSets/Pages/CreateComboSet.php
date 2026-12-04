@@ -3,8 +3,10 @@
 namespace App\Filament\Customer\Resources\ComboSets\Pages;
 
 use App\Filament\Customer\Resources\ComboSets\ComboSetResource;
+use App\Models\Item;
 use App\Services\ItemPackagingService;
 use Filament\Resources\Pages\CreateRecord;
+use Illuminate\Validation\ValidationException;
 
 class CreateComboSet extends CreateRecord
 {
@@ -22,6 +24,15 @@ class CreateComboSet extends CreateRecord
 
     protected function afterCreate(): void
     {
-        app(ItemPackagingService::class)->sync($this->record, true, $this->packagingSets);
+        try {
+            app(ItemPackagingService::class)->sync($this->record, true, $this->packagingSets);
+        } catch (ValidationException $exception) {
+            $this->record = null;
+            $this->form->model(Item::class);
+
+            throw ValidationException::withMessages(collect($exception->errors())
+                ->mapWithKeys(fn ($messages, $field) => ["data.{$field}" => $messages])
+                ->all());
+        }
     }
 }

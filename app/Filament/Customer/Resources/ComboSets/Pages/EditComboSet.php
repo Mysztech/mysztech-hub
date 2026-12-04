@@ -7,6 +7,7 @@ use App\Models\ItemPackagingSet;
 use App\Services\ItemPackagingService;
 use Filament\Actions\DeleteAction;
 use Filament\Resources\Pages\EditRecord;
+use Illuminate\Validation\ValidationException;
 
 class EditComboSet extends EditRecord
 {
@@ -43,7 +44,13 @@ class EditComboSet extends EditRecord
 
     protected function afterSave(): void
     {
-        app(ItemPackagingService::class)->sync($this->record, true, $this->packagingSets);
+        try {
+            app(ItemPackagingService::class)->sync($this->record, true, $this->packagingSets);
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages(collect($exception->errors())
+                ->mapWithKeys(fn ($messages, $field) => ["data.{$field}" => $messages])
+                ->all());
+        }
     }
 
     protected function getHeaderActions(): array
