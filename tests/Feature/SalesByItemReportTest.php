@@ -4,6 +4,8 @@ use App\Enums\ReceiptStatusEnum;
 use App\Filament\Customer\Pages\SalesByItem;
 use App\Filament\Exports\SalesByItemExporter;
 use App\Models\Item;
+use Filament\Actions\Exports\Models\Export;
+use Filament\Tables\Table;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -26,6 +28,7 @@ beforeEach(function () {
         $table->string('sku')->nullable();
         $table->string('category_id')->nullable();
         $table->string('sold_by')->nullable();
+        $table->text('variant_option_json')->nullable();
         $table->decimal('cost', 20, 2)->default(0);
         $table->timestamps();
     });
@@ -45,6 +48,7 @@ beforeEach(function () {
         $table->string('receipt_id')->nullable();
         $table->string('item_id')->nullable();
         $table->text('variants')->nullable();
+        $table->text('modifiers')->nullable();
         $table->decimal('cost', 20, 2)->nullable();
         $table->decimal('quantity', 20, 3)->default(0);
         $table->decimal('price', 20, 2)->default(0);
@@ -221,4 +225,56 @@ test('the report and export show each variant separately and keep simple items',
         ->and((float) $rows['Tea']->report_cost)->toBe(2.0)
         ->and($export->keys()->sort()->values()->all())->toBe(['Coffee Large', 'Coffee Small', 'Tea'])
         ->and((float) $export['Coffee Small']->report_quantity)->toBe(3.0);
+});
+
+test('combo choices become separate zero-value rows with selected variant names', function () use ($period) {
+    DB::table('items')->insert([
+        ['id' => 'combo', 'name' => 'Combo', 'cost' => 2, 'created_at' => now(), 'updated_at' => now()],
+    ]);
+    DB::table('items')->insert([
+        ['id' => 'tea', 'name' => 'Tea', 'variant_option_json' => json_encode([['id' => 'cold', 'name' => 'Iced']]), 'created_at' => now(), 'updated_at' => now()],
+    ]);
+    DB::table('receipts')->insert([
+        array_merge(salesByItemReceipt('normal', ReceiptStatusEnum::Normal()->value), ['outlet_id' => 'outlet-a']),
+        array_merge(salesByItemReceipt('cancelled', ReceiptStatusEnum::Cancelled()->value), ['outlet_id' => 'outlet-a']),
+        array_merge(salesByItemReceipt('other-outlet', ReceiptStatusEnum::Normal()->value), ['outlet_id' => 'outlet-b']),
+    ]);
+    $snapshot = fn (array $lines) => json_encode([['id' => '__combo_receipt_snapshot__', 'combo_receipt_lines' => $lines]]);
+    $line = fn ($id, $receipt, $quantity, $modifiers, $refunded = false) => array_merge(
+        salesByItemLine($id, $receipt, 'combo', $quantity, $quantity * 10, $refunded),
+        ['modifiers' => $modifiers],
+    );
+    DB::table('receipt_items')->insert([
+        $line('first', 'normal', 2, $snapshot(['  2 x Burger', '    No onion', '  1 x Tea', '    Iced'])),
+        $line('second', 'normal', 1, json_encode([['id' => '__combo_receipt_snapshot__', 'combo_receipt_lines' => ['  1 x Tea', '    Iced'], 'combo_receipt_items' => [['item_name' => 'Tea', 'variant_name' => 'Iced', 'quantity' => 1], ['item_name' => 'Coffee', 'variant_name' => null, 'quantity' => 1]]]])),
+        $line('refund', 'normal', 4, $snapshot(['  1 x Burger']), true),
+        $line('cancel', 'cancelled', 5, $snapshot(['  1 x Burger'])),
+        $line('other', 'other-outlet', 9, $snapshot(['  1 x Burger'])),
+    ]);
+
+    $filters = $period + ['filterOutlet' => ['outlet-a']];
+    $rows = SalesByItem::reportRecords($filters)->keyBy('report_name');
+    $row = $rows['Combo'];
+
+    expect((float) $row->report_quantity)->toBe(3.0)
+        ->and((float) $row->report_gross_sales)->toBe(30.0)
+        ->and($rows->keys()->sort()->values()->all())->toBe(['Combo', 'Combo - Burger', 'Combo - Coffee', 'Combo - Tea Iced'])
+        ->and((float) $rows['Combo - Burger']->report_quantity)->toBe(4.0)
+        ->and((float) $rows['Combo - Tea Iced']->report_quantity)->toBe(3.0)
+        ->and((float) $rows['Combo - Tea Iced']->report_gross_sales)->toBe(0.0)
+        ->and((float) $rows['Combo - Tea Iced']->report_net_sales)->toBe(0.0);
+
+    $page = new SalesByItem;
+    $page->filters = $filters;
+    $table = $page->table(Table::make($page));
+    (new ReflectionProperty($page, 'table'))->setValue($page, $table);
+    $visible = $table->evaluate($table->getDataSource(), ['page' => 1, 'recordsPerPage' => 10, 'search' => 'Iced', 'sortColumn' => 'report_name', 'sortDirection' => 'asc']);
+    expect($visible->items()[0]->report_name)->toBe('Combo - Tea Iced');
+    $secondPage = $table->evaluate($table->getDataSource(), ['page' => 2, 'recordsPerPage' => 2, 'search' => null, 'sortColumn' => 'report_name', 'sortDirection' => 'asc']);
+    expect($secondPage->total())->toBe(4)
+        ->and(collect($secondPage->items())->pluck('report_name')->all())->toBe(['Combo - Coffee', 'Combo - Tea Iced']);
+
+    $export = SalesByItemExporter::reportRecords(['filterData' => $filters])->keyBy('report_name');
+    $exporter = new SalesByItemExporter(new Export, ['name' => 'Item', 'gross_sale' => 'Gross Sale'], ['filterData' => $filters]);
+    expect($exporter($export['Combo - Tea Iced']))->toBe(['Combo - Tea Iced', '0.00']);
 });
