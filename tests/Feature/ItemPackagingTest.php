@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ItemSoldByEnum;
+use App\Filament\Customer\Resources\ComboSets\ComboSetResource;
 use App\Http\Resources\v1\ItemPackagingSetItemResource;
 use App\Http\Resources\v1\ItemPackagingSetResource;
 use App\Models\Item;
@@ -11,6 +12,7 @@ use App\Services\ItemPackagingService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -41,6 +43,7 @@ beforeEach(function () {
     Schema::create('items', function (Blueprint $table) {
         $table->string('id')->primary();
         $table->string('name');
+        $table->string('category_id')->nullable();
         $table->string('sold_by')->default(ItemSoldByEnum::Item()->value);
         $table->boolean('variants_enabled')->default(false);
         $table->boolean('packaging_enabled')->default(false);
@@ -51,6 +54,7 @@ beforeEach(function () {
     Schema::create('outlets', function (Blueprint $table) {
         $table->string('id')->primary();
         $table->string('name');
+        $table->string('company_id')->nullable();
         $table->timestamps();
     });
 
@@ -143,6 +147,38 @@ function westernComboSets(Item $pasta, Item $macCheese, Item $drink): array
         ],
     ];
 }
+
+it('offers items registered at every selected combo outlet and retains prior selections', function () {
+    Schema::create('categories', function (Blueprint $table) {
+        $table->string('id')->primary();
+        $table->string('name');
+    });
+    DB::table('categories')->insert([
+        ['id' => 'shared', 'name' => 'Shared'],
+        ['id' => 'first', 'name' => 'First'],
+        ['id' => 'second', 'name' => 'Second'],
+    ]);
+    $both = packagingTestItem('both', 'Both outlets', ['category_id' => 'shared']);
+    $first = packagingTestItem('first', 'First outlet', ['category_id' => 'first']);
+    $second = packagingTestItem('second', 'Second outlet', ['category_id' => 'second']);
+    packagingTestOutlet($both, $first);
+    DB::table('outlets')->where('id', 'outlet-a')->update(['company_id' => 'company-a']);
+    DB::table('outlets')->insert(['id' => 'outlet-b', 'name' => 'Second', 'company_id' => 'company-a']);
+    $both->outlets()->attach('outlet-b');
+    $second->outlets()->attach('outlet-b');
+    Auth::shouldReceive('user')->andReturn((object) ['staff' => (object) ['company_id' => 'company-a']]);
+
+    expect(ComboSetResource::availableItems())->toBe([])
+        ->and(ComboSetResource::availableItems(null, [], ['outlet-a']))->toBe(['both' => 'Both outlets', 'first' => 'First outlet'])
+        ->and(ComboSetResource::availableItems(null, [], ['outlet-a', 'outlet-b']))->toBe(['both' => 'Both outlets'])
+        ->and(ComboSetResource::availableItems(null, ['first'], ['outlet-b']))->toBe([
+            'first' => 'First outlet', 'both' => 'Both outlets', 'second' => 'Second outlet',
+        ])
+        ->and(ComboSetResource::availableCategories([]))->toBe([])
+        ->and(ComboSetResource::availableCategories(['outlet-a']))->toBe(['first' => 'First', 'shared' => 'Shared'])
+        ->and(ComboSetResource::availableCategories(['outlet-a', 'outlet-b']))->toBe(['shared' => 'Shared'])
+        ->and(ComboSetResource::availableCategories(['outlet-b']))->toBe(['second' => 'Second', 'shared' => 'Shared']);
+});
 
 it('stores named combo sets with selectable registered items and an independent price', function () {
     $combo = packagingTestItem('combo-western', 'Western Combo', ['price' => 28]);

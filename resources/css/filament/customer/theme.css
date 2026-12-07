@@ -7,6 +7,10 @@
 @source '../../../../vendor/jaocero/radio-deck/resources/views';
 @source '../../../../vendor/wire-elements/**/*.blade.php';
 
+.combo-item-options > .fi-fo-checkbox-list-option-ctn:nth-child(n + 6 of :not([style*="display: none"])) {
+    display: none;
+}
+
 
 .custom-auth-form-panel {
     @apply rounded-lg shadow-lg p-8;

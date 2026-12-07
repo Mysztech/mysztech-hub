@@ -21,6 +21,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\IconPosition;
@@ -162,6 +163,24 @@ class ComboSetResource extends Resource
                         ->hidden(fn ($get) => $get('use_image') == false),
                 ]),
 
+            Section::make('Outlets')
+                ->description('Every selected item must be available in each outlet that sells this combo.')
+                ->columnSpanFull()
+                ->schema([
+                    CheckboxList::make('outlet_options')
+                        ->relationship('outlets', 'name')
+                        ->required()
+                        ->searchable()
+                        ->bulkToggleable()
+                        ->live()
+                        ->afterStateUpdated(function (Get $get, Set $set): void {
+                            foreach (array_keys($get('packaging_sets') ?? []) as $key) {
+                                $set("packaging_sets.{$key}.category_id", self::ALL_CATEGORIES);
+                            }
+                        })
+                        ->columns(1),
+                ]),
+
             Section::make('Sets')
                 ->description('Each set is a group of items the customer must choose from.')
                 ->columnSpanFull()
@@ -188,12 +207,12 @@ class ComboSetResource extends Resource
 
                             Select::make('category_id')
                                 ->label('Filter items by category')
-                                ->options(fn (): array => array_merge(
+                                ->options(fn (Get $get): array => array_merge(
                                     [
                                         self::ALL_CATEGORIES => 'All categories',
                                         self::UNCATEGORIZED_CATEGORY => 'No category',
                                     ],
-                                    Category::query()->orderBy('name')->pluck('name', 'id')->all(),
+                                    self::availableCategories($get('../../outlet_options') ?? []),
                                 ))
                                 ->default(self::ALL_CATEGORIES)
                                 ->searchable()
@@ -205,28 +224,18 @@ class ComboSetResource extends Resource
 
                             CheckboxList::make('selected_item_ids')
                                 ->label('Items in this set')
-                                ->helperText('Customers may choose the same item more than once.')
+                                ->helperText('Choose outlets first. Previously selected items remain visible if unavailable and must be removed before saving. Customers may choose the same item more than once.')
                                 ->options(fn (Get $get): array => self::availableItems(
                                     $get('category_id'),
                                     $get('selected_item_ids') ?? [],
+                                    $get('../../outlet_options') ?? [],
                                 ))
                                 ->required()
                                 ->searchable()
                                 ->bulkToggleable()
-                                ->columns(1),
+                                ->columns(1)
+                                ->extraAttributes(['class' => 'combo-item-options']),
                         ]),
-                ]),
-
-            Section::make('Outlets')
-                ->description('Every selected item must be available in each outlet that sells this combo.')
-                ->columnSpanFull()
-                ->schema([
-                    CheckboxList::make('outlet_options')
-                        ->relationship('outlets', 'name')
-                        ->required()
-                        ->searchable()
-                        ->bulkToggleable()
-                        ->columns(1),
                 ]),
         ]);
     }
@@ -251,16 +260,14 @@ class ComboSetResource extends Resource
             ]);
     }
 
-    public static function availableItems(?string $categoryId = null, array $selectedItemIds = []): array
+    public static function availableItems(?string $categoryId = null, array $selectedItemIds = [], array $outletIds = []): array
     {
         $selectedItemIds = collect($selectedItemIds)
             ->filter()
             ->map(fn ($id): string => (string) $id)
             ->all();
 
-        $items = self::availableItemsQuery($categoryId)->orderBy('name');
-
-        $items = $items->pluck('name', 'id');
+        $items = self::availableItemsQuery($categoryId, $outletIds)->orderBy('name')->pluck('name', 'id');
 
         if ($selectedItemIds === []) {
             return $items->all();
@@ -273,13 +280,32 @@ class ComboSetResource extends Resource
             ->all();
     }
 
-    private static function availableItemsQuery(?string $categoryId = null): Builder
+    public static function availableCategories(array $outletIds): array
     {
-        return Item::query()
+        return Category::query()
+            ->whereIn('id', self::availableItemsQuery(null, $outletIds)->select('category_id'))
+            ->orderBy('name')
+            ->pluck('name', 'id')
+            ->all();
+    }
+
+    private static function availableItemsQuery(?string $categoryId = null, ?array $outletIds = null): Builder
+    {
+        $query = Item::query()
             ->where('packaging_enabled', false)
             ->whereHas('outlets', fn (Builder $query) => $query->where('company_id', Auth::user()->staff->company_id))
             ->when($categoryId === self::UNCATEGORIZED_CATEGORY, fn (Builder $query) => $query->whereNull('category_id'))
             ->when(filled($categoryId) && ! in_array($categoryId, [self::ALL_CATEGORIES, self::UNCATEGORIZED_CATEGORY], true), fn (Builder $query) => $query->where('category_id', $categoryId));
+
+        if ($outletIds === []) {
+            $query->whereKey([]);
+        }
+
+        foreach ($outletIds ?? [] as $outletId) {
+            $query->whereHas('outlets', fn (Builder $query) => $query->where('outlets.id', $outletId));
+        }
+
+        return $query;
     }
 
     public static function packagingSetsFromForm(array $sets): array
