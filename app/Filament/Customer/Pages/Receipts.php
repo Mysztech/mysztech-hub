@@ -7,6 +7,7 @@ use App\Filament\Customer\Widgets\ReceiptsListTable;
 use App\Filament\Customer\Widgets\ReceiptsStats;
 use App\Models\Receipt;
 use App\Traits\HasDashboardFilter;
+use Filament\Forms\Components\Select;
 use Filament\Pages\Dashboard\Concerns\HasFiltersAction;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Illuminate\Contracts\Support\Htmlable;
@@ -30,7 +31,7 @@ class Receipts extends BaseDashboard
     public function mount(): void
     {
         // Initialize filters with session persistence
-        $this->initializeFilters();
+        $this->initializeFilters([$this, 'appendPaymentTypeLabel']);
     }
 
     public static function getNavigationIcon(): string|Htmlable|null
@@ -47,8 +48,23 @@ class Receipts extends BaseDashboard
     {
 
         return [
-            ...$this->dashboardFilters(Receipt::class),
+            ...$this->dashboardFilters(
+                Receipt::class,
+                extraFilters: [
+                    Select::make('filterPaymentType')
+                        ->label('Payment type')
+                        ->options(fn () => Receipt::query()->whereNotNull('payment_type')
+                            ->distinct()->pluck('payment_type', 'payment_type'))
+                        ->native(false),
+                ],
+                appendLabel: [$this, 'appendPaymentTypeLabel'],
+            ),
         ];
+    }
+
+    public function appendPaymentTypeLabel(array $data): string
+    {
+        return ' | '.($data['filterPaymentType'] ?? 'All Payment Types');
     }
 
     public function getColumns(): int|array

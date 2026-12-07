@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ReceiptStatusEnum;
+use App\Filament\Customer\Widgets\ReceiptsListTable;
 use App\Filament\Customer\Widgets\SalesByPaymentTypeTable;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -83,6 +84,19 @@ function salesByPaymentTypeReceipt(string $id, string $paymentType, ReceiptStatu
         'updated_at' => '2026-01-15 10:00:00',
     ];
 }
+
+test('the receipt filter selects the requested payment type', function () {
+    DB::table('receipts')->insert([
+        salesByPaymentTypeReceipt('r1', 'Cash', ReceiptStatusEnum::Normal(), 100),
+        salesByPaymentTypeReceipt('r2', 'Card', ReceiptStatusEnum::Normal(), 50),
+    ]);
+
+    $filters = ['filterPeriod' => '15/01/2026 - 15/01/2026'];
+
+    expect(ReceiptsListTable::generateQuery($filters)->count())->toBe(2)
+        ->and(ReceiptsListTable::generateQuery($filters + ['filterPaymentType' => 'Cash'])->pluck('id')->all())
+        ->toBe(['r1']);
+});
 
 test('it lists every payment type, including ones without sales in the period', function () {
     DB::table('receipts')->insert([

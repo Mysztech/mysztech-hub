@@ -53,6 +53,7 @@ class ReceiptsStats extends BaseWidget
 
             $trend[$month] = Receipt::whereYear('created_at', $year)
                 ->whereIn('receipt_status', $receiptStatus)
+                ->when($this->pageFilters['filterPaymentType'] ?? null, fn ($query, $type) => $query->where('payment_type', $type))
                 ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
                 ->sum($sumField);
         }
@@ -112,6 +113,10 @@ class ReceiptsStats extends BaseWidget
 
         if (isset($this->pageFilters['filterPosDevice']) && count($this->pageFilters['filterPosDevice']) > 0) {
             $query = $query->whereIn('pos_device_id', $this->pageFilters['filterPosDevice']);
+        }
+
+        if (! empty($this->pageFilters['filterPaymentType'])) {
+            $query->where('payment_type', $this->pageFilters['filterPaymentType']);
         }
 
         $currVal = $query->whereIn('receipt_status', $receiptStatus)

@@ -15,8 +15,6 @@ use Filament\Actions\ViewAction;
 use Filament\Notifications\Notification;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Enums\FiltersLayout;
-use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\TableWidget as BaseWidget;
@@ -80,6 +78,10 @@ class ReceiptsListTable extends BaseWidget
 
         if (isset($filterData['filterCustomer']) && count($filterData['filterCustomer']) > 0) {
             $query = $query->whereIn('customer_id', $filterData['filterCustomer']);
+        }
+
+        if (! empty($filterData['filterPaymentType'])) {
+            $query->where('payment_type', $filterData['filterPaymentType']);
         }
 
         return $query->orderBy('created_at', 'desc');
@@ -200,6 +202,11 @@ class ReceiptsListTable extends BaseWidget
                     })
                     ->toggleable(),
 
+                TextColumn::make('payment_type')
+                    ->label('Payment type')
+                    ->searchable()
+                    ->toggleable(),
+
                 TextColumn::make('payable_amount')
                     ->label('Total')
                     ->prefix('RM ')
@@ -210,11 +217,7 @@ class ReceiptsListTable extends BaseWidget
                     )
                     ->toggleable(),
 
-            ])->filters([
-                // SelectFilter::make('receipt_status')
-                //     ->native(false)
-                //     ->options(ReceiptStatusEnum::toArray()),
-            ], layout: FiltersLayout::Dropdown);
+            ]);
     }
 
     public $customerEmail = null;
